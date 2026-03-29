@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import AOS from 'aos';
 import 'aos/dist/aos.css';
 import Header from './components/Header';
@@ -8,10 +8,14 @@ import Portfolio from './components/Portfolio';
 import Blog from './components/Blog';
 import Contact from './components/Contact';
 import Footer from './components/Footer';
+import PlatformModules from './components/PlatformModules';
+import { fetchPlatformProfile } from './services/platformApi';
 import './App.css';
 import './index.css';
 
 function App() {
+  const [platformProfile, setPlatformProfile] = useState(null);
+
   useEffect(() => {
     AOS.init({
       duration: 800,
@@ -21,18 +25,30 @@ function App() {
     });
   }, []);
 
+  useEffect(() => {
+    const loadProfile = async () => {
+      try {
+        const profile = await fetchPlatformProfile();
+        setPlatformProfile(profile);
+      } catch (error) {
+        console.warn('Plattform-Profil konnte nicht geladen werden:', error.message);
+      }
+    };
+
+    loadProfile();
+  }, []);
+
   const scrollToSection = (id) => {
-    document.querySelector(id)?.scrollIntoView({ 
+    document.querySelector(id)?.scrollIntoView({
       behavior: 'smooth',
-      block: 'start' 
+      block: 'start'
     });
   };
 
   return (
     <div className="App">
       <Header />
-      
-      {/* Hero */}
+
       <section id="home" className="hero" data-aos="fade">
         <div className="container">
           <div className="hero-content" data-aos="fade-up" data-aos-delay="200">
@@ -43,13 +59,13 @@ function App() {
               Innovative Webdesigns und kreative Lösungen für Ihr Unternehmen.
             </p>
             <div style={{display: 'flex', gap: '1rem', flexWrap: 'wrap'}} data-aos="fade-up" data-aos-delay="600">
-              <button 
+              <button
                 className="btn btn-primary"
                 onClick={() => scrollToSection('#contact')}
               >
                 Kontakt aufnehmen
               </button>
-              <button 
+              <button
                 className="btn btn-secondary"
                 onClick={() => scrollToSection('#portfolio')}
               >
@@ -59,7 +75,8 @@ function App() {
           </div>
         </div>
       </section>
-      
+
+      <PlatformModules profile={platformProfile} />
       <About />
       <Services />
       <Portfolio />

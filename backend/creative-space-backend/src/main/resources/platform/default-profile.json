@@ -1,0 +1,48 @@
+{
+  "productScope": {
+    "focus": [
+      "Unternehmenswebseiten mit CMS-Funktionen",
+      "Kontakt- und Buchungsanfragen",
+      "kleine Kundenportale",
+      "Admin-Backends",
+      "einfache SaaS-Anwendungen für KMU"
+    ],
+    "excludedInitially": [
+      "No-Code Workflow Engine",
+      "voll-dynamische Datenmodellierung zur Laufzeit",
+      "komplexe Enterprise-Multi-Tenant-Matrix"
+    ]
+  },
+  "platformName": "CreativeSpace Core",
+  "deliveryStrategy": {
+    "tenancyMode": "single-tenant-deployments",
+    "reason": "Template-basierter Start reduziert Komplexität und beschleunigt Go-Live."
+  },
+  "layers": [
+    "Core Platform",
+    "Business Modules",
+    "Frontend Foundation",
+    "Project Customization Layer",
+    "Operations Layer"
+  ],
+  "modules": [
+    {
+      "key": "contact",
+      "title": "Kontakt-Workflow",
+      "description": "Kontaktformular mit Upload, Persistenz, Validierung und Benachrichtigung.",
+      "status": "active"
+    },
+    {
+      "key": "content",
+      "title": "CMS-Basis",
+      "description": "Seiten, Blöcke, Navigation und Medienverwaltung für KMU-Webseiten.",
+      "status": "in-progress"
+    },
+    {
+      "key": "booking",
+      "title": "Booking-Module",
+      "description": "Termin- und Anfrageprozesse als wiederverwendbares Feature-Modul.",
+      "status": "planned"
+    }
+  ]
+}
