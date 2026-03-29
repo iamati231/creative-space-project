@@ -1,0 +1,30 @@
+import React from 'react';
+import content from '../data/content';
+
+const Services = () => {
+  const { sectionTitle, items } = content.services;
+
+  return (
+    <section id="services" className="services">
+      <div className="container">
+        <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>
+        <div className="services-grid">
+          {items.map((service, index) => (
+            <div
+              key={index}
+              className="service-card"
+              data-aos="fade-up"
+              data-aos-delay={service.delay}
+            >
+              <i className={service.icon}></i>  {/* ← Icon */}
+              <h3>{service.title}</h3>
+              <p>{service.text}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+export default Services;
