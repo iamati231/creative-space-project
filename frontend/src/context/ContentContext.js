@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import defaultContent from '../data/content';
 import api from '../services/api';
 
@@ -6,9 +7,12 @@ const ContentContext = createContext(defaultContent);
 
 export function ContentProvider({ children }) {
   const [content, setContent] = useState(defaultContent);
+  const { i18n } = useTranslation();
+  const currentLang = i18n.language || 'de';
 
   useEffect(() => {
-    api.fetchContent()
+    // Content basierend auf aktueller Sprache laden
+    api.fetchContent(currentLang)
       .then((res) => {
         if (res.success && res.data) {
           setContent(buildContent(res.data));
@@ -16,8 +20,9 @@ export function ContentProvider({ children }) {
       })
       .catch(() => {
         // Backend nicht erreichbar → content.js-Defaults bleiben aktiv
+        console.warn('Failed to load content from backend, using defaults');
       });
-  }, []);
+  }, [currentLang]); // Neu laden bei Sprachwechsel
 
   return (
     <ContentContext.Provider value={content}>

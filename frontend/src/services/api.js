@@ -16,8 +16,8 @@ const api = {
     return response.json();
   },
 
-  fetchContent: async () => {
-    const response = await fetch(`${API_BASE}/public/content`);
+  fetchContent: async (lang = 'de') => {
+    const response = await fetch(`${API_BASE}/public/content?lang=${lang}`);
     if (!response.ok) {
       throw new Error('Content konnte nicht geladen werden: ' + response.status);
     }

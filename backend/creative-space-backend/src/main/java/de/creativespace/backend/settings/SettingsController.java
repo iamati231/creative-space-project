@@ -33,11 +33,15 @@ public class SettingsController {
 
     /**
      * Alle Content-Texte für das Frontend (flache Key→Value-Map).
-     * GET /api/public/content
+     * GET /api/public/content?lang=de
+     * 
+     * Lädt Content aus CONTENT Settings, merged mit Translations für die gewählte Sprache
      */
     @GetMapping("/api/public/content")
-    public ResponseEntity<ApiResponse<Map<String, String>>> getContent() {
-        return ResponseEntity.ok(ApiResponse.ok("OK", settingsService.toMap("CONTENT")));
+    public ResponseEntity<ApiResponse<Map<String, String>>> getContent(
+            @RequestParam(defaultValue = "de") String lang) {
+        Map<String, String> content = settingsService.getContentWithTranslations(lang);
+        return ResponseEntity.ok(ApiResponse.ok("OK", content));
     }
 
     // ── Admin-Endpunkte (TODO: Spring Security – Zugriff auf ROLE_ADMIN beschränken) ──
