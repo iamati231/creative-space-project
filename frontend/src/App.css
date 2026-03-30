@@ -376,10 +376,10 @@ img {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.6rem 1.3rem;
+  padding: 0.85rem 2.2rem;
   border-radius: 50px;
-  font-weight: 500;
-  font-size: 0.875rem;
+  font-weight: 600;
+  font-size: 1rem;
   border: none;
   cursor: pointer;
   transition: transform 0.3s ease, box-shadow 0.3s ease, background 0.3s ease;
@@ -390,14 +390,16 @@ img {
 .btn-primary {
   background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
   color: white;
-  box-shadow: 0 4px 14px rgba(74, 108, 247, 0.3);
-  padding: 0.6rem 1.3rem;
-  font-size: 0.875rem;
+  box-shadow: 0 4px 14px rgba(74, 108, 247, 0.4);
+  /* GLEICHE GRÖSSE WIE BASE */
+  padding: 0.85rem 2.2rem !important;
+  font-size: 1rem !important;
+  font-weight: 600 !important;
 }
 
 .btn-primary:hover {
   transform: translateY(-3px);
-  box-shadow: 0 8px 20px rgba(74, 108, 247, 0.4);
+  box-shadow: 0 10px 25px rgba(74, 108, 247, 0.5);
   color: white;
 }
 
@@ -405,8 +407,10 @@ img {
   background: transparent;
   color: white;
   border: 2px solid rgba(255,255,255,0.9);
-  padding: 0.6rem 1.3rem;
-  font-size: 0.875rem;
+  /* GLEICHE GRÖSSE WIE BASE */
+  padding: 0.85rem 2.2rem !important;
+  font-size: 1rem !important;
+  font-weight: 600 !important;
 }
 
 .btn-secondary:hover {
