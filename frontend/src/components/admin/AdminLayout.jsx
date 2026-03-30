@@ -1,0 +1,81 @@
+import React from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import './AdminLayout.css';
+
+function AdminLayout({ children }) {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/admin/login');
+  };
+
+  const isActive = (path) => location.pathname === path;
+
+  return (
+    <div className="admin-layout">
+      <aside className="admin-sidebar">
+        <div className="sidebar-header">
+          <h2>Admin Panel</h2>
+          <p>CreativeSpace</p>
+        </div>
+
+        <nav className="sidebar-nav">
+          <Link 
+            to="/admin/dashboard" 
+            className={isActive('/admin/dashboard') ? 'nav-item active' : 'nav-item'}
+            data-testid="admin-nav-dashboard"
+          >
+            <i className="fas fa-home"></i>
+            <span>Dashboard</span>
+          </Link>
+          
+          <Link 
+            to="/admin/branding" 
+            className={isActive('/admin/branding') ? 'nav-item active' : 'nav-item'}
+            data-testid="admin-nav-branding"
+          >
+            <i className="fas fa-palette"></i>
+            <span>Branding</span>
+          </Link>
+
+          <Link 
+            to="/admin/content" 
+            className={isActive('/admin/content') ? 'nav-item active' : 'nav-item'}
+            data-testid="admin-nav-content"
+          >
+            <i className="fas fa-file-alt"></i>
+            <span>Content</span>
+          </Link>
+
+          <Link 
+            to="/admin/settings" 
+            className={isActive('/admin/settings') ? 'nav-item active' : 'nav-item'}
+            data-testid="admin-nav-settings"
+          >
+            <i className="fas fa-cog"></i>
+            <span>Einstellungen</span>
+          </Link>
+        </nav>
+
+        <div className="sidebar-footer">
+          <button onClick={handleLogout} className="btn-logout" data-testid="admin-logout-btn">
+            <i className="fas fa-sign-out-alt"></i>
+            <span>Abmelden</span>
+          </button>
+        </div>
+      </aside>
+
+      <main className="admin-main">
+        <div className="admin-content">
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export default AdminLayout;

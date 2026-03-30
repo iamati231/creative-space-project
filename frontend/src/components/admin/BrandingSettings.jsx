@@ -1,0 +1,309 @@
+import React, { useState, useEffect } from 'react';
+import AdminLayout from './AdminLayout';
+import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
+import api from '../../services/api';
+import './BrandingSettings.css';
+
+function BrandingSettings() {
+  const { token } = useAuth();
+  const { reload: reloadTheme } = useTheme();
+  const [settings, setSettings] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingFavicon, setUploadingFavicon] = useState(false);
+
+  useEffect(() => {
+    loadSettings();
+  }, []);
+
+  const loadSettings = async () => {
+    try {
+      const response = await api.getSettingsByCategory(token, 'BRANDING');
+      if (response.success && response.data) {
+        const settingsMap = {};
+        response.data.forEach(item => {
+          settingsMap[item.key] = item.value;
+        });
+        setSettings(settingsMap);
+      }
+    } catch (error) {
+      console.error('Fehler beim Laden:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleChange = (key, value) => {
+    setSettings(prev => ({ ...prev, [key]: value }));
+  };
+
+  const handleSave = async (key) => {
+    setSaving(true);
+    setMessage('');
+    
+    try {
+      await api.updateSetting(token, key, settings[key]);
+      setMessage('✅ Gespeichert');
+      setTimeout(() => setMessage(''), 3000);
+      
+      // Theme neu laden
+      reloadTheme();
+    } catch (error) {
+      setMessage('❌ Fehler beim Speichern');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleFileUpload = async (file, type) => {
+    const isLogo = type === 'logo';
+    if (isLogo) setUploadingLogo(true);
+    else setUploadingFavicon(true);
+
+    try {
+      const response = await api.uploadAsset(token, file, type);
+      if (response.success && response.data) {
+        const url = response.data.url;
+        const key = isLogo ? 'branding.logoUrl' : 'branding.faviconUrl';
+        setSettings(prev => ({ ...prev, [key]: url }));
+        setMessage(`✅ ${isLogo ? 'Logo' : 'Favicon'} hochgeladen`);
+        setTimeout(() => setMessage(''), 3000);
+        
+        // Theme neu laden
+        reloadTheme();
+      }
+    } catch (error) {
+      setMessage(`❌ Upload fehlgeschlagen`);
+    } finally {
+      if (isLogo) setUploadingLogo(false);
+      else setUploadingFavicon(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <AdminLayout>
+        <div className="branding-page">
+          <p>Laden...</p>
+        </div>
+      </AdminLayout>
+    );
+  }
+
+  return (
+    <AdminLayout>
+      <div className="branding-page">
+        <h1>Branding</h1>
+        <p className="page-subtitle">Logo, Farben und Design-Einstellungen</p>
+
+        {message && <div className="save-message">{message}</div>}
+
+        {/* Logo Upload */}
+        <div className="settings-section">
+          <h2><i className="fas fa-image"></i> Logo</h2>
+          
+          <div className="logo-preview">
+            {settings['branding.logoUrl'] && (
+              <img 
+                src={settings['branding.logoUrl']} 
+                alt="Logo" 
+                className="preview-image"
+              />
+            )}
+          </div>
+
+          <div className="upload-area">
+            <input
+              type="file"
+              id="logo-upload"
+              accept="image/png,image/jpeg,image/svg+xml"
+              onChange={(e) => e.target.files[0] && handleFileUpload(e.target.files[0], 'logo')}
+              disabled={uploadingLogo}
+              style={{ display: 'none' }}
+            />
+            <label htmlFor="logo-upload" className="btn-upload">
+              {uploadingLogo ? 'Wird hochgeladen...' : 'Logo hochladen'}
+            </label>
+            <p className="upload-hint">PNG, JPG oder SVG • Max. 2 MB</p>
+          </div>
+
+          <div className="form-group">
+            <label>Fallback-Text (wenn kein Logo vorhanden)</label>
+            <input
+              type="text"
+              value={settings['branding.logoText'] || ''}
+              onChange={(e) => handleChange('branding.logoText', e.target.value)}
+              placeholder="z.B. CreativeSpace"
+            />
+            <button 
+              onClick={() => handleSave('branding.logoText')} 
+              className="btn-save"
+              disabled={saving}
+            >
+              Speichern
+            </button>
+          </div>
+        </div>
+
+        {/* Favicon Upload */}
+        <div className="settings-section">
+          <h2><i className="fas fa-star"></i> Favicon</h2>
+          
+          <div className="favicon-preview">
+            {settings['branding.faviconUrl'] && (
+              <img 
+                src={settings['branding.faviconUrl']} 
+                alt="Favicon" 
+                className="preview-favicon"
+              />
+            )}
+          </div>
+
+          <div className="upload-area">
+            <input
+              type="file"
+              id="favicon-upload"
+              accept="image/x-icon,image/png"
+              onChange={(e) => e.target.files[0] && handleFileUpload(e.target.files[0], 'favicon')}
+              disabled={uploadingFavicon}
+              style={{ display: 'none' }}
+            />
+            <label htmlFor="favicon-upload" className="btn-upload">
+              {uploadingFavicon ? 'Wird hochgeladen...' : 'Favicon hochladen'}
+            </label>
+            <p className="upload-hint">ICO oder PNG • 16x16 oder 32x32 px</p>
+          </div>
+        </div>
+
+        {/* Farben */}
+        <div className="settings-section">
+          <h2><i className="fas fa-palette"></i> Farben</h2>
+          
+          <div className="color-grid">
+            <ColorField
+              label="Primärfarbe"
+              value={settings['branding.primaryColor'] || '#6366f1'}
+              onChange={(val) => handleChange('branding.primaryColor', val)}
+              onSave={() => handleSave('branding.primaryColor')}
+              saving={saving}
+            />
+            
+            <ColorField
+              label="Sekundärfarbe"
+              value={settings['branding.secondaryColor'] || '#8b5cf6'}
+              onChange={(val) => handleChange('branding.secondaryColor', val)}
+              onSave={() => handleSave('branding.secondaryColor')}
+              saving={saving}
+            />
+            
+            <ColorField
+              label="Akzentfarbe"
+              value={settings['branding.accentColor'] || '#ec4899'}
+              onChange={(val) => handleChange('branding.accentColor', val)}
+              onSave={() => handleSave('branding.accentColor')}
+              saving={saving}
+            />
+            
+            <ColorField
+              label="Hintergrundfarbe"
+              value={settings['branding.backgroundColor'] || '#0f172a'}
+              onChange={(val) => handleChange('branding.backgroundColor', val)}
+              onSave={() => handleSave('branding.backgroundColor')}
+              saving={saving}
+            />
+            
+            <ColorField
+              label="Oberflächenfarbe"
+              value={settings['branding.surfaceColor'] || '#1e293b'}
+              onChange={(val) => handleChange('branding.surfaceColor', val)}
+              onSave={() => handleSave('branding.surfaceColor')}
+              saving={saving}
+            />
+            
+            <ColorField
+              label="Textfarbe"
+              value={settings['branding.textColor'] || '#f1f5f9'}
+              onChange={(val) => handleChange('branding.textColor', val)}
+              onSave={() => handleSave('branding.textColor')}
+              saving={saving}
+            />
+          </div>
+        </div>
+
+        {/* Schriftarten */}
+        <div className="settings-section">
+          <h2><i className="fas fa-font"></i> Typografie</h2>
+          
+          <div className="form-group">
+            <label>Haupt-Schriftart</label>
+            <input
+              type="text"
+              value={settings['branding.fontFamily'] || ''}
+              onChange={(e) => handleChange('branding.fontFamily', e.target.value)}
+              placeholder="z.B. Inter, system-ui, sans-serif"
+            />
+            <button 
+              onClick={() => handleSave('branding.fontFamily')} 
+              className="btn-save"
+              disabled={saving}
+            >
+              Speichern
+            </button>
+          </div>
+
+          <div className="form-group">
+            <label>Überschriften-Schriftart</label>
+            <input
+              type="text"
+              value={settings['branding.fontHeading'] || ''}
+              onChange={(e) => handleChange('branding.fontHeading', e.target.value)}
+              placeholder="z.B. Poppins, sans-serif"
+            />
+            <button 
+              onClick={() => handleSave('branding.fontHeading')} 
+              className="btn-save"
+              disabled={saving}
+            >
+              Speichern
+            </button>
+          </div>
+        </div>
+      </div>
+    </AdminLayout>
+  );
+}
+
+function ColorField({ label, value, onChange, onSave, saving }) {
+  return (
+    <div className="color-field">
+      <label>{label}</label>
+      <div className="color-input-group">
+        <input
+          type="color"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="color-picker"
+        />
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="color-text"
+          placeholder="#000000"
+        />
+        <button 
+          onClick={onSave} 
+          className="btn-save-small"
+          disabled={saving}
+        >
+          <i className="fas fa-check"></i>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default BrandingSettings;

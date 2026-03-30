@@ -23,9 +23,10 @@ public class SettingsController {
     @GetMapping("/api/public/settings/ui")
     public ResponseEntity<ApiResponse<Map<String, Map<String, String>>>> getUiSettings() {
         Map<String, Map<String, String>> result = Map.of(
-                "system",  settingsService.toMap("SYSTEM"),
-                "feature", settingsService.toMap("FEATURE"),
-                "contact", settingsService.toMap("CONTACT")
+                "system",   settingsService.toMap("SYSTEM"),
+                "feature",  settingsService.toMap("FEATURE"),
+                "contact",  settingsService.toMap("CONTACT"),
+                "branding", settingsService.toMap("BRANDING")
         );
         return ResponseEntity.ok(ApiResponse.ok("OK", result));
     }

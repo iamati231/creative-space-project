@@ -1,6 +1,8 @@
 import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { ContentProvider } from './context/ContentContext';
+import { ThemeProvider } from './context/ThemeContext';
+import { AuthProvider } from './context/AuthContext';
 import AOS from 'aos';
 import 'aos/dist/aos.css';
 import Header from './components/Header';
@@ -11,6 +13,10 @@ import Portfolio from './components/Portfolio';
 import Blog from './components/Blog';
 import Contact from './components/Contact';
 import Footer from './components/Footer';
+import AdminLogin from './components/admin/AdminLogin';
+import AdminDashboard from './components/admin/AdminDashboard';
+import BrandingSettings from './components/admin/BrandingSettings';
+import ProtectedRoute from './components/admin/ProtectedRoute';
 import './App.css';
 import './index.css';
 
@@ -41,13 +47,25 @@ function App() {
 
   return (
     <div className="App">
-      <ContentProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<MainSite />} />
-          </Routes>
-        </BrowserRouter>
-      </ContentProvider>
+      <AuthProvider>
+        <ThemeProvider>
+          <ContentProvider>
+            <BrowserRouter>
+              <Routes>
+                {/* Public Routes */}
+                <Route path="/" element={<MainSite />} />
+                
+                {/* Admin Routes */}
+                <Route path="/admin/login" element={<AdminLogin />} />
+                <Route element={<ProtectedRoute />}>
+                  <Route path="/admin/dashboard" element={<AdminDashboard />} />
+                  <Route path="/admin/branding" element={<BrandingSettings />} />
+                </Route>
+              </Routes>
+            </BrowserRouter>
+          </ContentProvider>
+        </ThemeProvider>
+      </AuthProvider>
     </div>
   );
 }

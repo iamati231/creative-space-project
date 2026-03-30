@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from "react";
 import { useContent } from "../context/ContentContext";
+import { useTheme } from "../context/ThemeContext";
 
 const Header = () => {
   const content = useContent();
+  const { getLogo } = useTheme();
   const { brand, navLinks } = content.header;
   const [isSticky, setIsSticky] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isDark, setIsDark] = useState(false);
+
+  const logo = getLogo();
 
   useEffect(() => {
     const handleScroll = () => setIsSticky(window.scrollY > 100);
@@ -39,7 +43,11 @@ const Header = () => {
             scrollTo("#hero");
           }}
         >
-          {brand}
+          {logo && logo.url ? (
+            <img src={logo.url} alt={logo.text} className="logo-image" />
+          ) : (
+            <span>{logo?.text || brand}</span>
+          )}
         </a>
 
         <nav className={`nav ${isMobileOpen ? "active" : ""}`}>

@@ -25,6 +25,7 @@ public class SettingsSeeder implements CommandLineRunner {
         seedSystem();
         seedContact();
         seedFeatures();
+        seedBranding();
         seedContent();
     }
 
@@ -64,6 +65,28 @@ public class SettingsSeeder implements CommandLineRunner {
         init("feature.blog.enabled",           "true", "FEATURE", "Blog-Bereich anzeigen");
         init("feature.portfolio.enabled",      "true", "FEATURE", "Portfolio-Bereich anzeigen");
         init("feature.contact.upload.enabled", "true", "FEATURE", "Datei-Upload im Kontaktformular aktivieren");
+    }
+
+    // ── BRANDING (Logo, Farben, Schriften) ───────────────────────────────────────
+
+    private void seedBranding() {
+        // Logo & Favicon
+        init("branding.logoUrl",    "",  "BRANDING", "URL zum Logo (z.B. /api/public/assets/logo.png)");
+        init("branding.faviconUrl", "",  "BRANDING", "URL zum Favicon (z.B. /api/public/assets/favicon.ico)");
+        init("branding.logoText",   "CreativeSpace", "BRANDING", "Fallback-Text wenn kein Logo-Bild vorhanden");
+
+        // Farben (CSS Custom Properties)
+        init("branding.primaryColor",     "#6366f1", "BRANDING", "Primärfarbe (Buttons, Links, Highlights)");
+        init("branding.secondaryColor",   "#8b5cf6", "BRANDING", "Sekundärfarbe (Akzente, Hover-Effekte)");
+        init("branding.accentColor",      "#ec4899", "BRANDING", "Akzentfarbe (CTAs, besondere Elemente)");
+        init("branding.backgroundColor",  "#0f172a", "BRANDING", "Hintergrundfarbe (dunkel)");
+        init("branding.surfaceColor",     "#1e293b", "BRANDING", "Oberflächen-Farbe (Cards, Panels)");
+        init("branding.textColor",        "#f1f5f9", "BRANDING", "Textfarbe (hell)");
+        init("branding.textMutedColor",   "#94a3b8", "BRANDING", "Gedämpfte Textfarbe (Sekundärtext)");
+
+        // Typografie
+        init("branding.fontFamily",       "Inter, system-ui, sans-serif", "BRANDING", "Haupt-Schriftart");
+        init("branding.fontHeading",      "Poppins, sans-serif",          "BRANDING", "Überschriften-Schriftart");
     }
 
     // ── CONTENT (UI-Texte – pro Kunde anpassbar) ─────────────────────────────────

@@ -1,0 +1,115 @@
+package de.creativespace.backend.assets;
+
+import de.creativespace.backend.common.ApiResponse;
+import de.creativespace.backend.settings.SettingsService;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.util.Map;
+
+@RestController
+public class AssetsController {
+
+    private final AssetsService assetsService;
+    private final SettingsService settingsService;
+
+    public AssetsController(AssetsService assetsService, SettingsService settingsService) {
+        this.assetsService = assetsService;
+        this.settingsService = settingsService;
+    }
+
+    /**
+     * Öffentlicher Endpunkt zum Abrufen von Assets (Logo, Favicon, etc.).
+     * GET /api/public/assets/{filename}
+     */
+    @GetMapping("/api/public/assets/{filename:.+}")
+    public ResponseEntity<Resource> getAsset(@PathVariable String filename) {
+        try {
+            Resource resource = assetsService.loadAsResource(filename);
+            
+            // Content-Type bestimmen
+            String contentType = determineContentType(filename);
+            
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType(contentType))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename + "\"")
+                    .body(resource);
+        } catch (IOException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    /**
+     * Admin-Endpunkt zum Hochladen von Assets.
+     * POST /api/admin/assets/upload
+     * 
+     * Request Body: multipart/form-data
+     * - file: Die hochzuladende Datei
+     * - type: "logo" oder "favicon" (optional, für automatische Settings-Aktualisierung)
+     */
+    @PostMapping("/api/admin/assets/upload")
+    public ResponseEntity<ApiResponse<Map<String, String>>> uploadAsset(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "type", required = false) String type) {
+        
+        try {
+            // Datei speichern
+            String filename = assetsService.store(file);
+            String url = "/api/public/assets/" + filename;
+            
+            // Optional: Settings automatisch aktualisieren
+            if (type != null) {
+                switch (type.toLowerCase()) {
+                    case "logo":
+                        settingsService.set("branding.logoUrl", url);
+                        break;
+                    case "favicon":
+                        settingsService.set("branding.faviconUrl", url);
+                        break;
+                }
+            }
+            
+            return ResponseEntity.ok(ApiResponse.ok(
+                "Datei erfolgreich hochgeladen",
+                Map.of("filename", filename, "url", url)
+            ));
+            
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        } catch (IOException e) {
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Upload fehlgeschlagen: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * Admin-Endpunkt zum Löschen von Assets.
+     * DELETE /api/admin/assets/{filename}
+     */
+    @DeleteMapping("/api/admin/assets/{filename}")
+    public ResponseEntity<ApiResponse<Void>> deleteAsset(@PathVariable String filename) {
+        try {
+            assetsService.delete(filename);
+            return ResponseEntity.ok(ApiResponse.ok("Datei erfolgreich gelöscht", null));
+        } catch (IOException e) {
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Löschen fehlgeschlagen"));
+        }
+    }
+
+    // ── Hilfsmethoden ─────────────────────────────────────────────────────────
+
+    private String determineContentType(String filename) {
+        String lower = filename.toLowerCase();
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".gif")) return "image/gif";
+        if (lower.endsWith(".svg")) return "image/svg+xml";
+        if (lower.endsWith(".ico")) return "image/x-icon";
+        if (lower.endsWith(".webp")) return "image/webp";
+        return "application/octet-stream";
+    }
+}
