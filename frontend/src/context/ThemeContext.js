@@ -29,7 +29,8 @@ export function ThemeProvider({ children }) {
   const applyTheme = (brandingData) => {
     const root = document.documentElement;
 
-    // Farben als CSS Custom Properties setzen
+    // Nur Brand-Farben setzen (Primary, Secondary, Accent)
+    // Hintergrund und Text-Farben NICHT überschreiben, da diese vom Dark/Light Mode abhängen
     if (brandingData['branding.primaryColor']) {
       root.style.setProperty('--primary-color', brandingData['branding.primaryColor']);
     }
@@ -39,18 +40,9 @@ export function ThemeProvider({ children }) {
     if (brandingData['branding.accentColor']) {
       root.style.setProperty('--accent-color', brandingData['branding.accentColor']);
     }
-    if (brandingData['branding.backgroundColor']) {
-      root.style.setProperty('--bg-color', brandingData['branding.backgroundColor']);
-    }
-    if (brandingData['branding.surfaceColor']) {
-      root.style.setProperty('--surface-color', brandingData['branding.surfaceColor']);
-    }
-    if (brandingData['branding.textColor']) {
-      root.style.setProperty('--text-color', brandingData['branding.textColor']);
-    }
-    if (brandingData['branding.textMutedColor']) {
-      root.style.setProperty('--text-muted', brandingData['branding.textMutedColor']);
-    }
+
+    // Hintergrund und Text-Farben NICHT setzen - diese werden vom Theme-Toggle gesteuert
+    // backgroundColor, surfaceColor, textColor, textMutedColor werden IGNORIERT
 
     // Schriftarten
     if (brandingData['branding.fontFamily']) {
