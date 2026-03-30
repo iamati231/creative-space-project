@@ -12,8 +12,9 @@
 # 1. Ins Projektverzeichnis wechseln
 cd creative-space-project
 
-# 2. Environment-Datei prüfen (sollte bereits existieren)
-# Falls nicht: cp .env.example .env
+# 2. Environment-Datei prüfen
+# Die .env Datei ist bereits im Repository
+# Optional: Eigene Werte anpassen
 
 # 3. Services starten
 docker compose up --build
@@ -21,6 +22,11 @@ docker compose up --build
 # Optional: Im Hintergrund starten
 docker compose up -d --build
 ```
+
+**Wichtig für Docker:**
+- Frontend nutzt **nginx** als Reverse Proxy
+- API-Calls gehen über `/api` (nicht `http://localhost:8081`)
+- nginx leitet `/api` intern an Backend weiter
 
 ### Zugriff
 

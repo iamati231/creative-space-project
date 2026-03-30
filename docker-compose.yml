@@ -100,7 +100,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        REACT_APP_BACKEND_URL: ${BACKEND_URL}
+        REACT_APP_BACKEND_URL: /api
     container_name: creative-space-frontend
     ports:
       - "${FRONTEND_PORT:-3000}:80"
