@@ -19,6 +19,7 @@ import AdminDashboard from './components/admin/AdminDashboard';
 import BrandingSettings from './components/admin/BrandingSettings';
 import ContentEditor from './components/admin/ContentEditor';
 import SettingsEditor from './components/admin/SettingsEditor';
+import TranslationsManager from './components/admin/TranslationsManager';
 import ProtectedRoute from './components/admin/ProtectedRoute';
 import './App.css';
 import './index.css';
@@ -65,6 +66,7 @@ function App() {
                   <Route path="/admin/branding" element={<BrandingSettings />} />
                   <Route path="/admin/content" element={<ContentEditor />} />
                   <Route path="/admin/settings" element={<SettingsEditor />} />
+                  <Route path="/admin/translations" element={<TranslationsManager />} />
                 </Route>
               </Routes>
             </BrowserRouter>

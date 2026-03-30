@@ -93,6 +93,55 @@ const api = {
     if (!response.ok) throw new Error('Upload fehlgeschlagen');
     return response.json();
   },
+
+  // ── Translations API ──────────────────────────────────────────────────────
+
+  // Public: Get all languages
+  getLanguages: async () => {
+    const response = await fetch(`${API_BASE}/public/languages`);
+    if (!response.ok) throw new Error('Fehler beim Laden der Sprachen');
+    return response.json();
+  },
+
+  // Public: Get translations for a language
+  getTranslationsForLanguage: async (langCode) => {
+    const response = await fetch(`${API_BASE}/public/translations/${langCode}`);
+    if (!response.ok) throw new Error('Fehler beim Laden der Übersetzungen');
+    return response.json();
+  },
+
+  // Admin: Get all translations (grouped)
+  getAllTranslations: async (token) => {
+    const response = await fetch(`${API_BASE}/admin/translations`, {
+      headers: { 'Authorization': `Bearer ${token}` },
+    });
+    if (!response.ok) throw new Error('Unauthorized');
+    return response.json();
+  },
+
+  // Admin: Save translation
+  saveTranslation: async (token, data) => {
+    const response = await fetch(`${API_BASE}/admin/translations`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) throw new Error('Fehler beim Speichern');
+    return response.json();
+  },
+
+  // Admin: Delete translation
+  deleteTranslation: async (token, key, langCode) => {
+    const response = await fetch(`${API_BASE}/admin/translations/${key}/${langCode}`, {
+      method: 'DELETE',
+      headers: { 'Authorization': `Bearer ${token}` },
+    });
+    if (!response.ok) throw new Error('Fehler beim Löschen');
+    return response.json();
+  },
 };
 
 export default api;
