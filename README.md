@@ -1,201 +1,113 @@
-# Creative Space - Schnellstart
+# Creative Space
 
-## 🚀 Lokaler Start (Docker)
+Eine moderne, mehrsprachige Web-Anwendung mit dynamischem Content Management System.
 
-### Voraussetzungen
-- Docker Desktop installiert und gestartet
-- Git (optional, für Versionskontrolle)
+## 🚀 Schnellstart
 
-### Setup
+### Docker Compose (Empfohlen)
 
 ```bash
-# 1. Ins Projektverzeichnis wechseln
+# 1. Repository klonen
+git clone <repo-url>
 cd creative-space-project
 
-# 2. Environment-Datei prüfen
-# Die .env Datei ist bereits im Repository
-# Optional: Eigene Werte anpassen
-
-# 3. Services starten
+# 2. Services starten
 docker compose up --build
 
-# Optional: Im Hintergrund starten
-docker compose up -d --build
+# 3. Im Browser öffnen
+# Frontend: http://localhost:3000
+# Admin: http://localhost:3000/admin/login
 ```
 
-**Wichtig für Docker:**
-- Frontend nutzt **nginx** als Reverse Proxy
-- API-Calls gehen über `/api` (nicht `http://localhost:8081`)
-- nginx leitet `/api` intern an Backend weiter
+**Standard Login:**
+- Username: `admin`
+- Password: `changeme123!`
 
-### Zugriff
+### Lokale Entwicklung
 
-Nach erfolgreichem Start:
-
-- **Frontend**: http://localhost:3000
-- **Backend API**: http://localhost:8081/api
-- **Admin Panel**: http://localhost:3000/admin/login
-  - Username: `admin`
-  - Password: `changeme123!`
-- **Mailpit** (E-Mail Testing): http://localhost:8025
-- **PostgreSQL**: `localhost:5432`
-
-### Wichtige Commands
-
-```bash
-# Logs anzeigen
-docker compose logs -f
-
-# Nur Backend Logs
-docker compose logs -f backend
-
-# Nur Frontend Logs
-docker compose logs -f frontend
-
-# Services stoppen
-docker compose down
-
-# Services stoppen + Datenbank löschen
-docker compose down -v
-
-# Services neu bauen
-docker compose up --build
-```
-
-## 🔧 Lokaler Entwicklungsstart (ohne Docker)
-
-### Backend
-
+**Backend (Spring Boot):**
 ```bash
 cd backend/creative-space-backend
-
-# Mit Dev-Profil starten
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
-
-# Oder als JAR
-./mvnw clean package -DskipTests
-java -jar target/creative-space-backend-0.0.1-SNAPSHOT.jar --spring.profiles.active=dev
+# Läuft auf: http://localhost:8081
 ```
 
-Backend läuft auf: http://localhost:8081
-
-### Frontend
-
+**Frontend (React):**
 ```bash
 cd frontend
-
-# Dependencies installieren
 yarn install
-
-# Development Server starten
 yarn start
+# Läuft auf: http://localhost:3000
 ```
 
-Frontend läuft auf: http://localhost:3000
+## 🎯 Features
 
-### PostgreSQL (lokal)
+- ✅ **Mehrsprachigkeit** (Deutsch ↔ Englisch)
+- ✅ **Dynamisches Branding** (Logo, Favicon, Colors)
+- ✅ **Content Management** (Admin Panel)
+- ✅ **Auto-Translate** (DeepL API Integration)
+- ✅ **JWT Authentication**
+- ✅ **Rate Limiting** (Bucket4j)
+- ✅ **PostgreSQL** mit Flyway Migrations
+- ✅ **Docker** ready
 
-```bash
-# Docker nur für PostgreSQL
-docker run -d \
-  --name creativespace-db \
-  -e POSTGRES_DB=creativespace \
-  -e POSTGRES_USER=csuser \
-  -e POSTGRES_PASSWORD=cspass123 \
-  -p 5432:5432 \
-  postgres:16-alpine
-```
+## 📚 Dokumentation
 
-## 🐛 Troubleshooting
+Vollständige Dokumentation findest du im [`/docs`](docs/) Ordner:
 
-### "Port already in use"
+- 📖 [Projekt-Struktur](docs/PROJECT_STRUCTURE.md)
+- 🐳 [Docker Setup](docs/DOCKER_SETUP.md)
+- 🗄️ [Datenbank-Konfiguration](docs/DATABASE.md)
+- 🚀 [Deployment-Guide](docs/DEPLOYMENT.md)
+- 🔧 [Troubleshooting](docs/TROUBLESHOOTING.md)
 
-```bash
-# Welcher Prozess nutzt Port 3000?
-lsof -i :3000
+## 🛠️ Technologie-Stack
 
-# Oder Port 8081?
-lsof -i :8081
+**Backend:**
+- Spring Boot 3 (Java 21)
+- PostgreSQL 16
+- Flyway (Migrations)
+- JWT Security
+- Bucket4j (Rate Limiting)
 
-# Port freigeben (Prozess killen)
-kill -9 <PID>
-```
+**Frontend:**
+- React 18
+- TailwindCSS
+- react-i18next (Mehrsprachigkeit)
+- Context API (State Management)
+- nginx (Production)
 
-### Backend startet nicht
+**Infrastructure:**
+- Docker & Docker Compose
+- Mailpit (Mail Testing)
 
-```bash
-# Logs prüfen
-docker compose logs backend
+## 🔐 Wichtige URLs
 
-# Häufige Ursachen:
-# - PostgreSQL nicht erreichbar → Warte 30 Sekunden
-# - Falsche DB-Credentials in .env
-# - Port 8081 bereits belegt
-```
+| Service | URL | Beschreibung |
+|---------|-----|-------------|
+| **Frontend** | http://localhost:3000 | Hauptseite |
+| **Admin Panel** | http://localhost:3000/admin/login | CMS Dashboard |
+| **Backend API** | http://localhost:8081/api | REST API |
+| **Mailpit** | http://localhost:8025 | E-Mail Testing |
+| **PostgreSQL** | localhost:5432 | Datenbank |
 
-### Frontend zeigt "502 Bad Gateway"
+## 📝 Admin Panel
 
-```bash
-# Backend-Status prüfen
-curl http://localhost:8081/actuator/health
+Nach dem Login hast du Zugriff auf:
 
-# Oder
-docker compose ps
-```
+- **Dashboard** - Übersicht
+- **Branding** - Logo, Favicon, Farben
+- **Content** - Texte & Inhalte
+- **Settings** - Site Title, Description, etc.
+- **Translations** - Mehrsprachige Inhalte (mit DeepL Auto-Translate)
 
-### Datenbank-Probleme
+## 🐛 Probleme?
 
-```bash
-# Datenbank komplett zurücksetzen
-docker compose down -v
-docker compose up -d
+Bei Problemen:
+1. Prüfe die [Troubleshooting-Seite](docs/TROUBLESHOOTING.md)
+2. Logs ansehen: `docker compose logs -f`
+3. Services neu starten: `docker compose restart`
 
-# PostgreSQL-Logs
-docker compose logs postgres
-```
+## 📄 Lizenz
 
-### Docker Build schlägt fehl
-
-```bash
-# Cache löschen und neu bauen
-docker compose down
-docker compose build --no-cache
-docker compose up
-```
-
-## 📝 Wichtige Dateien
-
-| Datei | Zweck |
-|-------|-------|
-| `.env` | Lokale Environment-Variablen (nicht committen!) |
-| `.env.example` | Template für .env (committen) |
-| `docker-compose.yml` | Docker Services Konfiguration |
-| `backend/creative-space-backend/src/main/resources/application.properties` | Backend Hauptkonfiguration |
-| `backend/creative-space-backend/src/main/resources/application-dev.properties` | Backend Dev-Profil |
-| `backend/creative-space-backend/src/main/resources/application-prod.properties` | Backend Prod-Profil |
-
-## 🔐 Sicherheitshinweise
-
-### Für Produktion UNBEDINGT ändern:
-
-1. **JWT_SECRET** - Neues Secret generieren:
-   ```bash
-   openssl rand -base64 32
-   ```
-
-2. **DB_PASSWORD** - Sicheres Passwort setzen
-
-3. **ADMIN_PASSWORD** - Starkes Passwort verwenden
-
-4. **CORS_ORIGINS** - Nur echte Domain:
-   ```env
-   CORS_ORIGINS=https://deine-domain.de
-   ```
-
-5. **DeepL API Key** - Eigenen Key verwenden
-
-## 📚 Weitere Dokumentation
-
-- [DOCKER_SETUP.md](DOCKER_SETUP.md) - Detaillierte Docker-Anleitung
-- [DOCKER_TROUBLESHOOTING.md](DOCKER_TROUBLESHOOTING.md) - Fehleranalyse
-- [DEPLOYMENT.md](DEPLOYMENT.md) - Deployment-Guide
+[Deine Lizenz hier]

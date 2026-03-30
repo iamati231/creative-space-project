@@ -235,6 +235,7 @@ img {
   display: flex;
   align-items: center;
   gap: 0.3rem;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
 }
 
 .lang-toggle:hover {
