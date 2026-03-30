@@ -12,3 +12,7 @@ frontend/build/
 # IDE
 .idea/
 *.iml
+-e 
+# Environment files
+*.env
+*.env.*
