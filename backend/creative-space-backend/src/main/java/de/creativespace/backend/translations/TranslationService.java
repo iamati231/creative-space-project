@@ -20,20 +20,32 @@ public class TranslationService {
     private final TranslationRepository translationRepository;
     private final LanguageRepository languageRepository;
     private final Translator translator;
+    private final boolean deeplEnabled;
 
     public TranslationService(TranslationRepository translationRepository, 
                              LanguageRepository languageRepository,
-                             @Value("${deepl.api.key}") String deeplApiKey) {
+                             @Value("${deepl.api.key:}") String deeplApiKey) {
         this.translationRepository = translationRepository;
         this.languageRepository = languageRepository;
         
-        try {
-            this.translator = new Translator(deeplApiKey);
-            logger.info("DeepL Translator initialized successfully");
-        } catch (Exception e) {
-            logger.error("Failed to initialize DeepL translator", e);
-            throw new RuntimeException("Failed to initialize DeepL translator: " + e.getMessage(), e);
+        // DeepL ist optional - wenn kein Key, dann kein Auto-Translate
+        Translator tempTranslator = null;
+        boolean tempEnabled = false;
+        
+        if (deeplApiKey != null && !deeplApiKey.trim().isEmpty()) {
+            try {
+                tempTranslator = new Translator(deeplApiKey);
+                tempEnabled = true;
+                logger.info("✅ DeepL Translator initialized successfully");
+            } catch (Exception e) {
+                logger.warn("⚠️ DeepL API Key invalid, auto-translate disabled: {}", e.getMessage());
+            }
+        } else {
+            logger.info("ℹ️ No DeepL API Key configured, auto-translate disabled");
         }
+        
+        this.translator = tempTranslator;
+        this.deeplEnabled = tempEnabled;
     }
 
     // ── Languages ────────────────────────────────────────────────────────────
@@ -129,6 +141,11 @@ public class TranslationService {
      * @return Translated text
      */
     public String autoTranslate(String text, String sourceLang, String targetLang) {
+        // Check if DeepL is enabled
+        if (!deeplEnabled || translator == null) {
+            throw new RuntimeException("DeepL auto-translate is not available. Please configure DEEPL_API_KEY.");
+        }
+        
         try {
             logger.info("Auto-translating from {} to {}: {}", sourceLang, targetLang, text);
             
@@ -156,6 +173,13 @@ public class TranslationService {
             Thread.currentThread().interrupt();
             throw new RuntimeException("Translation interrupted", e);
         }
+    }
+    
+    /**
+     * Check if DeepL auto-translate is available
+     */
+    public boolean isDeeplEnabled() {
+        return deeplEnabled;
     }
     
     /**
