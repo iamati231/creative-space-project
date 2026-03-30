@@ -12,9 +12,10 @@ public class AppSetting {
 
     /** Eindeutiger Schlüssel, z. B. "mail.to" oder "feature.blog.enabled" */
     @Id
+    @Column(name = "setting_key")
     private String key;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "setting_value", columnDefinition = "TEXT")
     private String value;
 
     /** Gruppe für Filterung und Admin-UI: MAIL | SYSTEM | CONTACT | FEATURE */

@@ -13,8 +13,8 @@ CREATE TABLE contacts
 -- ─── Konfiguration (Key-Value-Settings) ─────────────────────────────────────
 CREATE TABLE settings
 (
-    key         VARCHAR(255) PRIMARY KEY,
-    value       TEXT,
+    setting_key VARCHAR(255) PRIMARY KEY,
+    setting_value       TEXT,
     category    VARCHAR(100),
     description VARCHAR(500),
     updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
