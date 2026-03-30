@@ -391,10 +391,6 @@ img {
   background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
   color: white;
   box-shadow: 0 4px 14px rgba(74, 108, 247, 0.4);
-  /* GLEICHE GRÖSSE WIE BASE */
-  padding: 0.85rem 2.2rem !important;
-  font-size: 1rem !important;
-  font-weight: 600 !important;
 }
 
 .btn-primary:hover {
@@ -407,10 +403,6 @@ img {
   background: transparent;
   color: white;
   border: 2px solid rgba(255,255,255,0.9);
-  /* GLEICHE GRÖSSE WIE BASE */
-  padding: 0.85rem 2.2rem !important;
-  font-size: 1rem !important;
-  font-weight: 600 !important;
 }
 
 .btn-secondary:hover {
