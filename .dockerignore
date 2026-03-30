@@ -1,7 +1,6 @@
 # Git
 .git
 .gitignore
-.gitattributes
 
 # Docker
 Dockerfile
@@ -11,25 +10,19 @@ docker-compose.yml
 # Documentation
 *.md
 README.md
-LICENSE
 
 # IDE
 .idea
 .vscode
-.vs
 *.swp
-*.swo
-*~
 
 # Logs
 *.log
-logs/
 
 # OS
 .DS_Store
 Thumbs.db
 
-# Temporary files
+# Temp
 tmp/
 temp/
-*.tmp
