@@ -53,6 +53,16 @@ public class SettingsController {
         Map<String, String> branding = settingsService.toMap("BRANDING");
         return ResponseEntity.ok(ApiResponse.ok("OK", branding));
     }
+    
+    /**
+     * General Settings (Site Title, Description, Email) für das Frontend.
+     * GET /api/public/settings
+     */
+    @GetMapping("/api/public/settings")
+    public ResponseEntity<ApiResponse<Map<String, String>>> getSettings() {
+        Map<String, String> settings = settingsService.toMap("SETTINGS");
+        return ResponseEntity.ok(ApiResponse.ok("OK", settings));
+    }
 
     // ── Admin-Endpunkte (TODO: Spring Security – Zugriff auf ROLE_ADMIN beschränken) ──
 

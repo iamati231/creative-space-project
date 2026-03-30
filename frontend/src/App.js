@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { ContentProvider } from './context/ContentContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { SettingsProvider } from './context/SettingsContext';
 import { AuthProvider } from './context/AuthContext';
 import './i18n'; // i18n initialisieren
 import AOS from 'aos';
@@ -52,26 +53,28 @@ function App() {
   return (
     <div className="App">
       <AuthProvider>
-        <ThemeProvider>
-          <ContentProvider>
-            <BrowserRouter>
-              <Routes>
-                {/* Public Routes */}
-                <Route path="/" element={<MainSite />} />
-                
-                {/* Admin Routes */}
-                <Route path="/admin/login" element={<AdminLogin />} />
-                <Route element={<ProtectedRoute />}>
-                  <Route path="/admin/dashboard" element={<AdminDashboard />} />
-                  <Route path="/admin/branding" element={<BrandingSettings />} />
-                  <Route path="/admin/content" element={<ContentEditor />} />
-                  <Route path="/admin/settings" element={<SettingsEditor />} />
-                  <Route path="/admin/translations" element={<TranslationsManager />} />
-                </Route>
-              </Routes>
-            </BrowserRouter>
-          </ContentProvider>
-        </ThemeProvider>
+        <SettingsProvider>
+          <ThemeProvider>
+            <ContentProvider>
+              <BrowserRouter>
+                <Routes>
+                  {/* Public Routes */}
+                  <Route path="/" element={<MainSite />} />
+                  
+                  {/* Admin Routes */}
+                  <Route path="/admin/login" element={<AdminLogin />} />
+                  <Route element={<ProtectedRoute />}>
+                    <Route path="/admin/dashboard" element={<AdminDashboard />} />
+                    <Route path="/admin/branding" element={<BrandingSettings />} />
+                    <Route path="/admin/content" element={<ContentEditor />} />
+                    <Route path="/admin/settings" element={<SettingsEditor />} />
+                    <Route path="/admin/translations" element={<TranslationsManager />} />
+                  </Route>
+                </Routes>
+              </BrowserRouter>
+            </ContentProvider>
+          </ThemeProvider>
+        </SettingsProvider>
       </AuthProvider>
     </div>
   );

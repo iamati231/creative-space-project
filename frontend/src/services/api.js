@@ -32,6 +32,14 @@ const api = {
     return response.json();
   },
 
+  fetchSettings: async () => {
+    const response = await fetch(`${API_BASE}/public/settings`);
+    if (!response.ok) {
+      throw new Error('Settings konnten nicht geladen werden: ' + response.status);
+    }
+    return response.json();
+  },
+
   fetchUiSettings: async () => {
     const response = await fetch(`${API_BASE}/public/settings/ui`);
     if (!response.ok) {
