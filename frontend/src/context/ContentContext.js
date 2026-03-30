@@ -1,0 +1,99 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import defaultContent from '../data/content';
+import api from '../services/api';
+
+const ContentContext = createContext(defaultContent);
+
+export function ContentProvider({ children }) {
+  const [content, setContent] = useState(defaultContent);
+
+  useEffect(() => {
+    api.fetchContent()
+      .then((res) => {
+        if (res.success && res.data) {
+          setContent(buildContent(res.data));
+        }
+      })
+      .catch(() => {
+        // Backend nicht erreichbar → content.js-Defaults bleiben aktiv
+      });
+  }, []);
+
+  return (
+    <ContentContext.Provider value={content}>
+      {children}
+    </ContentContext.Provider>
+  );
+}
+
+export function useContent() {
+  return useContext(ContentContext);
+}
+
+// ─── Flat Map → verschachteltes Content-Objekt ────────────────────────────────
+
+function parse(flat, key, fallback) {
+  const val = flat[key];
+  if (val === undefined || val === null) return fallback;
+  try {
+    return JSON.parse(val);
+  } catch {
+    return val;
+  }
+}
+
+function str(flat, key, fallback) {
+  return flat[key] ?? fallback;
+}
+
+function buildContent(flat) {
+  const d = defaultContent;
+  return {
+    header: {
+      brand:    str(flat,   'content.header.brand',    d.header.brand),
+      navLinks: parse(flat, 'content.header.navLinks', d.header.navLinks),
+    },
+    hero: {
+      title:    str(flat,   'content.hero.title',    d.hero.title),
+      subtitle: str(flat,   'content.hero.subtitle', d.hero.subtitle),
+      buttons:  parse(flat, 'content.hero.buttons',  d.hero.buttons),
+    },
+    about: {
+      sectionTitle: str(flat,   'content.about.sectionTitle', d.about.sectionTitle),
+      heading:      str(flat,   'content.about.heading',      d.about.heading),
+      badge:        str(flat,   'content.about.badge',        d.about.badge),
+      paragraphs:   parse(flat, 'content.about.paragraphs',   d.about.paragraphs),
+      stats:        parse(flat, 'content.about.stats',        d.about.stats),
+      button:       parse(flat, 'content.about.button',       d.about.button),
+      image:        parse(flat, 'content.about.image',        d.about.image),
+    },
+    services: {
+      sectionTitle: str(flat,   'content.services.sectionTitle', d.services.sectionTitle),
+      items:        parse(flat, 'content.services.items',        d.services.items),
+    },
+    portfolio: {
+      sectionTitle: str(flat,   'content.portfolio.sectionTitle', d.portfolio.sectionTitle),
+      slides:       parse(flat, 'content.portfolio.slides',       d.portfolio.slides),
+    },
+    blog: {
+      sectionTitle:  str(flat,   'content.blog.sectionTitle',  d.blog.sectionTitle),
+      readMoreLabel: str(flat,   'content.blog.readMoreLabel', d.blog.readMoreLabel),
+      posts:         parse(flat, 'content.blog.posts',         d.blog.posts),
+    },
+    contact: {
+      sectionTitle: str(flat,   'content.contact.sectionTitle', d.contact.sectionTitle),
+      heading:      str(flat,   'content.contact.heading',      d.contact.heading),
+      subtext:      str(flat,   'content.contact.subtext',      d.contact.subtext),
+      info:         parse(flat, 'content.contact.info',         d.contact.info),
+      socials:      parse(flat, 'content.contact.socials',      d.contact.socials),
+      form:         parse(flat, 'content.contact.form',         d.contact.form),
+    },
+    footer: {
+      brand:     str(flat,   'content.footer.brand',     d.footer.brand),
+      tagline:   str(flat,   'content.footer.tagline',   d.footer.tagline),
+      copyright: str(flat,   'content.footer.copyright', d.footer.copyright),
+      navLinks:  parse(flat, 'content.footer.navLinks',  d.footer.navLinks),
+      socials:   parse(flat, 'content.footer.socials',   d.footer.socials),
+    },
+  };
+}

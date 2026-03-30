@@ -1,4 +1,4 @@
-package de.creativespace.backend.model;
+package de.creativespace.backend.contact;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 @Table(name = "contacts")
 @Data
 public class Contact {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

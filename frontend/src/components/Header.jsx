@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
-import content from "../data/content";
+import { useContent } from "../context/ContentContext";
 
 const Header = () => {
+  const content = useContent();
   const { brand, navLinks } = content.header;
   const [isSticky, setIsSticky] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);

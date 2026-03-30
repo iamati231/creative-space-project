@@ -1,7 +1,8 @@
 import React from 'react';
-import content from '../data/content';
+import { useContent } from '../context/ContentContext';
 
 const About = () => {
+  const content = useContent();
   const { sectionTitle, heading, paragraphs, stats, badge, button, image } = content.about;
 
   return (

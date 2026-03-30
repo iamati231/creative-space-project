@@ -1,0 +1,196 @@
+package de.creativespace.backend.settings;
+
+import de.creativespace.backend.config.AppProperties;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.stereotype.Component;
+
+/**
+ * Legt Default-Settings beim Start an, sofern sie noch nicht in der DB existieren.
+ * Bestehende Werte werden NICHT überschrieben.
+ */
+@Component
+public class SettingsSeeder implements CommandLineRunner {
+
+    private final SettingsService settingsService;
+    private final AppProperties appProperties;
+
+    public SettingsSeeder(SettingsService settingsService, AppProperties appProperties) {
+        this.settingsService = settingsService;
+        this.appProperties = appProperties;
+    }
+
+    @Override
+    public void run(String... args) {
+        seedMail();
+        seedSystem();
+        seedContact();
+        seedFeatures();
+        seedContent();
+    }
+
+    // ── MAIL ────────────────────────────────────────────────────────────────────
+
+    private void seedMail() {
+        String defaultTo     = appProperties.getMail().getTo();
+        String defaultSender = appProperties.getMail().getSender();
+
+        init("mail.to",             defaultTo != null && !defaultTo.isBlank() ? defaultTo : "admin@example.com",
+                "MAIL", "Empfänger-Adresse für eingehende Kontaktanfragen");
+        init("mail.sender",         defaultSender,
+                "MAIL", "Technische Absender-Adresse (SMTP-Sender)");
+        init("mail.subject.prefix", "Neue Kontaktanfrage",
+                "MAIL", "Präfix im E-Mail-Betreff");
+    }
+
+    // ── SYSTEM ──────────────────────────────────────────────────────────────────
+
+    private void seedSystem() {
+        init("site.name",    "CreativeSpace",              "SYSTEM", "Website-Name");
+        init("site.tagline", "Kreativität trifft Innovation.", "SYSTEM", "Tagline / Slogan");
+        init("site.url",     "http://localhost",           "SYSTEM", "Öffentliche URL der Website");
+    }
+
+    // ── CONTACT ─────────────────────────────────────────────────────────────────
+
+    private void seedContact() {
+        init("contact.max.files",        "5",                             "CONTACT", "Max. Dateianzahl pro Kontaktformular");
+        init("contact.max.file.size.mb", "10",                            "CONTACT", "Max. Dateigröße in MB");
+        init("contact.allowed.types",    "pdf,doc,docx,png,jpg,jpeg,zip", "CONTACT", "Erlaubte Dateiendungen (kommagetrennt)");
+    }
+
+    // ── FEATURE FLAGS ────────────────────────────────────────────────────────────
+
+    private void seedFeatures() {
+        init("feature.blog.enabled",           "true", "FEATURE", "Blog-Bereich anzeigen");
+        init("feature.portfolio.enabled",      "true", "FEATURE", "Portfolio-Bereich anzeigen");
+        init("feature.contact.upload.enabled", "true", "FEATURE", "Datei-Upload im Kontaktformular aktivieren");
+    }
+
+    // ── CONTENT (UI-Texte – pro Kunde anpassbar) ─────────────────────────────────
+
+    private void seedContent() {
+
+        // Header
+        init("content.header.brand",
+                "CreativeSpace", "CONTENT", "Website-Name in der Navigation");
+        init("content.header.navLinks",
+                """
+                [{"label":"Home","href":"#hero"},{"label":"Über uns","href":"#about"},\
+                {"label":"Leistungen","href":"#services"},{"label":"Portfolio","href":"#portfolio"},\
+                {"label":"Blog","href":"#blog"},{"label":"Kontakt","href":"#contact"}]""",
+                "CONTENT", "Navigationslinks (JSON-Array)");
+
+        // Hero
+        init("content.hero.title",
+                "Wir gestalten digitale Erlebnisse, die begeistern", "CONTENT", "Hero-Überschrift");
+        init("content.hero.subtitle",
+                "Innovative Webdesigns und kreative Lösungen für Ihr Unternehmen. Mit Leidenschaft für das Detail schaffen wir einzigartige digitale Präsenzen.",
+                "CONTENT", "Hero-Untertitel");
+        init("content.hero.buttons",
+                """
+                {"primary":{"label":"Kontakt aufnehmen","href":"#contact"},\
+                "secondary":{"label":"Portfolio entdecken","href":"#portfolio"}}""",
+                "CONTENT", "Hero-Buttons (JSON)");
+
+        // About
+        init("content.about.sectionTitle", "Über uns",                    "CONTENT", "Abschnittsüberschrift Über uns");
+        init("content.about.heading",      "Kreativität trifft Technologie", "CONTENT", "Über-uns-Hauptüberschrift");
+        init("content.about.badge",        "⭐ Top Rated Agency",          "CONTENT", "Badge-Text");
+        init("content.about.paragraphs",
+                """
+                ["Unser kreatives Team besteht aus leidenschaftlichen Designern und Entwicklern, \
+                die sich auf außergewöhnliche digitale Erlebnisse spezialisiert haben. Wir glauben \
+                an die perfekte Balance zwischen Ästhetik und Funktionalität.",\
+                "Seit unserer Gründung arbeiten wir mit Unternehmen aller Größen und Branchen zusammen. \
+                Unsere Philosophie: komplexe Ideen in benutzerfreundliche Designs verwandeln."]""",
+                "CONTENT", "Über-uns-Absätze (JSON-Array)");
+        init("content.about.stats",
+                """
+                [{"value":"150+","label":"Projekte"},{"value":"50+","label":"Kunden"},{"value":"8+","label":"Jahre"}]""",
+                "CONTENT", "Statistiken (JSON-Array)");
+        init("content.about.button",
+                """
+                {"label":"Mehr erfahren","href":"#contact"}""",
+                "CONTENT", "Über-uns-Button (JSON)");
+        init("content.about.image",
+                """
+                {"src":"https://images.unsplash.com/photo-1522071820081-009f0129c71c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80","alt":"Team bei der Arbeit"}""",
+                "CONTENT", "Über-uns-Bild (JSON)");
+
+        // Services
+        init("content.services.sectionTitle", "Unsere Leistungen", "CONTENT", "Abschnittsüberschrift Leistungen");
+        init("content.services.items",
+                """
+                [{"icon":"fas fa-desktop","title":"Webdesign","text":"Moderne, responsive Websites für alle Geräte mit optimaler User Experience.","delay":100},\
+                {"icon":"fas fa-code","title":"Entwicklung","text":"Maßgeschneiderte Lösungen von Landing Pages bis komplexen Webplattformen.","delay":200},\
+                {"icon":"fas fa-chart-line","title":"SEO & Marketing","text":"Mehr Sichtbarkeit durch professionelle Suchmaschinenoptimierung.","delay":300}]""",
+                "CONTENT", "Leistungskarten (JSON-Array)");
+
+        // Portfolio
+        init("content.portfolio.sectionTitle", "Unser Portfolio", "CONTENT", "Abschnittsüberschrift Portfolio");
+        init("content.portfolio.slides",
+                """
+                [{"bg":"https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80","title":"Website-Relaunch","subtitle":"Responsive Design mit Shop-Integration","tag":"E-Commerce"},\
+                {"bg":"https://images.unsplash.com/photo-1461749280684-dccba630e2f6?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80","title":"Tech-Branding","subtitle":"Logo + Corporate Design + Website","tag":"Branding"},\
+                {"bg":"https://images.unsplash.com/photo-1517433456452-f9633a875f6f?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80","title":"App-Entwicklung","subtitle":"Dashboard + Analyse-Funktionen","tag":"Development"},\
+                {"bg":"https://images.unsplash.com/photo-1522071820081-009f0129c71c?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80","title":"Webportal","subtitle":"LMS mit Forum + Kursmanagement","tag":"Webportal"}]""",
+                "CONTENT", "Portfolio-Slides (JSON-Array)");
+
+        // Blog
+        init("content.blog.sectionTitle", "Blog & News",    "CONTENT", "Abschnittsüberschrift Blog");
+        init("content.blog.readMoreLabel", "Weiterlesen →", "CONTENT", "Weiterlesen-Label");
+        init("content.blog.posts",
+                """
+                [{"image":"https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=600&q=80","date":"06.03.2026","author":"Anna Schmidt","title":"Webdesign-Trends 2026","excerpt":"Die Zukunft des Webdesigns mit KI-gestützten Tools und 3D-Elementen."},\
+                {"image":"https://images.unsplash.com/photo-1551434678-e076c223a692?auto=format&fit=crop&w=600&q=80","date":"05.03.2026","author":"Max Müller","title":"User Experience ist König","excerpt":"Warum UX wichtiger ist als je zuvor und wie du sie verbesserst."},\
+                {"image":"https://images.unsplash.com/photo-1432888622747-4eb9a8efeb07?auto=format&fit=crop&w=600&q=80","date":"04.03.2026","author":"Lisa Wagner","title":"SEO 2026 Strategien","excerpt":"Neue Algorithmen und die wichtigsten Ranking-Faktoren im Überblick."},\
+                {"image":"https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=600&q=80","date":"03.03.2026","author":"Tom Fischer","title":"Mobile First Design","excerpt":"Über 70%% des Traffics kommt von Smartphones – bist du bereit?"}]""",
+                "CONTENT", "Blog-Beiträge (JSON-Array)");
+
+        // Contact
+        init("content.contact.sectionTitle", "Kontakt",                        "CONTENT", "Abschnittsüberschrift Kontakt");
+        init("content.contact.heading",       "Lassen Sie uns zusammenarbeiten", "CONTENT", "Kontakt-Überschrift");
+        init("content.contact.subtext",       "Haben Sie ein Projekt? Kontaktieren Sie uns!", "CONTENT", "Kontakt-Untertext");
+        init("content.contact.info",
+                """
+                {"address":"Berlin, Deutschland","phone":"+49 30 12345678","email":"hello@creativespace.de"}""",
+                "CONTENT", "Kontaktdaten (JSON)");
+        init("content.contact.socials",
+                """
+                [{"icon":"fab fa-facebook-f","href":"#"},{"icon":"fab fa-twitter","href":"#"},\
+                {"icon":"fab fa-instagram","href":"#"},{"icon":"fab fa-linkedin-in","href":"#"}]""",
+                "CONTENT", "Social-Media-Links (JSON-Array)");
+        init("content.contact.form",
+                """
+                {"namePlaceholder":"Name *","emailPlaceholder":"E-Mail *","subjectPlaceholder":"Betreff (optional)",\
+                "messagePlaceholder":"Nachricht *","dropzoneText":"Dateien hierher ziehen oder klicken",\
+                "dropzoneDragging":"Dateien hier ablegen!","dropzoneHint":"PDF, DOC, PNG, JPG, ZIP – max. 10MB – bis zu 5 Dateien",\
+                "uploadLabel":"Dokumente anhängen (optional)","submitLabel":"Nachricht senden",\
+                "sendingLabel":"Sendet...","successMsg":"✅ Nachricht erfolgreich gesendet!"}""",
+                "CONTENT", "Kontaktformular-Texte (JSON)");
+
+        // Footer
+        init("content.footer.brand",    "CreativeSpace",                "CONTENT", "Footer-Markenname");
+        init("content.footer.tagline",  "Kreativität trifft Innovation.", "CONTENT", "Footer-Tagline");
+        init("content.footer.copyright",
+                "© " + java.time.Year.now().getValue() + " CreativeSpace. Alle Rechte vorbehalten.",
+                "CONTENT", "Copyright-Text");
+        init("content.footer.navLinks",
+                """
+                [{"label":"Home","href":"#hero"},{"label":"Über uns","href":"#about"},\
+                {"label":"Leistungen","href":"#services"},{"label":"Portfolio","href":"#portfolio"},\
+                {"label":"Blog","href":"#blog"},{"label":"Kontakt","href":"#contact"}]""",
+                "CONTENT", "Footer-Navigationslinks (JSON-Array)");
+        init("content.footer.socials",
+                """
+                [{"icon":"fab fa-facebook-f","href":"#"},{"icon":"fab fa-twitter","href":"#"},\
+                {"icon":"fab fa-instagram","href":"#"},{"icon":"fab fa-linkedin-in","href":"#"}]""",
+                "CONTENT", "Footer-Social-Links (JSON-Array)");
+    }
+
+    // ── Hilfsmethode ─────────────────────────────────────────────────────────────
+
+    private void init(String key, String value, String category, String description) {
+        settingsService.initIfAbsent(key, value, category, description);
+    }
+}

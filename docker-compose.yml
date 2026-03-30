@@ -1,0 +1,80 @@
+services:
+
+  # ─── PostgreSQL ─────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB:       ${DB_NAME:-creativespace}
+      POSTGRES_USER:     ${DB_USER:-creativespace}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-creativespace}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ─── Mailpit (lokaler Mail-Catcher) ──────────────────────────────────────────
+  # Fängt alle E-Mails ab – kein echter Versand. Web-UI: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # Web-UI
+    restart: unless-stopped
+
+  # ─── Backend (Spring Boot) ───────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend/creative-space-backend
+      dockerfile: Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL:      jdbc:postgresql://postgres:5432/${DB_NAME:-creativespace}
+      DB_USER:     ${DB_USER:-creativespace}
+      DB_PASSWORD: ${DB_PASSWORD}
+      UPLOAD_DIR:  /app/uploads
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost}
+      # ── Mail (zeigt auf Mailpit im lokalen Docker-Setup) ──
+      MAIL_HOST:             mailpit
+      MAIL_PORT:             1025
+      MAIL_USERNAME:         ""
+      MAIL_PASSWORD:         ""
+      MAIL_SMTP_AUTH:        "false"
+      MAIL_STARTTLS:         "false"
+      MAIL_STARTTLS_REQUIRED: "false"
+      MAIL_TO:     ${MAIL_TO:-sezginatakan@hotmail.com}
+      MAIL_SENDER: ${MAIL_SENDER:-noreply@creativespace.de}
+      # ── Auth / JWT ───────────────────────────────────────────────────────
+      JWT_SECRET:     ${JWT_SECRET}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-86400000}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_EMAIL:    ${ADMIN_EMAIL:-admin@example.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    restart: unless-stopped
+
+  # ─── Frontend (React + nginx) ────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  uploads_data:

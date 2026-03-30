@@ -1,0 +1,14 @@
+# Secrets
+.env
+
+# Backend
+backend/creative-space-backend/target/
+backend/creative-space-backend/uploads/
+
+# Frontend
+frontend/node_modules/
+frontend/build/
+
+# IDE
+.idea/
+*.iml

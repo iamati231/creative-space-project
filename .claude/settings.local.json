@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(BASE=\"/c/Users/a.isik/OneDrive - ATAMYA GmbH/projekte/creative-space-project/backend/creative-space-backend/src/main/java/de/creativespace/backend\")",
+      "Bash(rm -f \"$BASE/controller/ContactController.java\")",
+      "Bash(rm -f \"$BASE/model/Contact.java\")",
+      "Bash(rm -f \"$BASE/repository/ContactRepository.java\")",
+      "Bash(rmdir \"$BASE/controller\" \"$BASE/model\" \"$BASE/repository\")",
+      "Bash(find '/c/Users/a.isik/OneDrive - ATAMYA GmbH/projekte/creative-space-project/frontend/src' -type f \\\\\\(-name *.js -o -name *.jsx -o -name *.css \\\\\\))"
+    ]
+  }
+}

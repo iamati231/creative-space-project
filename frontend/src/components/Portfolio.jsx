@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import content from '../data/content';
+import { useContent } from '../context/ContentContext';
 
 const Portfolio = () => {
+  const content = useContent();
   const { sectionTitle, slides } = content.portfolio;
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isAutoPlay, setIsAutoPlay] = useState(true);

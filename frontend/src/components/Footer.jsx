@@ -1,7 +1,8 @@
 import React from 'react';
-import content from '../data/content';
+import { useContent } from '../context/ContentContext';
 
 const Footer = () => {
+  const content = useContent();
   const { brand, tagline, navLinks, socials, copyright } = content.footer;
 
   const scrollTo = (e, href) => {

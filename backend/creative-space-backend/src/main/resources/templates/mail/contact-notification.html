@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin:0;padding:0;background:#f4f6fb;font-family:Arial,sans-serif;">
+
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6fb;padding:40px 0;">
+    <tr><td align="center">
+      <table width="600" cellpadding="0" cellspacing="0"
+             style="background:#ffffff;border-radius:12px;overflow:hidden;
+                    box-shadow:0 4px 20px rgba(0,0,0,0.08);">
+
+        <!-- Header -->
+        <tr>
+          <td style="background:linear-gradient(135deg,#4a6cf7,#2dd4bf);
+                     padding:32px 40px;text-align:center;">
+            <h1 style="margin:0;color:#ffffff;font-size:22px;font-weight:700;">
+              Neue Kontaktanfrage
+            </h1>
+            <p style="margin:8px 0 0;color:rgba(255,255,255,0.85);font-size:14px;"
+               th:text="${siteName}">CreativeSpace</p>
+          </td>
+        </tr>
+
+        <!-- Reply-To Hinweis -->
+        <tr>
+          <td style="background:#eff6ff;padding:14px 40px;border-bottom:1px solid #dbeafe;">
+            <p style="margin:0;color:#1d4ed8;font-size:13px;">
+              💡 Zum Antworten einfach <strong>„Antworten"</strong> klicken –
+              die Nachricht geht direkt an <strong th:text="${contact.email}">user@example.com</strong>.
+            </p>
+          </td>
+        </tr>
+
+        <!-- Body -->
+        <tr>
+          <td style="padding:40px;">
+            <table width="100%" cellpadding="0" cellspacing="0">
+
+              <tr>
+                <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;">
+                  <span style="color:#94a3b8;font-size:12px;font-weight:700;
+                               text-transform:uppercase;letter-spacing:0.5px;">Name</span><br>
+                  <span style="color:#1e293b;font-size:16px;font-weight:500;"
+                        th:text="${contact.name}">–</span>
+                </td>
+              </tr>
+
+              <tr>
+                <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;">
+                  <span style="color:#94a3b8;font-size:12px;font-weight:700;
+                               text-transform:uppercase;letter-spacing:0.5px;">E-Mail</span><br>
+                  <a th:href="'mailto:' + ${contact.email}"
+                     th:text="${contact.email}"
+                     style="color:#4a6cf7;font-size:16px;">–</a>
+                </td>
+              </tr>
+
+              <tr>
+                <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;">
+                  <span style="color:#94a3b8;font-size:12px;font-weight:700;
+                               text-transform:uppercase;letter-spacing:0.5px;">Betreff</span><br>
+                  <span style="color:#1e293b;font-size:16px;"
+                        th:text="${contact.subject != null and !#strings.isEmpty(contact.subject) ? contact.subject : '–'}">–</span>
+                </td>
+              </tr>
+
+              <tr>
+                <td style="padding:10px 0;border-bottom:1px solid #e2e8f0;">
+                  <span style="color:#94a3b8;font-size:12px;font-weight:700;
+                               text-transform:uppercase;letter-spacing:0.5px;">Nachricht</span><br>
+                  <p style="color:#1e293b;font-size:15px;line-height:1.8;
+                            margin:8px 0 0;white-space:pre-wrap;"
+                     th:text="${contact.message}">–</p>
+                </td>
+              </tr>
+
+              <tr>
+                <td style="padding:10px 0;">
+                  <span style="color:#94a3b8;font-size:12px;font-weight:700;
+                               text-transform:uppercase;letter-spacing:0.5px;">Anhänge</span><br>
+                  <span style="color:#1e293b;font-size:15px;"
+                        th:text="${attachmentInfo}">Keine</span>
+                </td>
+              </tr>
+
+            </table>
+          </td>
+        </tr>
+
+        <!-- Footer -->
+        <tr>
+          <td style="background:#f8fafc;padding:20px 40px;
+                     border-top:1px solid #e2e8f0;text-align:center;">
+            <span style="color:#94a3b8;font-size:12px;">
+              Eingegangen am <span th:text="${timestamp}">–</span>
+              &nbsp;·&nbsp;
+              <span th:text="${siteName}">CreativeSpace</span> Kontaktformular
+            </span>
+          </td>
+        </tr>
+
+      </table>
+    </td></tr>
+  </table>
+
+</body>
+</html>

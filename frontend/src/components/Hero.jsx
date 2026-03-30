@@ -1,9 +1,10 @@
 import React, { useEffect } from 'react';
 import { FaChevronDown } from 'react-icons/fa';
 import AOS from 'aos';
-import content from '../data/content';
+import { useContent } from '../context/ContentContext';
 
 const Hero = () => {
+  const content = useContent();
   const { title, subtitle, buttons } = content.hero;
 
   useEffect(() => {

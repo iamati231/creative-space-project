@@ -1,8 +1,9 @@
 import React, { useState, useRef, useCallback } from 'react';
 import api from '../services/api';
-import content from '../data/content';
+import { useContent } from '../context/ContentContext';
 
 const Contact = () => {
+  const content = useContent();
   const { sectionTitle, heading, subtext, info, socials, form } = content.contact;
 
   const [formData, setFormData] = useState({

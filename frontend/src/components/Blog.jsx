@@ -1,7 +1,8 @@
 import React from 'react';
-import content from '../data/content';
+import { useContent } from '../context/ContentContext';
 
 const Blog = () => {
+  const content = useContent();
   const { sectionTitle, posts, readMoreLabel } = content.blog;
 
   return (
