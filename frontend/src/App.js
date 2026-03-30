@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { ContentProvider } from './context/ContentContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
+import './i18n'; // i18n initialisieren
 import AOS from 'aos';
 import 'aos/dist/aos.css';
 import Header from './components/Header';

@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { useContent } from "../context/ContentContext";
 import { useTheme } from "../context/ThemeContext";
+import { useTranslation } from 'react-i18next';
 
 const Header = () => {
   const content = useContent();
   const { getLogo } = useTheme();
+  const { i18n } = useTranslation();
   const { brand, navLinks } = content.header;
   const [isSticky, setIsSticky] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -30,6 +32,11 @@ const Header = () => {
       "data-theme",
       newTheme ? "dark" : "light",
     );
+  };
+
+  const toggleLanguage = () => {
+    const newLang = i18n.language === 'de' ? 'en' : 'de';
+    i18n.changeLanguage(newLang);
   };
 
   return (
@@ -69,6 +76,15 @@ const Header = () => {
         </nav>
 
         <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+          <button
+            className="lang-toggle"
+            onClick={toggleLanguage}
+            title={i18n.language === 'de' ? 'Switch to English' : 'Zu Deutsch wechseln'}
+            data-testid="language-toggle"
+          >
+            {i18n.language === 'de' ? '🇬🇧 EN' : '🇩🇪 DE'}
+          </button>
+
           <button
             className={`dark-mode-toggle ${isDark ? "active" : ""}`}
             onClick={toggleDark}
