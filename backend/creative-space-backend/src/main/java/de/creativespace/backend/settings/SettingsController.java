@@ -43,6 +43,16 @@ public class SettingsController {
         Map<String, String> content = settingsService.getContentWithTranslations(lang);
         return ResponseEntity.ok(ApiResponse.ok("OK", content));
     }
+    
+    /**
+     * Branding Settings (Logo, Favicon, Colors) für das Frontend.
+     * GET /api/public/branding
+     */
+    @GetMapping("/api/public/branding")
+    public ResponseEntity<ApiResponse<Map<String, String>>> getBranding() {
+        Map<String, String> branding = settingsService.toMap("BRANDING");
+        return ResponseEntity.ok(ApiResponse.ok("OK", branding));
+    }
 
     // ── Admin-Endpunkte (TODO: Spring Security – Zugriff auf ROLE_ADMIN beschränken) ──
 

@@ -24,6 +24,14 @@ const api = {
     return response.json();
   },
 
+  fetchBranding: async () => {
+    const response = await fetch(`${API_BASE}/public/branding`);
+    if (!response.ok) {
+      throw new Error('Branding konnte nicht geladen werden: ' + response.status);
+    }
+    return response.json();
+  },
+
   fetchUiSettings: async () => {
     const response = await fetch(`${API_BASE}/public/settings/ui`);
     if (!response.ok) {

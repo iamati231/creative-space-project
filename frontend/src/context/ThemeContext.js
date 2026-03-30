@@ -13,9 +13,9 @@ export function ThemeProvider({ children }) {
 
   const loadBranding = async () => {
     try {
-      const res = await api.fetchUiSettings();
-      if (res.success && res.data && res.data.branding) {
-        const brandingData = res.data.branding;
+      const res = await api.fetchBranding();
+      if (res.success && res.data) {
+        const brandingData = res.data;
         setBranding(brandingData);
         applyTheme(brandingData);
       }
