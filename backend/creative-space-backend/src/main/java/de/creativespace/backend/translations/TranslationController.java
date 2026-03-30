@@ -85,6 +85,29 @@ public class TranslationController {
         return ResponseEntity.ok(ApiResponse.ok("Übersetzung gelöscht", null));
     }
 
+    /**
+     * POST /api/admin/translations/auto-translate - Automatische Übersetzung via DeepL
+     */
+    @PostMapping("/api/admin/translations/auto-translate")
+    public ResponseEntity<ApiResponse<Translation>> autoTranslate(
+            @RequestBody AutoTranslateRequest request) {
+        
+        try {
+            Translation translation = translationService.autoTranslateAndSave(
+                    request.getKey(),
+                    request.getSourceLang(),
+                    request.getTargetLang(),
+                    request.getCategory()
+            );
+            
+            return ResponseEntity.ok(ApiResponse.ok("Automatische Übersetzung erfolgreich", translation));
+            
+        } catch (Exception e) {
+            return ResponseEntity.status(500)
+                    .body(ApiResponse.error("Übersetzung fehlgeschlagen: " + e.getMessage()));
+        }
+    }
+
     // ── Request DTOs ─────────────────────────────────────────────────────────
 
     public static class TranslationRequest {
@@ -101,6 +124,25 @@ public class TranslationController {
         
         public String getValue() { return value; }
         public void setValue(String value) { this.value = value; }
+        
+        public String getCategory() { return category; }
+        public void setCategory(String category) { this.category = category; }
+    }
+
+    public static class AutoTranslateRequest {
+        private String key;
+        private String sourceLang;
+        private String targetLang;
+        private String category;
+
+        public String getKey() { return key; }
+        public void setKey(String key) { this.key = key; }
+        
+        public String getSourceLang() { return sourceLang; }
+        public void setSourceLang(String sourceLang) { this.sourceLang = sourceLang; }
+        
+        public String getTargetLang() { return targetLang; }
+        public void setTargetLang(String targetLang) { this.targetLang = targetLang; }
         
         public String getCategory() { return category; }
         public void setCategory(String category) { this.category = category; }

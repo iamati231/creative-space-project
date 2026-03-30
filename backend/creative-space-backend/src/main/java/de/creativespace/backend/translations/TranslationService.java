@@ -1,5 +1,11 @@
 package de.creativespace.backend.translations;
 
+import com.deepl.api.DeepLException;
+import com.deepl.api.TextResult;
+import com.deepl.api.Translator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
@@ -9,13 +15,25 @@ import java.util.stream.Collectors;
 @Service
 public class TranslationService {
 
+    private static final Logger logger = LoggerFactory.getLogger(TranslationService.class);
+    
     private final TranslationRepository translationRepository;
     private final LanguageRepository languageRepository;
+    private final Translator translator;
 
     public TranslationService(TranslationRepository translationRepository, 
-                             LanguageRepository languageRepository) {
+                             LanguageRepository languageRepository,
+                             @Value("${deepl.api.key}") String deeplApiKey) {
         this.translationRepository = translationRepository;
         this.languageRepository = languageRepository;
+        
+        try {
+            this.translator = new Translator(deeplApiKey);
+            logger.info("DeepL Translator initialized successfully");
+        } catch (Exception e) {
+            logger.error("Failed to initialize DeepL translator", e);
+            throw new RuntimeException("Failed to initialize DeepL translator: " + e.getMessage(), e);
+        }
     }
 
     // ── Languages ────────────────────────────────────────────────────────────
@@ -99,5 +117,98 @@ public class TranslationService {
         }
         
         return grouped;
+    }
+
+    // ── DeepL Auto-Translation ───────────────────────────────────────────────
+    
+    /**
+     * Automatically translates a text using DeepL API
+     * @param text The text to translate
+     * @param sourceLang Source language code (e.g., "DE", "EN")
+     * @param targetLang Target language code (e.g., "DE", "EN")
+     * @return Translated text
+     */
+    public String autoTranslate(String text, String sourceLang, String targetLang) {
+        try {
+            logger.info("Auto-translating from {} to {}: {}", sourceLang, targetLang, text);
+            
+            // Map language codes: "de" -> "DE", "en" -> "EN-US"
+            String deeplSourceLang = mapToDeepLLangCode(sourceLang);
+            String deeplTargetLang = mapToDeepLLangCode(targetLang);
+            
+            // Call DeepL API
+            TextResult result = translator.translateText(
+                text, 
+                deeplSourceLang, 
+                deeplTargetLang
+            );
+            
+            String translatedText = result.getText();
+            logger.info("Translation successful: {}", translatedText);
+            
+            return translatedText;
+            
+        } catch (DeepLException e) {
+            logger.error("DeepL API error during translation", e);
+            throw new RuntimeException("Translation failed: " + e.getMessage(), e);
+        } catch (InterruptedException e) {
+            logger.error("Translation interrupted", e);
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("Translation interrupted", e);
+        }
+    }
+    
+    /**
+     * Maps internal language codes to DeepL API codes
+     * de -> DE, en -> EN-US
+     */
+    private String mapToDeepLLangCode(String langCode) {
+        if (langCode == null) return null;
+        
+        String upper = langCode.toUpperCase();
+        
+        // DeepL requires specific codes for some languages
+        switch (upper) {
+            case "EN":
+                return "EN-US";  // DeepL requires EN-US or EN-GB
+            case "DE":
+                return "DE";
+            case "FR":
+                return "FR";
+            case "ES":
+                return "ES";
+            case "IT":
+                return "IT";
+            default:
+                return upper;
+        }
+    }
+    
+    /**
+     * Auto-translates a key from source language to target language and saves it
+     * @param key Translation key
+     * @param sourceLang Source language code
+     * @param targetLang Target language code
+     * @return Created translation
+     */
+    @Transactional
+    public Translation autoTranslateAndSave(String key, String sourceLang, String targetLang, String category) {
+        // Get source translation
+        Optional<Translation> sourceTranslation = getTranslation(key, sourceLang);
+        
+        if (sourceTranslation.isEmpty()) {
+            throw new RuntimeException("Source translation not found for key: " + key + " in language: " + sourceLang);
+        }
+        
+        String sourceText = sourceTranslation.get().getValue();
+        
+        // Translate using DeepL
+        String translatedText = autoTranslate(sourceText, sourceLang, targetLang);
+        
+        // Save translated text
+        Translation translation = createOrUpdateTranslation(key, targetLang, translatedText, category);
+        translation.setAutoTranslated(true);
+        
+        return translationRepository.save(translation);
     }
 }

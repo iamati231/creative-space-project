@@ -136,6 +136,47 @@ function TranslationsManager() {
     }
   };
 
+  const handleAutoTranslate = async (key, currentLang) => {
+    // Determine source and target language
+    const sourceLang = currentLang === 'de' ? 'de' : 'en';
+    const targetLang = currentLang === 'de' ? 'en' : 'de';
+    
+    if (!translations[sourceLang] || !translations[sourceLang][key]) {
+      setMessage(`⚠️ Quellübersetzung nicht gefunden für ${sourceLang.toUpperCase()}`);
+      return;
+    }
+
+    try {
+      setMessage('🔄 Übersetzung läuft...');
+      
+      const response = await api.autoTranslate(token, {
+        key: key,
+        sourceLang: sourceLang,
+        targetLang: targetLang,
+        category: 'UI'
+      });
+      
+      if (response.success) {
+        setMessage('✅ Automatisch übersetzt mit DeepL');
+        setTimeout(() => setMessage(''), 3000);
+        
+        // Update local state
+        setTranslations(prev => ({
+          ...prev,
+          [targetLang]: {
+            ...prev[targetLang],
+            [key]: response.data.value
+          }
+        }));
+      } else {
+        setMessage('❌ Übersetzung fehlgeschlagen');
+      }
+    } catch (error) {
+      console.error('Auto-Translate Error:', error);
+      setMessage('❌ Fehler bei automatischer Übersetzung');
+    }
+  };
+
   const currentTranslations = translations[selectedLang] || {};
   const translationKeys = Object.keys(currentTranslations).sort();
 
@@ -248,6 +289,14 @@ function TranslationsManager() {
                       <div className="translation-value">
                         <span>{currentTranslations[key]}</span>
                         <div className="translation-actions">
+                          <button
+                            onClick={() => handleAutoTranslate(key, selectedLang)}
+                            className="btn-translate-small"
+                            title={`Automatisch übersetzen: ${selectedLang === 'de' ? 'DE → EN' : 'EN → DE'}`}
+                            data-testid={`translate-btn-${key}`}
+                          >
+                            <i className="fas fa-language"></i>
+                          </button>
                           <button
                             onClick={() => {
                               setEditingKey(key);

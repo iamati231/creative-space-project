@@ -203,7 +203,8 @@
 .btn-save-small,
 .btn-cancel-small,
 .btn-edit-small,
-.btn-delete-small {
+.btn-delete-small,
+.btn-translate-small {
   width: 40px;
   height: 40px;
   border: none;
@@ -232,6 +233,16 @@
 
 .btn-cancel-small:hover {
   background: #dc2626;
+}
+
+.btn-translate-small {
+  background: #f59e0b;
+  color: white;
+}
+
+.btn-translate-small:hover {
+  background: #d97706;
+  transform: translateY(-2px);
 }
 
 .btn-edit-small {

@@ -28,6 +28,9 @@ public class Translation {
     @Column(length = 500)
     private String description;
 
+    @Column(name = "is_auto_translated")
+    private Boolean autoTranslated = false;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();
 

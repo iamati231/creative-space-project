@@ -142,6 +142,20 @@ const api = {
     if (!response.ok) throw new Error('Fehler beim Löschen');
     return response.json();
   },
+
+  // Admin: Auto-translate with DeepL
+  autoTranslate: async (token, data) => {
+    const response = await fetch(`${API_BASE}/admin/translations/auto-translate`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) throw new Error('Auto-Übersetzung fehlgeschlagen');
+    return response.json();
+  },
 };
 
 export default api;
