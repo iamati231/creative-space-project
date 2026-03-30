@@ -5,7 +5,7 @@ import LanguageDetector from 'i18next-browser-languagedetector';
 const resources = {
   de: {
     translation: {
-      // Header
+      // Header & Navigation
       "nav.home": "Home",
       "nav.about": "Über uns",
       "nav.services": "Leistungen",
@@ -18,9 +18,22 @@ const resources = {
       "hero.cta.secondary": "Portfolio entdecken",
       
       // About
+      "about.title": "Über uns",
       "about.cta": "Mehr erfahren",
       
+      // Services
+      "services.title": "Unsere Leistungen",
+      
+      // Portfolio
+      "portfolio.title": "Portfolio",
+      "portfolio.viewProject": "Projekt ansehen",
+      
+      // Blog
+      "blog.title": "Blog",
+      "blog.readMore": "Weiterlesen",
+      
       // Contact Form
+      "contact.title": "Kontakt",
       "contact.form.name": "Name",
       "contact.form.email": "E-Mail",
       "contact.form.subject": "Betreff",
@@ -30,6 +43,9 @@ const resources = {
       "contact.form.success": "Nachricht erfolgreich gesendet!",
       "contact.form.error": "Fehler beim Senden der Nachricht.",
       
+      // Footer
+      "footer.rights": "Alle Rechte vorbehalten",
+      
       // Admin
       "admin.login": "Anmelden",
       "admin.logout": "Abmelden",
@@ -37,6 +53,9 @@ const resources = {
       "admin.branding": "Branding",
       "admin.content": "Content",
       "admin.settings": "Einstellungen",
+      "admin.welcome": "Willkommen im Admin-Bereich",
+      "admin.health.title": "System-Status",
+      "admin.quickActions": "Schnellzugriff",
       
       // Common
       "common.save": "Speichern",
@@ -46,11 +65,13 @@ const resources = {
       "common.loading": "Laden...",
       "common.success": "Erfolgreich",
       "common.error": "Fehler",
+      "common.back": "Zurück",
+      "common.next": "Weiter",
     }
   },
   en: {
     translation: {
-      // Header
+      // Header & Navigation
       "nav.home": "Home",
       "nav.about": "About",
       "nav.services": "Services",
@@ -63,9 +84,22 @@ const resources = {
       "hero.cta.secondary": "Explore Portfolio",
       
       // About
+      "about.title": "About Us",
       "about.cta": "Learn More",
       
+      // Services
+      "services.title": "Our Services",
+      
+      // Portfolio
+      "portfolio.title": "Portfolio",
+      "portfolio.viewProject": "View Project",
+      
+      // Blog
+      "blog.title": "Blog",
+      "blog.readMore": "Read More",
+      
       // Contact Form
+      "contact.title": "Contact",
       "contact.form.name": "Name",
       "contact.form.email": "Email",
       "contact.form.subject": "Subject",
@@ -75,6 +109,9 @@ const resources = {
       "contact.form.success": "Message sent successfully!",
       "contact.form.error": "Error sending message.",
       
+      // Footer
+      "footer.rights": "All rights reserved",
+      
       // Admin
       "admin.login": "Login",
       "admin.logout": "Logout",
@@ -82,6 +119,9 @@ const resources = {
       "admin.branding": "Branding",
       "admin.content": "Content",
       "admin.settings": "Settings",
+      "admin.welcome": "Welcome to Admin Area",
+      "admin.health.title": "System Status",
+      "admin.quickActions": "Quick Actions",
       
       // Common
       "common.save": "Save",
@@ -91,6 +131,8 @@ const resources = {
       "common.loading": "Loading...",
       "common.success": "Success",
       "common.error": "Error",
+      "common.back": "Back",
+      "common.next": "Next",
     }
   }
 };

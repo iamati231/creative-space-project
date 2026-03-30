@@ -1,10 +1,12 @@
 import React from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import './AdminLayout.css';
 
 function AdminLayout({ children }) {
   const { logout } = useAuth();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -30,7 +32,7 @@ function AdminLayout({ children }) {
             data-testid="admin-nav-dashboard"
           >
             <i className="fas fa-home"></i>
-            <span>Dashboard</span>
+            <span>{t('admin.dashboard')}</span>
           </Link>
           
           <Link 
@@ -39,7 +41,7 @@ function AdminLayout({ children }) {
             data-testid="admin-nav-branding"
           >
             <i className="fas fa-palette"></i>
-            <span>Branding</span>
+            <span>{t('admin.branding')}</span>
           </Link>
 
           <Link 
@@ -48,7 +50,7 @@ function AdminLayout({ children }) {
             data-testid="admin-nav-content"
           >
             <i className="fas fa-file-alt"></i>
-            <span>Content</span>
+            <span>{t('admin.content')}</span>
           </Link>
 
           <Link 
@@ -57,14 +59,14 @@ function AdminLayout({ children }) {
             data-testid="admin-nav-settings"
           >
             <i className="fas fa-cog"></i>
-            <span>Einstellungen</span>
+            <span>{t('admin.settings')}</span>
           </Link>
         </nav>
 
         <div className="sidebar-footer">
           <button onClick={handleLogout} className="btn-logout" data-testid="admin-logout-btn">
             <i className="fas fa-sign-out-alt"></i>
-            <span>Abmelden</span>
+            <span>{t('admin.logout')}</span>
           </button>
         </div>
       </aside>

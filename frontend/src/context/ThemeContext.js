@@ -59,13 +59,31 @@ export function ThemeProvider({ children }) {
   };
 
   const setFavicon = (url) => {
-    let link = document.querySelector("link[rel~='icon']");
-    if (!link) {
-      link = document.createElement('link');
-      link.rel = 'icon';
-      document.head.appendChild(link);
-    }
+    // Entferne alte Favicon-Links
+    const existingLinks = document.querySelectorAll("link[rel~='icon']");
+    existingLinks.forEach(link => link.remove());
+
+    // Bestimme den Typ basierend auf der Dateiendung
+    let type = 'image/x-icon';
+    if (url.endsWith('.png')) type = 'image/png';
+    if (url.endsWith('.svg')) type = 'image/svg+xml';
+    if (url.endsWith('.jpg') || url.endsWith('.jpeg')) type = 'image/jpeg';
+
+    // Erstelle neuen Favicon-Link
+    const link = document.createElement('link');
+    link.rel = 'icon';
+    link.type = type;
     link.href = url;
+    document.head.appendChild(link);
+
+    // Für SVG: Zusätzlich als alternate icon
+    if (url.endsWith('.svg')) {
+      const alternateLink = document.createElement('link');
+      alternateLink.rel = 'alternate icon';
+      alternateLink.type = 'image/svg+xml';
+      alternateLink.href = url;
+      document.head.appendChild(alternateLink);
+    }
   };
 
   const getLogo = () => {
