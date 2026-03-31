@@ -2,12 +2,19 @@ import React, { useState, useEffect } from "react";
 import { useContent } from "../context/ContentContext";
 import { useTheme } from "../context/ThemeContext";
 import { useTranslation } from 'react-i18next';
+import { useSettings } from '../context/SettingsContext';
 
 const Header = () => {
   const content = useContent();
   const { getLogo } = useTheme();
   const { i18n } = useTranslation();
+  const { getFeatureEnabled } = useSettings();
   const { brand, navLinks } = content.header;
+  const visibleNavLinks = navLinks.filter((link) => {
+    if (link.href === '#blog') return getFeatureEnabled('feature.blog.enabled', true);
+    if (link.href === '#portfolio') return getFeatureEnabled('feature.portfolio.enabled', true);
+    return true;
+  });
   const [isSticky, setIsSticky] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isDark, setIsDark] = useState(() => {
@@ -78,7 +85,7 @@ const Header = () => {
 
         <nav className={`nav ${isMobileOpen ? "active" : ""}`}>
           <ul>
-            {navLinks.map((link, i) => (
+            {visibleNavLinks.map((link, i) => (
               <li key={i}>
                 <a
                   href={link.href}

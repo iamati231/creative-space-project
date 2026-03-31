@@ -1,9 +1,17 @@
 import React from 'react';
 import { useContent } from '../context/ContentContext';
+import { useSettings } from '../context/SettingsContext';
 
 const Footer = () => {
   const content = useContent();
+  const { getSetting, getFeatureEnabled } = useSettings();
   const { brand, tagline, navLinks, socials, copyright } = content.footer;
+  const siteTagline = getSetting('site.tagline', tagline);
+  const visibleNavLinks = navLinks.filter((link) => {
+    if (link.href === '#blog') return getFeatureEnabled('feature.blog.enabled', true);
+    if (link.href === '#portfolio') return getFeatureEnabled('feature.portfolio.enabled', true);
+    return true;
+  });
 
   const scrollTo = (e, href) => {
     e.preventDefault();
@@ -14,11 +22,9 @@ const Footer = () => {
     <footer>
       <div className="container">
         <div className="footer-content">
-
-          {/* Brand */}
           <div className="footer-brand">
             <h3>{brand}</h3>
-            <p>{tagline}</p>
+            <p>{siteTagline}</p>
             <div className="social-links">
               {socials.map((s, i) => (
                 <a key={i} href={s.href} className="social-link">
@@ -28,19 +34,13 @@ const Footer = () => {
             </div>
           </div>
 
-          {/* Navigation */}
           <nav className="footer-nav">
-            {navLinks.map((link, i) => (
-              <a
-                key={i}
-                href={link.href}
-                onClick={(e) => scrollTo(e, link.href)}
-              >
+            {visibleNavLinks.map((link, i) => (
+              <a key={i} href={link.href} onClick={(e) => scrollTo(e, link.href)}>
                 {link.label}
               </a>
             ))}
           </nav>
-
         </div>
 
         <div className="footer-bottom">

@@ -1102,6 +1102,14 @@ img {
   position: relative;
 }
 
+
+.dropzone.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: auto;
+  background: rgba(148, 163, 184, 0.15);
+}
+
 .dropzone:hover,
 .dropzone.dragging {
   border-color: var(--primary-color);

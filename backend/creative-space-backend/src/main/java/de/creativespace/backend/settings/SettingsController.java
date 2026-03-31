@@ -60,7 +60,7 @@ public class SettingsController {
      */
     @GetMapping("/api/public/settings")
     public ResponseEntity<ApiResponse<Map<String, String>>> getSettings() {
-        Map<String, String> settings = settingsService.toMap("SETTINGS");
+        Map<String, String> settings = settingsService.toMap("SYSTEM");
         return ResponseEntity.ok(ApiResponse.ok("OK", settings));
     }
 

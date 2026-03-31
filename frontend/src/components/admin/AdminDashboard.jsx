@@ -2,45 +2,46 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import AdminLayout from './AdminLayout';
+import { useSettings } from '../../context/SettingsContext';
+import { useTheme } from '../../context/ThemeContext';
 import './AdminDashboard.css';
 
 function AdminDashboard() {
   const { t } = useTranslation();
+  const { getFeatureEnabled, getContactNumber, getSetting } = useSettings();
+  const { branding } = useTheme();
 
-  // Health Check Status
-  const healthChecks = [
-    { 
-      name: t('admin.branding'), 
-      status: 'ok', 
-      icon: 'fa-palette',
-      color: '#6366f1',
-      link: '/admin/branding',
-      description: 'Logo und Farben konfiguriert'
+  const statuses = [
+    {
+      label: 'System',
+      status: getSetting('site.name', '').length > 0 ? 'ok' : 'warning',
+      details: getSetting('site.tagline', 'Kein Slogan gesetzt'),
+      icon: 'fa-server',
     },
-    { 
-      name: t('admin.content'), 
-      status: 'ok', 
-      icon: 'fa-file-alt',
-      color: '#8b5cf6',
-      link: '/admin/content',
-      description: 'Alle Inhalte vorhanden'
+    {
+      label: 'Blog Feature',
+      status: getFeatureEnabled('feature.blog.enabled', true) ? 'ok' : 'warning',
+      details: getFeatureEnabled('feature.blog.enabled', true) ? 'Aktiv' : 'Deaktiviert',
+      icon: 'fa-blog',
     },
-    { 
-      name: t('admin.settings'), 
-      status: 'ok', 
-      icon: 'fa-cog',
-      color: '#ec4899',
-      link: '/admin/settings',
-      description: 'System konfiguriert'
+    {
+      label: 'Portfolio Feature',
+      status: getFeatureEnabled('feature.portfolio.enabled', true) ? 'ok' : 'warning',
+      details: getFeatureEnabled('feature.portfolio.enabled', true) ? 'Aktiv' : 'Deaktiviert',
+      icon: 'fa-images',
     },
-    { 
-      name: 'Mehrsprachigkeit', 
-      status: 'ok', 
-      icon: 'fa-language',
-      color: '#10b981',
-      link: '/admin/branding',
-      description: 'DE & EN verfügbar'
+    {
+      label: 'Upload Feature',
+      status: getFeatureEnabled('feature.contact.upload.enabled', true) ? 'ok' : 'warning',
+      details: `Max ${getContactNumber('contact.max.files', 5)} Dateien · ${getContactNumber('contact.max.file.size.mb', 10)}MB`,
+      icon: 'fa-paperclip',
     },
+  ];
+
+  const quickActions = [
+    { to: '/admin/content', icon: 'fa-file-alt', title: 'Content (DE/EN)', text: 'Inhalte split-view bearbeiten & übersetzen', color: '#8b5cf6' },
+    { to: '/admin/branding', icon: 'fa-palette', title: 'Branding', text: 'Logo, Favicon, Farben, Typografie', color: '#6366f1' },
+    { to: '/admin/settings', icon: 'fa-cog', title: 'Einstellungen', text: 'System, Kontakt und Feature-Flags', color: '#ec4899' },
   ];
 
   return (
@@ -49,61 +50,56 @@ function AdminDashboard() {
         <h1>{t('admin.dashboard')}</h1>
         <p className="page-subtitle">{t('admin.welcome')}</p>
 
-        {/* Health Check Section */}
         <div className="health-check-section">
-          <h2><i className="fas fa-heartbeat"></i> {t('admin.health.title')}</h2>
+          <h2><i className="fas fa-heartbeat"></i> Status</h2>
           <div className="health-grid">
-            {healthChecks.map((check, index) => (
-              <div key={index} className={`health-card ${check.status}`}>
-                <div className="health-icon" style={{ background: check.color }}>
-                  <i className={`fas ${check.icon}`}></i>
-                </div>
+            {statuses.map((item) => (
+              <div key={item.label} className={`health-card ${item.status}`}>
+                <div className="health-icon"><i className={`fas ${item.icon}`}></i></div>
                 <div className="health-info">
-                  <h3>{check.name}</h3>
-                  <p>{check.description}</p>
-                  <span className={`status-badge ${check.status}`}>
-                    {check.status === 'ok' ? '✅ OK' : 
-                     check.status === 'warning' ? '⚠️ Warnung' : '❌ Fehler'}
-                  </span>
+                  <h3>{item.label}</h3>
+                  <p>{item.details}</p>
+                  <span className={`status-badge ${item.status}`}>{item.status === 'ok' ? '✅ OK' : '⚠️ Prüfen'}</span>
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Quick Actions */}
         <div className="quick-actions-section">
           <h2><i className="fas fa-bolt"></i> {t('admin.quickActions')}</h2>
           <div className="dashboard-grid">
-            <Link to="/admin/branding" className="dashboard-card">
-              <div className="card-icon" style={{ background: '#6366f1' }}>
-                <i className="fas fa-palette"></i>
-              </div>
-              <div className="card-content">
-                <h3>{t('admin.branding')}</h3>
-                <p>Logo, Farben und Design-Einstellungen</p>
-              </div>
-            </Link>
+            {quickActions.map((action) => (
+              <Link key={action.to} to={action.to} className="dashboard-card">
+                <div className="card-icon" style={{ background: action.color }}>
+                  <i className={`fas ${action.icon}`}></i>
+                </div>
+                <div className="card-content">
+                  <h3>{action.title}</h3>
+                  <p>{action.text}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
 
-            <Link to="/admin/content" className="dashboard-card">
-              <div className="card-icon" style={{ background: '#8b5cf6' }}>
-                <i className="fas fa-file-alt"></i>
+        <div className="quick-actions-section">
+          <h2><i className="fas fa-eye"></i> Live-Kontext</h2>
+          <div className="health-grid">
+            <div className="health-card ok">
+              <div className="health-icon"><i className="fas fa-quote-right"></i></div>
+              <div className="health-info">
+                <h3>Site Tagline</h3>
+                <p>{getSetting('site.tagline', 'Nicht gesetzt')}</p>
               </div>
-              <div className="card-content">
-                <h3>{t('admin.content')}</h3>
-                <p>Texte und Inhalte bearbeiten</p>
+            </div>
+            <div className="health-card ok">
+              <div className="health-icon"><i className="fas fa-signature"></i></div>
+              <div className="health-info">
+                <h3>Logo Text</h3>
+                <p>{branding?.['branding.logoText'] || 'CreativeSpace'}</p>
               </div>
-            </Link>
-
-            <Link to="/admin/settings" className="dashboard-card">
-              <div className="card-icon" style={{ background: '#ec4899' }}>
-                <i className="fas fa-cog"></i>
-              </div>
-              <div className="card-content">
-                <h3>{t('admin.settings')}</h3>
-                <p>System- und Kontakt-Einstellungen</p>
-              </div>
-            </Link>
+            </div>
           </div>
         </div>
       </div>

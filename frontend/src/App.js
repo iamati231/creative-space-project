@@ -15,6 +15,7 @@ import Portfolio from './components/Portfolio';
 import Blog from './components/Blog';
 import Contact from './components/Contact';
 import Footer from './components/Footer';
+import { useSettings } from './context/SettingsContext';
 import AdminLogin from './components/admin/AdminLogin';
 import AdminDashboard from './components/admin/AdminDashboard';
 import BrandingSettings from './components/admin/BrandingSettings';
@@ -25,15 +26,20 @@ import './App.css';
 import './index.css';
 
 function MainSite() {
+  const { getFeatureEnabled } = useSettings();
+  const portfolioEnabled = getFeatureEnabled('feature.portfolio.enabled', true);
+  const blogEnabled = getFeatureEnabled('feature.blog.enabled', true);
+  const uploadEnabled = getFeatureEnabled('feature.contact.upload.enabled', true);
+
   return (
     <>
       <Header />
       <Hero />
       <About />
       <Services />
-      <Portfolio />
-      <Blog />
-      <Contact />
+      {portfolioEnabled && <Portfolio />}
+      {blogEnabled && <Blog />}
+      <Contact uploadsEnabled={uploadEnabled} />
       <Footer />
     </>
   );
