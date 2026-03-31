@@ -14,6 +14,9 @@
   --primary-color: #4a6cf7;
   --secondary-color: #2dd4bf;
   --accent-color: #f97316;
+  --font-family: 'Poppins', -apple-system, sans-serif;
+  --font-heading: 'Montserrat', sans-serif;
+  --font-size-base: 16px;
   --dark-color: #1e293b;
   --light-color: #f8fafc;
   --gray-color: #94a3b8;
@@ -58,7 +61,8 @@ html {
 }
 
 body {
-  font-family: 'Poppins', -apple-system, sans-serif;
+  font-family: var(--font-family);
+  font-size: var(--font-size-base);
   color: var(--text-color);
   background-color: var(--bg-color);
   line-height: 1.6;
@@ -68,7 +72,7 @@ body {
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Montserrat', sans-serif;
+  font-family: var(--font-heading);
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: 0.02em;

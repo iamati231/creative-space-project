@@ -138,7 +138,7 @@ volumes:
 ### **Deployment starten:**
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
 ---

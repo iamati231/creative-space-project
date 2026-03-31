@@ -87,6 +87,7 @@ public class SettingsSeeder implements CommandLineRunner {
         // Typografie
         init("branding.fontFamily",       "Inter, system-ui, sans-serif", "BRANDING", "Haupt-Schriftart");
         init("branding.fontHeading",      "Poppins, sans-serif",          "BRANDING", "Überschriften-Schriftart");
+        init("branding.fontSizeBase",     "16px",                         "BRANDING", "Basis-Schriftgröße (z.B. 16px)");
     }
 
     // ── CONTENT (UI-Texte – pro Kunde anpassbar) ─────────────────────────────────

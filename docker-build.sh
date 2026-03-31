@@ -74,33 +74,33 @@ read -p "Auswahl (1-6): " choice
 case $choice in
     1)
         echo -e "${BLUE}🔨 Baue und starte Services...${NC}"
-        docker-compose down
-        docker-compose up -d --build
+        docker compose down
+        docker compose up -d --build
         echo -e "${GREEN}✅ Services gestartet!${NC}"
         echo ""
         echo "Services verfügbar unter:"
         echo "  🌐 Frontend:    http://localhost:3000"
-        echo "  🔧 Backend API: http://localhost:8081/api"
+        echo "  🔧 Backend API: http://localhost:8080/api"
         echo "  📧 Mailpit:     http://localhost:8025"
         echo "  🗄️  PostgreSQL:  localhost:5432"
         echo ""
-        echo "Logs anzeigen: docker-compose logs -f"
+        echo "Logs anzeigen: docker compose logs -f"
         ;;
     2)
         echo -e "${BLUE}▶️  Starte Services...${NC}"
-        docker-compose up -d
+        docker compose up -d
         echo -e "${GREEN}✅ Services gestartet!${NC}"
         ;;
     3)
         echo -e "${YELLOW}⏹️  Stoppe Services...${NC}"
-        docker-compose down
+        docker compose down
         echo -e "${GREEN}✅ Services gestoppt${NC}"
         ;;
     4)
         echo -e "${RED}⚠️  ACHTUNG: Alle Daten werden gelöscht!${NC}"
         read -p "Fortfahren? (ja/nein): " confirm
         if [ "$confirm" = "ja" ]; then
-            docker-compose down -v
+            docker compose down -v
             echo -e "${GREEN}✅ Services gestoppt und Volumes gelöscht${NC}"
         else
             echo "Abgebrochen."
@@ -108,11 +108,11 @@ case $choice in
         ;;
     5)
         echo -e "${BLUE}📋 Zeige Logs...${NC}"
-        docker-compose logs -f
+        docker compose logs -f
         ;;
     6)
         echo -e "${BLUE}📊 Service Status:${NC}"
-        docker-compose ps
+        docker compose ps
         ;;
     *)
         echo -e "${RED}❌ Ungültige Auswahl${NC}"

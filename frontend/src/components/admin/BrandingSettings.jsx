@@ -14,10 +14,29 @@ function BrandingSettings() {
   const [message, setMessage] = useState('');
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingFavicon, setUploadingFavicon] = useState(false);
+  const [logoBroken, setLogoBroken] = useState(false);
+  const [faviconBroken, setFaviconBroken] = useState(false);
+
+  const fontOptions = [
+    { label: 'Inter (Google)', value: 'Inter, system-ui, sans-serif' },
+    { label: 'Poppins (Google)', value: 'Poppins, sans-serif' },
+    { label: 'Montserrat (Google)', value: 'Montserrat, sans-serif' },
+    { label: 'Roboto (Google)', value: 'Roboto, sans-serif' },
+    { label: 'Open Sans (Google)', value: 'Open Sans, sans-serif' },
+    { label: 'System UI', value: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' },
+    { label: 'Serif', value: 'Georgia, "Times New Roman", serif' },
+  ];
+
+  const fontSizes = ['14px', '15px', '16px', '17px', '18px', '20px'];
 
   useEffect(() => {
     loadSettings();
   }, []);
+
+  useEffect(() => {
+    setLogoBroken(false);
+    setFaviconBroken(false);
+  }, [settings['branding.logoUrl'], settings['branding.faviconUrl']]);
 
   const loadSettings = async () => {
     try {
@@ -68,6 +87,8 @@ function BrandingSettings() {
       if (response.success && response.data) {
         const url = response.data.url;
         const key = isLogo ? 'branding.logoUrl' : 'branding.faviconUrl';
+        if (isLogo) setLogoBroken(false);
+        else setFaviconBroken(false);
         setSettings(prev => ({ ...prev, [key]: url }));
         setMessage(`✅ ${isLogo ? 'Logo' : 'Favicon'} hochgeladen`);
         setTimeout(() => setMessage(''), 3000);
@@ -80,6 +101,21 @@ function BrandingSettings() {
     } finally {
       if (isLogo) setUploadingLogo(false);
       else setUploadingFavicon(false);
+    }
+  };
+
+  const handleRemoveAsset = async (type) => {
+    const key = type === 'logo' ? 'branding.logoUrl' : 'branding.faviconUrl';
+    try {
+      await api.deleteAssetByType(token, type);
+      setSettings(prev => ({ ...prev, [key]: '' }));
+      if (type === 'logo') setLogoBroken(false);
+      else setFaviconBroken(false);
+      setMessage(`✅ ${type === 'logo' ? 'Logo' : 'Favicon'} entfernt`);
+      setTimeout(() => setMessage(''), 3000);
+      reloadTheme();
+    } catch {
+      setMessage(`❌ ${type === 'logo' ? 'Logo' : 'Favicon'} konnte nicht entfernt werden`);
     }
   };
 
@@ -106,12 +142,15 @@ function BrandingSettings() {
           <h2><i className="fas fa-image"></i> Logo</h2>
           
           <div className="logo-preview">
-            {settings['branding.logoUrl'] && (
+            {settings['branding.logoUrl'] && !logoBroken ? (
               <img 
                 src={settings['branding.logoUrl']} 
                 alt="Logo" 
                 className="preview-image"
+                onError={() => setLogoBroken(true)}
               />
+            ) : (
+              <div className="preview-placeholder">Kein Logo verfügbar</div>
             )}
           </div>
 
@@ -127,6 +166,14 @@ function BrandingSettings() {
             <label htmlFor="logo-upload" className="btn-upload">
               {uploadingLogo ? 'Wird hochgeladen...' : 'Logo hochladen'}
             </label>
+            <button
+              type="button"
+              className="btn-remove"
+              onClick={() => handleRemoveAsset('logo')}
+              disabled={!settings['branding.logoUrl']}
+            >
+              Logo entfernen
+            </button>
             <p className="upload-hint">PNG, JPG oder SVG • Max. 2 MB</p>
           </div>
 
@@ -138,7 +185,7 @@ function BrandingSettings() {
               onChange={(e) => handleChange('branding.logoText', e.target.value)}
               placeholder="z.B. CreativeSpace"
             />
-            <button 
+            <button
               onClick={() => handleSave('branding.logoText')} 
               className="btn-save"
               disabled={saving}
@@ -153,12 +200,15 @@ function BrandingSettings() {
           <h2><i className="fas fa-star"></i> Favicon</h2>
           
           <div className="favicon-preview">
-            {settings['branding.faviconUrl'] && (
+            {settings['branding.faviconUrl'] && !faviconBroken ? (
               <img 
                 src={settings['branding.faviconUrl']} 
                 alt="Favicon" 
                 className="preview-favicon"
+                onError={() => setFaviconBroken(true)}
               />
+            ) : (
+              <div className="preview-placeholder">Kein Favicon verfügbar</div>
             )}
           </div>
 
@@ -166,7 +216,7 @@ function BrandingSettings() {
             <input
               type="file"
               id="favicon-upload"
-              accept="image/x-icon,image/png"
+              accept="image/x-icon,image/png,image/svg+xml"
               onChange={(e) => e.target.files[0] && handleFileUpload(e.target.files[0], 'favicon')}
               disabled={uploadingFavicon}
               style={{ display: 'none' }}
@@ -174,7 +224,15 @@ function BrandingSettings() {
             <label htmlFor="favicon-upload" className="btn-upload">
               {uploadingFavicon ? 'Wird hochgeladen...' : 'Favicon hochladen'}
             </label>
-            <p className="upload-hint">ICO oder PNG • 16x16 oder 32x32 px</p>
+            <button
+              type="button"
+              className="btn-remove"
+              onClick={() => handleRemoveAsset('favicon')}
+              disabled={!settings['branding.faviconUrl']}
+            >
+              Favicon entfernen
+            </button>
+            <p className="upload-hint">ICO, PNG oder SVG • 16x16 oder 32x32 px</p>
           </div>
         </div>
 
@@ -239,13 +297,15 @@ function BrandingSettings() {
           
           <div className="form-group">
             <label>Haupt-Schriftart</label>
-            <input
-              type="text"
+            <select
               value={settings['branding.fontFamily'] || ''}
               onChange={(e) => handleChange('branding.fontFamily', e.target.value)}
-              placeholder="z.B. Inter, system-ui, sans-serif"
-            />
-            <button 
+            >
+              {fontOptions.map(option => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+            <button
               onClick={() => handleSave('branding.fontFamily')} 
               className="btn-save"
               disabled={saving}
@@ -256,14 +316,35 @@ function BrandingSettings() {
 
           <div className="form-group">
             <label>Überschriften-Schriftart</label>
-            <input
-              type="text"
+            <select
               value={settings['branding.fontHeading'] || ''}
               onChange={(e) => handleChange('branding.fontHeading', e.target.value)}
-              placeholder="z.B. Poppins, sans-serif"
-            />
-            <button 
+            >
+              {fontOptions.map(option => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+            <button
               onClick={() => handleSave('branding.fontHeading')} 
+              className="btn-save"
+              disabled={saving}
+            >
+              Speichern
+            </button>
+          </div>
+
+          <div className="form-group">
+            <label>Basis-Schriftgröße</label>
+            <select
+              value={settings['branding.fontSizeBase'] || '16px'}
+              onChange={(e) => handleChange('branding.fontSizeBase', e.target.value)}
+            >
+              {fontSizes.map(size => (
+                <option key={size} value={size}>{size}</option>
+              ))}
+            </select>
+            <button
+              onClick={() => handleSave('branding.fontSizeBase')}
               className="btn-save"
               disabled={saving}
             >

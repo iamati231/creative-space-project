@@ -100,6 +100,40 @@ public class AssetsController {
         }
     }
 
+    /**
+     * Admin-Endpunkt zum Löschen nach Asset-Typ inkl. Reset des verknüpften Settings.
+     * DELETE /api/admin/assets/by-type/{type}
+     */
+    @DeleteMapping("/api/admin/assets/by-type/{type}")
+    public ResponseEntity<ApiResponse<Void>> deleteAssetByType(@PathVariable String type) {
+        String key;
+        switch (type.toLowerCase()) {
+            case "logo":
+                key = "branding.logoUrl";
+                break;
+            case "favicon":
+                key = "branding.faviconUrl";
+                break;
+            default:
+                return ResponseEntity.badRequest().body(ApiResponse.error("Ungültiger Typ. Erlaubt: logo, favicon"));
+        }
+
+        String currentUrl = settingsService.getOrNull(key);
+        if (currentUrl != null && !currentUrl.isBlank()) {
+            String filename = extractFilename(currentUrl);
+            if (filename != null && !filename.isBlank()) {
+                try {
+                    assetsService.delete(filename);
+                } catch (IOException ignored) {
+                    // Datei könnte bereits fehlen; Setting wird trotzdem zurückgesetzt
+                }
+            }
+        }
+
+        settingsService.set(key, "");
+        return ResponseEntity.ok(ApiResponse.ok("Asset entfernt und Setting zurückgesetzt", null));
+    }
+
     // ── Hilfsmethoden ─────────────────────────────────────────────────────────
 
     private String determineContentType(String filename) {
@@ -111,5 +145,15 @@ public class AssetsController {
         if (lower.endsWith(".ico")) return "image/x-icon";
         if (lower.endsWith(".webp")) return "image/webp";
         return "application/octet-stream";
+    }
+
+    private String extractFilename(String url) {
+        int queryIndex = url.indexOf('?');
+        String normalized = queryIndex >= 0 ? url.substring(0, queryIndex) : url;
+        int slashIndex = normalized.lastIndexOf('/');
+        if (slashIndex < 0 || slashIndex == normalized.length() - 1) {
+            return null;
+        }
+        return normalized.substring(slashIndex + 1);
     }
 }

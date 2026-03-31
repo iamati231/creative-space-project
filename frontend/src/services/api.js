@@ -1,5 +1,5 @@
-// Im Dev-Modus proxied CRA (via package.json "proxy") zu http://localhost:8080.
-// Im Docker läuft nginx und proxied /api/ zum Backend-Container.
+// Im Dev-Modus proxied CRA via src/setupProxy.js nach http://localhost:8080.
+// Im Docker übernimmt nginx das Proxying von /api/ zum Backend-Container.
 const API_BASE = '/api';
 
 const api = {
@@ -107,6 +107,16 @@ const api = {
       body: formData,
     });
     if (!response.ok) throw new Error('Upload fehlgeschlagen');
+    return response.json();
+  },
+
+  // Admin: Asset nach Typ löschen + Setting zurücksetzen
+  deleteAssetByType: async (token, type) => {
+    const response = await fetch(`${API_BASE}/admin/assets/by-type/${type}`, {
+      method: 'DELETE',
+      headers: { 'Authorization': `Bearer ${token}` },
+    });
+    if (!response.ok) throw new Error('Löschen fehlgeschlagen');
     return response.json();
   },
 

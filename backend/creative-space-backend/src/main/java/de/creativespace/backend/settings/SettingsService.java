@@ -27,6 +27,13 @@ public class SettingsService {
                 .orElse(defaultValue);
     }
 
+    /** Wert lesen – liefert null wenn Key nicht existiert */
+    public String getOrNull(String key) {
+        return repository.findById(key)
+                .map(AppSetting::getValue)
+                .orElse(null);
+    }
+
     /** Wert setzen oder aktualisieren */
     public AppSetting set(String key, String value) {
         AppSetting setting = repository.findById(key).orElseGet(() -> {

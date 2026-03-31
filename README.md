@@ -29,7 +29,7 @@ docker compose up --build
 ```bash
 cd backend/creative-space-backend
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
-# Läuft auf: http://localhost:8081
+# Läuft auf: http://localhost:8080
 ```
 
 **Frontend (React):**
@@ -87,7 +87,7 @@ Vollständige Dokumentation findest du im [`/docs`](docs/) Ordner:
 |---------|-----|-------------|
 | **Frontend** | http://localhost:3000 | Hauptseite |
 | **Admin Panel** | http://localhost:3000/admin/login | CMS Dashboard |
-| **Backend API** | http://localhost:8081/api | REST API |
+| **Backend API** | http://localhost:8080/api | REST API |
 | **Mailpit** | http://localhost:8025 | E-Mail Testing |
 | **PostgreSQL** | localhost:5432 | Datenbank |
 

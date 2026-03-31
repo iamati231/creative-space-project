@@ -16,12 +16,12 @@
 
 2. **Services starten:**
    ```bash
-   docker-compose up -d
+   docker compose up -d
    ```
 
 3. **Anwendung öffnen:**
    - Frontend: http://localhost:3000
-   - Backend API: http://localhost:8081/api
+   - Backend API: http://localhost:8080/api
    - Mailpit Web UI: http://localhost:8025
    - PostgreSQL: localhost:5432
 
@@ -39,7 +39,7 @@
 - **API Proxy:** Requests zu `/api/*` werden an Backend weitergeleitet
 
 ### Backend (Spring Boot)
-- **Port:** 8081
+- **Port:** 8080
 - **Container Name:** creative-space-backend
 - **Profile:** prod (mit PostgreSQL)
 - **Health Check:** `/actuator/health`
@@ -72,7 +72,7 @@ DB_PASSWORD=cspass123
 #### Ports
 ```env
 FRONTEND_PORT=3000
-BACKEND_PORT=8081
+BACKEND_PORT=8080
 POSTGRES_PORT=5432
 MAILPIT_SMTP_PORT=1025
 MAILPIT_WEB_PORT=8025
@@ -80,7 +80,7 @@ MAILPIT_WEB_PORT=8025
 
 #### CORS
 ```env
-CORS_ORIGINS=http://localhost:3000,http://localhost:8081
+CORS_ORIGINS=http://localhost:3000,http://localhost:8080
 ```
 
 #### JWT
@@ -111,35 +111,35 @@ DEEPL_API_KEY=your-deepl-api-key-here
 
 ### Services starten
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
 ### Logs anzeigen
 ```bash
 # Alle Services
-docker-compose logs -f
+docker compose logs -f
 
 # Nur Backend
-docker-compose logs -f backend
+docker compose logs -f backend
 
 # Nur Frontend
-docker-compose logs -f frontend
+docker compose logs -f frontend
 ```
 
 ### Services stoppen
 ```bash
-docker-compose down
+docker compose down
 ```
 
 ### Services neu bauen
 ```bash
-docker-compose up -d --build
+docker compose up -d --build
 ```
 
 ### Datenbank zurücksetzen
 ```bash
-docker-compose down -v  # Löscht auch Volumes!
-docker-compose up -d
+docker compose down -v  # Löscht auch Volumes!
+docker compose up -d
 ```
 
 ### In Container einloggen
@@ -156,7 +156,7 @@ docker exec -it creative-space-postgres psql -U csuser -d creativespace
 ### Backend startet nicht
 ```bash
 # Logs prüfen
-docker-compose logs backend
+docker compose logs backend
 
 # Häufige Probleme:
 # - DB_PASSWORD nicht gesetzt
@@ -166,19 +166,19 @@ docker-compose logs backend
 ### Frontend zeigt 502 Bad Gateway
 ```bash
 # Backend Health Check prüfen
-curl http://localhost:8081/actuator/health
+curl http://localhost:8080/actuator/health
 
 # Backend Logs prüfen
-docker-compose logs backend
+docker compose logs backend
 ```
 
 ### Datenbank-Verbindungsfehler
 ```bash
 # PostgreSQL Status prüfen
-docker-compose ps postgres
+docker compose ps postgres
 
 # PostgreSQL Logs
-docker-compose logs postgres
+docker compose logs postgres
 ```
 
 ### Port bereits belegt
@@ -200,7 +200,7 @@ FRONTEND_PORT=3001
          ↓
 ┌─────────────────┐      ┌──────────────┐
 │   Frontend      │─────→│   Backend    │
-│   (nginx)       │ :8081│ (Spring Boot)│
+│   (nginx)       │ :8080│ (Spring Boot)│
 └─────────────────┘      └──────┬───────┘
                                 │
                     ┌───────────┴────────┐

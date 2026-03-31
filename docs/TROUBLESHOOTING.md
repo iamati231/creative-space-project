@@ -46,18 +46,18 @@ FROM eclipse-temurin:21-jre
 cd /app
 
 # Docker Compose ausführen
-docker-compose up -d --build
+docker compose up -d --build
 ```
 
 ### NICHT von /app/frontend oder /app/backend aus:
 ```bash
 # ❌ FALSCH - Context fehlt
 cd /app/frontend
-docker-compose up
+docker compose up
 
 # ❌ FALSCH - docker-compose.yml nicht gefunden
 cd /app/backend
-docker-compose up
+docker compose up
 ```
 
 ## 📋 Schritt-für-Schritt Anleitung:
@@ -78,7 +78,7 @@ ls -la backend/creative-space-backend/ | grep -E "pom.xml|Dockerfile"
 ### 2. Alte Container/Images entfernen (Optional)
 ```bash
 # Alte Container stoppen und entfernen
-docker-compose down
+docker compose down
 
 # Alte Images entfernen (falls vorhanden)
 docker images | grep creative-space
@@ -88,21 +88,21 @@ docker rmi creative-space-project-frontend creative-space-project-backend
 ### 3. Neu bauen und starten
 ```bash
 # Von /app aus:
-docker-compose up -d --build
+docker compose up -d --build
 
 # Logs verfolgen
-docker-compose logs -f
+docker compose logs -f
 ```
 
 ### 4. Services prüfen
 ```bash
 # Status
-docker-compose ps
+docker compose ps
 
 # Einzelne Logs
-docker-compose logs backend
-docker-compose logs frontend
-docker-compose logs postgres
+docker compose logs backend
+docker compose logs frontend
+docker compose logs postgres
 ```
 
 ## 🔍 Troubleshooting:
@@ -152,7 +152,7 @@ frontend:
 ## 🎯 Nächste Schritte:
 
 1. **Ins /app Verzeichnis wechseln**
-2. **docker-compose up -d --build ausführen**
+2. **docker compose up -d --build ausführen**
 3. **Logs prüfen**
 4. **Bei Erfolg: http://localhost:3000 öffnen**
 
@@ -166,13 +166,13 @@ frontend:
 
 2. **Docker Logs prüfen:**
    ```bash
-   docker-compose logs --tail=100
+   docker compose logs --tail=100
    ```
 
 3. **Container Status:**
    ```bash
-   docker-compose ps
-   docker-compose logs backend | tail -50
+   docker compose ps
+   docker compose logs backend | tail -50
    ```
 
 4. **Netzwerk prüfen:**
