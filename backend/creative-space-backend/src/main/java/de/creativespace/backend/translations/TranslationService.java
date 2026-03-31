@@ -150,8 +150,8 @@ public class TranslationService {
             logger.info("Auto-translating from {} to {}: {}", sourceLang, targetLang, text);
             
             // Map language codes: "de" -> "DE", "en" -> "EN-US"
-            String deeplSourceLang = mapToDeepLLangCode(sourceLang);
-            String deeplTargetLang = mapToDeepLLangCode(targetLang);
+            String deeplSourceLang = mapToDeepLSourceLangCode(sourceLang);
+            String deeplTargetLang = mapToDeepLTargetLangCode(targetLang);
             
             // Call DeepL API
             TextResult result = translator.translateText(
@@ -186,26 +186,29 @@ public class TranslationService {
      * Maps internal language codes to DeepL API codes
      * de -> DE, en -> EN-US
      */
-    private String mapToDeepLLangCode(String langCode) {
-        if (langCode == null) return null;
-        
-        String upper = langCode.toUpperCase();
-        
-        // DeepL requires specific codes for some languages
-        switch (upper) {
-            case "EN":
-                return "EN-US";  // DeepL requires EN-US or EN-GB
-            case "DE":
-                return "DE";
-            case "FR":
-                return "FR";
-            case "ES":
-                return "ES";
-            case "IT":
-                return "IT";
-            default:
-                return upper;
+    private String mapToDeepLSourceLangCode(String langCode) {
+        return normalizeLangCode(langCode);
+    }
+
+    private String mapToDeepLTargetLangCode(String langCode) {
+        String normalized = normalizeLangCode(langCode);
+        if ("EN".equals(normalized)) {
+            return "EN-US";
         }
+        return normalized;
+    }
+
+    private String normalizeLangCode(String langCode) {
+        if (langCode == null) return null;
+
+        String upper = langCode.toUpperCase();
+        if (upper.startsWith("EN")) return "EN";
+        if (upper.startsWith("DE")) return "DE";
+        if (upper.startsWith("FR")) return "FR";
+        if (upper.startsWith("ES")) return "ES";
+        if (upper.startsWith("IT")) return "IT";
+
+        return upper;
     }
     
     /**

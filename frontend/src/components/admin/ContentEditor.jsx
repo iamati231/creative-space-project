@@ -183,7 +183,7 @@ function ContentEditor() {
       setTimeout(() => setMessage(''), 2500);
     } catch (error) {
       console.error(error);
-      setMessage('❌ Automatische Übersetzung fehlgeschlagen');
+      setMessage(`❌ Automatische Übersetzung fehlgeschlagen: ${error.message || 'Unbekannter Fehler'}`);
     } finally {
       setSaving(false);
     }

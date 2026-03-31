@@ -179,8 +179,13 @@ const api = {
       },
       body: JSON.stringify(data),
     });
-    if (!response.ok) throw new Error('Auto-Übersetzung fehlgeschlagen');
-    return response.json();
+
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      const message = payload?.message || 'Auto-Übersetzung fehlgeschlagen';
+      throw new Error(message);
+    }
+    return payload;
   },
 };
 

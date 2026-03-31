@@ -37,7 +37,9 @@ const BlogDetailPage = () => {
         <h1 className="section-title" style={{ marginTop: '1rem' }}>{post.title}</h1>
         <p className="blog-meta"><span>{post.date}</span> · <span>{post.author}</span></p>
         <img src={post.image} alt={post.title} style={{ width: '100%', borderRadius: '12px', margin: '1rem 0 2rem' }} />
-        <p style={{ fontSize: '1.1rem', lineHeight: 1.8 }}>{post.excerpt}</p>
+        <div style={{ fontSize: '1.1rem', lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>
+          {post.content || post.excerpt}
+        </div>
       </div>
     </section>
   );
