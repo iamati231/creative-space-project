@@ -1,10 +1,11 @@
 import React from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useContent } from '../context/ContentContext';
 import { slugify } from '../utils/slug';
 
 const BlogDetailPage = () => {
   const { slug } = useParams();
+  const navigate = useNavigate();
   const content = useContent();
   const post = content.blog.posts.find((p, index) => slugify(p.title || `post-${index}`) === slug);
 
@@ -15,7 +16,7 @@ const BlogDetailPage = () => {
           <h1>Artikel nicht gefunden</h1>
           <div style={{ display: 'flex', gap: '0.75rem' }}>
             <Link to="/" className="btn btn-secondary">Zur Startseite</Link>
-            <Link to="/blog" className="btn btn-primary">Zur Blogübersicht</Link>
+            <Link to="/" className="btn btn-primary">Zur Startseite</Link>
           </div>
         </div>
       </section>
@@ -26,12 +27,11 @@ const BlogDetailPage = () => {
     <section className="blog" style={{ paddingTop: '120px' }}>
       <div className="container" style={{ maxWidth: '900px' }}>
         <nav style={{ marginBottom: '1rem', fontSize: '0.95rem', color: 'var(--text-muted)' }}>
-          <Link to="/">Startseite</Link> / <Link to="/blog">Blog</Link> / <span>{post.title}</span>
+          <Link to="/">Startseite</Link> / <span>{post.title}</span>
         </nav>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <Link to="/" className="btn btn-secondary">← Zur Startseite</Link>
-          <Link to="/blog" className="btn btn-primary">Mehr Blog & News</Link>
+        <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+          <button type="button" className="btn btn-secondary" onClick={() => navigate(-1)}>← Zurück</button>
         </div>
 
         <h1 className="section-title" style={{ marginTop: '1rem' }}>{post.title}</h1>

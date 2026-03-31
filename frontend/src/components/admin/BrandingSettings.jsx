@@ -29,6 +29,11 @@ function BrandingSettings() {
     { label: 'Playfair Display (Google)', value: 'Playfair Display, serif' },
     { label: 'Merriweather (Google)', value: 'Merriweather, serif' },
     { label: 'Source Sans 3 (Google)', value: 'Source Sans 3, sans-serif' },
+    { label: 'DM Sans (Google)', value: 'DM Sans, sans-serif' },
+    { label: 'Work Sans (Google)', value: 'Work Sans, sans-serif' },
+    { label: 'Raleway (Google)', value: 'Raleway, sans-serif' },
+    { label: 'Fira Sans (Google)', value: 'Fira Sans, sans-serif' },
+    { label: 'Oswald (Google)', value: 'Oswald, sans-serif' },
     { label: 'System UI', value: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' },
     { label: 'Serif', value: 'Georgia, "Times New Roman", serif' },
   ];

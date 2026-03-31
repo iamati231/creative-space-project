@@ -22,7 +22,6 @@ import BrandingSettings from './components/admin/BrandingSettings';
 import ContentEditor from './components/admin/ContentEditor';
 import SettingsEditor from './components/admin/SettingsEditor';
 import BlogManager from './components/admin/BlogManager';
-import BlogListPage from './components/BlogListPage';
 import BlogDetailPage from './components/BlogDetailPage';
 import ProtectedRoute from './components/admin/ProtectedRoute';
 import './App.css';
@@ -68,7 +67,6 @@ function App() {
                 <Routes>
                   {/* Public Routes */}
                   <Route path="/" element={<MainSite />} />
-                  <Route path="/blog" element={<BlogListPage />} />
                   <Route path="/blog/:slug" element={<BlogDetailPage />} />
                   
                   {/* Admin Routes */}

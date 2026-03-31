@@ -94,7 +94,7 @@ function ensureGoogleFontLoaded(fontStack) {
   const firstFont = fontStack.split(',')[0]?.trim().replace(/^['"]|['"]$/g, '');
   if (!firstFont) return;
 
-  const googleFonts = ['Inter', 'Poppins', 'Montserrat', 'Roboto', 'Open Sans', 'Lato', 'Nunito', 'Playfair Display', 'Merriweather', 'Source Sans 3', 'Rubik'];
+  const googleFonts = ['Inter', 'Poppins', 'Montserrat', 'Roboto', 'Open Sans', 'Lato', 'Nunito', 'Playfair Display', 'Merriweather', 'Source Sans 3', 'Rubik', 'DM Sans', 'Work Sans', 'Raleway', 'Fira Sans', 'Oswald'];
   if (!googleFonts.includes(firstFont)) return;
 
   const id = `google-font-${firstFont.toLowerCase().replace(/\s+/g, '-')}`;

@@ -241,3 +241,34 @@
 .translate-column .btn-translate {
   white-space: nowrap;
 }
+
+.blog-accordion-item {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  margin-bottom: 0.9rem;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+.blog-accordion-header {
+  width: 100%;
+  border: none;
+  background: white;
+  padding: 1rem;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 1rem;
+  align-items: center;
+  cursor: pointer;
+  text-align: left;
+}
+
+.blog-accordion-meta {
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.blog-accordion-panel {
+  padding: 1rem;
+  border-top: 1px solid #e2e8f0;
+}

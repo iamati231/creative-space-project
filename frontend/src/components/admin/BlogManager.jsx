@@ -5,6 +5,7 @@ import api from '../../services/api';
 import { slugify } from '../../utils/slug';
 
 const BLOG_KEY = 'content.blog.posts';
+const TRANSLATABLE_FIELDS = ['title', 'excerpt', 'content'];
 
 const emptyPost = {
   title: '',
@@ -19,8 +20,8 @@ function BlogManager() {
   const { token } = useAuth();
   const [dePosts, setDePosts] = useState([]);
   const [enPosts, setEnPosts] = useState([]);
-  const [editingIndex, setEditingIndex] = useState(null);
-  const [draft, setDraft] = useState({ de: emptyPost, en: emptyPost });
+  const [openIndex, setOpenIndex] = useState(null);
+  const [drafts, setDrafts] = useState({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -28,7 +29,7 @@ function BlogManager() {
     loadPosts();
   }, []);
 
-  const displayPosts = useMemo(() => dePosts, [dePosts]);
+  const hasPosts = useMemo(() => dePosts.length > 0, [dePosts]);
 
   const loadPosts = async () => {
     try {
@@ -44,66 +45,62 @@ function BlogManager() {
 
       setDePosts(parsedDe);
       setEnPosts(parsedEn);
+      setDrafts(createDraftMap(parsedDe, parsedEn));
     } catch (error) {
       console.error('Fehler beim Laden der Blog-Posts', error);
       setMessage('❌ Blogdaten konnten nicht geladen werden');
     }
   };
 
-  const savePosts = async (nextDePosts, nextEnPosts) => {
-    const normalizedDePosts = nextDePosts.map((p) => normalizePost(p));
-    const normalizedEnPosts = nextEnPosts.map((p) => normalizePost(p));
+  const persistAllPosts = async (nextDePosts, nextEnPosts) => {
+    const normalizedDePosts = nextDePosts.map(normalizePost);
+    const normalizedEnPosts = nextEnPosts.map(normalizePost);
 
     await api.updateSetting(token, BLOG_KEY, JSON.stringify(normalizedDePosts));
 
     await Promise.all(
-      normalizedEnPosts.flatMap((post, postIndex) => (
-        Object.entries(post)
-          .filter(([, value]) => typeof value === 'string')
-          .map(([field, value]) => api.saveTranslation(token, {
-            key: `${BLOG_KEY}.${postIndex}.${field}`,
-            langCode: 'en',
-            value,
-            category: 'CONTENT',
-          }))
-      )),
+      normalizedEnPosts.flatMap((post, postIndex) => TRANSLATABLE_FIELDS.map((field) => api.saveTranslation(token, {
+        key: `${BLOG_KEY}.${postIndex}.${field}`,
+        langCode: 'en',
+        value: post[field] || '',
+        category: 'CONTENT',
+      }))),
     );
 
     setDePosts(normalizedDePosts);
     setEnPosts(normalizedEnPosts);
-    setMessage('✅ Blog gespeichert');
-    setTimeout(() => setMessage(''), 2500);
+    setDrafts(createDraftMap(normalizedDePosts, normalizedEnPosts));
   };
 
-  const startCreate = () => {
-    const nextDate = new Date().toISOString().slice(0, 10);
-    setEditingIndex(-1);
-    setDraft({
-      de: { ...emptyPost, date: nextDate },
-      en: { ...emptyPost, date: nextDate },
-    });
-  };
-
-  const startEdit = (index) => {
-    setEditingIndex(index);
-    setDraft({
-      de: { ...emptyPost, ...(dePosts[index] || {}) },
-      en: { ...emptyPost, ...(enPosts[index] || dePosts[index] || {}) },
-    });
-  };
-
-  const updateDraft = (lang, field, value) => {
-    setDraft((prev) => ({
+  const updateDraft = (index, lang, field, value) => {
+    setDrafts((prev) => ({
       ...prev,
-      [lang]: {
-        ...prev[lang],
-        [field]: value,
+      [index]: {
+        ...(prev[index] || { de: { ...emptyPost }, en: { ...emptyPost } }),
+        [lang]: {
+          ...(prev[index]?.[lang] || { ...emptyPost }),
+          [field]: value,
+        },
       },
     }));
   };
 
-  const saveDraft = async () => {
-    if (!draft.de.title.trim()) {
+  const startCreate = () => {
+    const nextDate = new Date().toISOString().slice(0, 10);
+    const index = dePosts.length;
+    setDrafts((prev) => ({
+      ...prev,
+      [index]: {
+        de: { ...emptyPost, date: nextDate },
+        en: { ...emptyPost, date: nextDate },
+      },
+    }));
+    setOpenIndex(index);
+  };
+
+  const savePost = async (index) => {
+    const draft = drafts[index];
+    if (!draft?.de?.title?.trim()) {
       setMessage('❌ Deutscher Titel ist erforderlich');
       return;
     }
@@ -113,20 +110,15 @@ function BlogManager() {
       const nextDePosts = [...dePosts];
       const nextEnPosts = [...enPosts];
 
-      if (editingIndex === -1) {
-        nextDePosts.unshift(normalizePost(draft.de));
-        nextEnPosts.unshift(normalizePost(draft.en));
-      } else {
-        nextDePosts[editingIndex] = normalizePost(draft.de);
-        nextEnPosts[editingIndex] = normalizePost(draft.en);
-      }
+      nextDePosts[index] = normalizePost(draft.de);
+      nextEnPosts[index] = normalizePost(draft.en);
 
-      await savePosts(nextDePosts, nextEnPosts);
-      setEditingIndex(null);
-      setDraft({ de: emptyPost, en: emptyPost });
+      await persistAllPosts(nextDePosts, nextEnPosts);
+      setMessage('✅ Beitrag gespeichert');
+      setTimeout(() => setMessage(''), 2000);
     } catch (error) {
       console.error('Fehler beim Speichern', error);
-      setMessage('❌ Speichern fehlgeschlagen');
+      setMessage(`❌ Speichern fehlgeschlagen: ${error.message}`);
     } finally {
       setSaving(false);
     }
@@ -137,22 +129,23 @@ function BlogManager() {
     try {
       const nextDe = dePosts.filter((_, i) => i !== index);
       const nextEn = enPosts.filter((_, i) => i !== index);
-      await savePosts(nextDe, nextEn);
+      await persistAllPosts(nextDe, nextEn);
+      setOpenIndex((prev) => (prev === index ? null : prev));
+      setMessage('✅ Beitrag gelöscht');
+      setTimeout(() => setMessage(''), 2000);
     } catch (error) {
       console.error('Fehler beim Löschen', error);
-      setMessage('❌ Löschen fehlgeschlagen');
+      setMessage(`❌ Löschen fehlgeschlagen: ${error.message}`);
     } finally {
       setSaving(false);
     }
   };
 
-  const requestFieldTranslation = async (field, sourceLang, targetLang) => {
-    const sourceValue = draft[sourceLang][field] || '';
-    if (!sourceValue.trim()) {
-      return false;
-    }
+  const requestFieldTranslation = async (index, field, sourceLang, targetLang) => {
+    const sourceValue = drafts[index]?.[sourceLang]?.[field] || '';
+    if (!sourceValue.trim()) return false;
 
-    const tempKey = `${BLOG_KEY}.draft.${field}`;
+    const tempKey = `${BLOG_KEY}.draft.${index}.${field}`;
 
     await api.saveTranslation(token, {
       key: tempKey,
@@ -169,162 +162,183 @@ function BlogManager() {
     });
 
     const translatedValue = response?.data?.value || '';
-    updateDraft(targetLang, field, translatedValue);
+    updateDraft(index, targetLang, field, translatedValue);
     return true;
   };
 
-  const translateField = async (field, sourceLang, targetLang) => {
+  const translateField = async (index, field, sourceLang, targetLang) => {
     setSaving(true);
-    setMessage(`🔄 Übersetze ${field}: ${sourceLang.toUpperCase()} → ${targetLang.toUpperCase()}...`);
+    setMessage(`🔄 ${field}: ${sourceLang.toUpperCase()} → ${targetLang.toUpperCase()}...`);
 
     try {
-      const translated = await requestFieldTranslation(field, sourceLang, targetLang);
+      const translated = await requestFieldTranslation(index, field, sourceLang, targetLang);
       if (!translated) {
-        setMessage(`⚠️ Kein ${sourceLang.toUpperCase()}-Inhalt für ${field}`);
+        setMessage(`⚠️ Kein ${sourceLang.toUpperCase()}-Inhalt in ${field}`);
         return;
       }
 
-      setMessage(`✅ ${field} übersetzt`);
-      setTimeout(() => setMessage(''), 2000);
+      setMessage(`✅ ${field} übersetzt (${sourceLang.toUpperCase()} → ${targetLang.toUpperCase()})`);
+      setTimeout(() => setMessage(''), 1800);
     } catch (error) {
-      console.error('Fehler bei Auto-Übersetzung', error);
-      setMessage(`❌ Übersetzung für ${field} fehlgeschlagen: ${error.message}`);
+      console.error(error);
+      setMessage(`❌ Übersetzung fehlgeschlagen: ${error.message}`);
     } finally {
       setSaving(false);
     }
   };
 
-  const translatePost = async (sourceLang, targetLang) => {
-    const fields = ['title', 'excerpt', 'content', 'author'];
+  const translatePost = async (index, sourceLang, targetLang) => {
     setSaving(true);
-
     try {
       let translatedCount = 0;
-      for (const field of fields) {
+      for (const field of TRANSLATABLE_FIELDS) {
         // eslint-disable-next-line no-await-in-loop
-        const translated = await requestFieldTranslation(field, sourceLang, targetLang);
+        const translated = await requestFieldTranslation(index, field, sourceLang, targetLang);
         if (translated) translatedCount += 1;
       }
 
       if (translatedCount === 0) {
-        setMessage(`⚠️ Keine Inhalte in ${sourceLang.toUpperCase()} zum Übersetzen gefunden`);
+        setMessage(`⚠️ Keine ${sourceLang.toUpperCase()}-Inhalte zum Übersetzen gefunden`);
         return;
       }
 
-      setMessage(`✅ ${translatedCount} Felder ${sourceLang.toUpperCase()} → ${targetLang.toUpperCase()} übersetzt`);
+      setMessage(`✅ ${translatedCount} Felder übersetzt (${sourceLang.toUpperCase()} → ${targetLang.toUpperCase()})`);
+      setTimeout(() => setMessage(''), 1800);
     } catch (error) {
       console.error(error);
-      setMessage(`❌ Beitrag konnte nicht vollständig übersetzt werden: ${error.message}`);
+      setMessage(`❌ Gesamtübersetzung fehlgeschlagen: ${error.message}`);
     } finally {
       setSaving(false);
     }
   };
 
-  const renderField = (field, label, multiline = false) => (
-    <div className="form-group" key={field}>
-      <label>{label}</label>
-      {multiline ? (
-        <textarea
-          className="content-textarea"
-          rows={field === 'content' ? 8 : 4}
-          value={draft.de[field] || ''}
-          onChange={(e) => updateDraft('de', field, e.target.value)}
-        />
-      ) : (
-        <input value={draft.de[field] || ''} onChange={(e) => updateDraft('de', field, e.target.value)} />
-      )}
-      <button className="btn-translate" disabled={saving} onClick={() => translateField(field, 'de', 'en')}>
-        DE → EN
-      </button>
-    </div>
-  );
+  const renderTextField = (index, lang, field, label, rows = 1) => {
+    const value = drafts[index]?.[lang]?.[field] || '';
+    const multiline = rows > 1;
+
+    return (
+      <div className="form-group" key={`${lang}-${field}`}>
+        <label>{label}</label>
+        {multiline ? (
+          <textarea
+            className="content-textarea"
+            rows={rows}
+            value={value}
+            onChange={(e) => updateDraft(index, lang, field, e.target.value)}
+          />
+        ) : (
+          <input
+            type="text"
+            value={value}
+            onChange={(e) => updateDraft(index, lang, field, e.target.value)}
+          />
+        )}
+      </div>
+    );
+  };
+
+  const renderAccordionItem = (post, index) => {
+    const isOpen = openIndex === index;
+    const slug = slugify(post.title || `post-${index}`);
+
+    return (
+      <div key={`${slug}-${index}`} className="blog-accordion-item">
+        <button
+          type="button"
+          className="blog-accordion-header"
+          onClick={() => setOpenIndex((prev) => (prev === index ? null : index))}
+        >
+          <span>{post.title || `Beitrag ${index + 1}`}</span>
+          <span className="blog-accordion-meta">{post.date || 'Kein Datum'} · {post.author || 'Ohne Autor'}</span>
+          <i className={`fas ${isOpen ? 'fa-chevron-up' : 'fa-chevron-down'}`}></i>
+        </button>
+
+        {isOpen && (
+          <div className="blog-accordion-panel split-grid">
+            <div className="lang-column">
+              <h3>Deutsch</h3>
+              {renderTextField(index, 'de', 'title', 'Titel')}
+              <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'title', 'de', 'en')}>DE → EN</button>
+
+              {renderTextField(index, 'de', 'excerpt', 'Kurztext', 3)}
+              <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'excerpt', 'de', 'en')}>DE → EN</button>
+
+              {renderTextField(index, 'de', 'content', 'Inhalt', 8)}
+              <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'content', 'de', 'en')}>DE → EN</button>
+
+              {renderTextField(index, 'de', 'image', 'Bild-URL')}
+              {renderTextField(index, 'de', 'author', 'Autor')}
+              {renderTextField(index, 'de', 'date', 'Datum (YYYY-MM-DD)')}
+            </div>
+
+            <div className="translate-column">
+              <button className="btn-translate" disabled={saving} onClick={() => translatePost(index, 'de', 'en')}>DE → EN (alle Texte)</button>
+              <button className="btn-translate" disabled={saving} onClick={() => translatePost(index, 'en', 'de')}>EN ← DE (alle Texte)</button>
+              <button className="btn-save" disabled={saving} onClick={() => savePost(index)}>Speichern</button>
+              <button className="btn-cancel" disabled={saving} onClick={() => removePost(index)}>Löschen</button>
+            </div>
+
+            <div className="lang-column">
+              <h3>English</h3>
+              {renderTextField(index, 'en', 'title', 'Title')}
+              <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'title', 'en', 'de')}>EN ← DE</button>
+
+              {renderTextField(index, 'en', 'excerpt', 'Excerpt', 3)}
+              <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'excerpt', 'en', 'de')}>EN ← DE</button>
+
+              {renderTextField(index, 'en', 'content', 'Content', 8)}
+              <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'content', 'en', 'de')}>EN ← DE</button>
+
+              {renderTextField(index, 'en', 'image', 'Image URL')}
+              {renderTextField(index, 'en', 'author', 'Author')}
+              {renderTextField(index, 'en', 'date', 'Date (YYYY-MM-DD)')}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <AdminLayout>
       <div className="content-editor-page">
-        <h1>Blog-Verwaltung (DE ↔ EN)</h1>
-        <p className="page-subtitle">Beiträge inkl. Langtext pflegen, automatisch übersetzen und manuell nachbearbeiten.</p>
+        <h1>Blog-Verwaltung (Accordion)</h1>
+        <p className="page-subtitle">Jeder Beitrag in einem eigenen Modul – mit stabiler DE/EN Übersetzung ohne Reload.</p>
         {message && <div className="save-message">{message}</div>}
 
-        <button className="btn-save" disabled={saving} onClick={startCreate}><i className="fas fa-plus"></i> Neuer Beitrag</button>
-
-        {editingIndex !== null && (
-          <div className="content-section split-view" style={{ marginTop: '1rem' }}>
-            <h2>{editingIndex === -1 ? 'Neuer Beitrag' : 'Beitrag bearbeiten'}</h2>
-            <div className="split-grid">
-              <div className="lang-column">
-                <h3>Deutsch</h3>
-                {renderField('title', 'Titel')}
-                {renderField('excerpt', 'Kurztext', true)}
-                {renderField('content', 'Inhalt (Langtext)', true)}
-                {renderField('image', 'Bild-URL')}
-                {renderField('author', 'Autor')}
-                {renderField('date', 'Datum (YYYY-MM-DD)')}
-              </div>
-
-              <div className="translate-column">
-                <button className="btn-translate" disabled={saving} onClick={() => translatePost('de', 'en')}>DE → EN (alles)</button>
-                <button className="btn-translate" disabled={saving} onClick={() => translatePost('en', 'de')}>EN → DE (alles)</button>
-                <button className="btn-save" disabled={saving} onClick={saveDraft}>Speichern</button>
-                <button className="btn-cancel" disabled={saving} onClick={() => setEditingIndex(null)}>Abbrechen</button>
-              </div>
-
-              <div className="lang-column">
-                <h3>English</h3>
-                {Object.entries({
-                  title: 'Title',
-                  excerpt: 'Excerpt',
-                  content: 'Content (long text)',
-                  image: 'Image URL',
-                  author: 'Author',
-                  date: 'Date (YYYY-MM-DD)',
-                }).map(([field, label]) => (
-                  <div className="form-group" key={field}>
-                    <label>{label}</label>
-                    {field === 'excerpt' || field === 'content' ? (
-                      <textarea
-                        className="content-textarea"
-                        rows={field === 'content' ? 8 : 4}
-                        value={draft.en[field] || ''}
-                        onChange={(e) => updateDraft('en', field, e.target.value)}
-                      />
-                    ) : (
-                      <input value={draft.en[field] || ''} onChange={(e) => updateDraft('en', field, e.target.value)} />
-                    )}
-                    <button className="btn-translate" disabled={saving} onClick={() => translateField(field, 'en', 'de')}>
-                      EN → DE
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
+        <button className="btn-save" disabled={saving} onClick={startCreate}>
+          <i className="fas fa-plus"></i> Neuer Beitrag
+        </button>
 
         <div className="content-section" style={{ marginTop: '1rem' }}>
           <h2>Beiträge</h2>
-          {displayPosts.map((post, index) => (
-            <div className="content-item" key={`${slugify(post.title)}-${index}`}>
-              <strong>{post.title}</strong>
-              <p>{post.excerpt}</p>
-              <p><code>/blog/{slugify(post.title)}</code></p>
-              <div className="editor-actions">
-                <button className="btn-edit" onClick={() => startEdit(index)}>Bearbeiten</button>
-                <button className="btn-cancel" onClick={() => removePost(index)}>Löschen</button>
-              </div>
-            </div>
-          ))}
+          {!hasPosts && <p>Noch keine Beiträge vorhanden.</p>}
+          {dePosts.map((post, index) => renderAccordionItem(post, index))}
         </div>
       </div>
     </AdminLayout>
   );
 }
 
+function createDraftMap(dePosts, enPosts) {
+  const length = Math.max(dePosts.length, enPosts.length);
+  const map = {};
+
+  for (let i = 0; i < length; i += 1) {
+    map[i] = {
+      de: normalizePost(dePosts[i]),
+      en: normalizePost(enPosts[i] || dePosts[i]),
+    };
+  }
+
+  return map;
+}
+
 function safeParsePosts(rawValue) {
   if (!rawValue) return [];
   try {
     const parsed = JSON.parse(rawValue);
-    return Array.isArray(parsed) ? parsed.map((post) => normalizePost(post)) : [];
+    return Array.isArray(parsed) ? parsed.map(normalizePost) : [];
   } catch {
     return [];
   }
@@ -334,7 +348,7 @@ function applyTranslationsToPosts(basePosts, translations) {
   return basePosts.map((post, index) => {
     const translated = { ...post };
 
-    Object.keys(translated).forEach((field) => {
+    TRANSLATABLE_FIELDS.forEach((field) => {
       const key = `${BLOG_KEY}.${index}.${field}`;
       if (typeof translations[key] === 'string') {
         translated[field] = translations[key];
@@ -345,11 +359,11 @@ function applyTranslationsToPosts(basePosts, translations) {
   });
 }
 
-function normalizePost(post) {
+function normalizePost(post = {}) {
   return {
     ...emptyPost,
     ...post,
-    content: post?.content || post?.excerpt || '',
+    content: post.content || post.excerpt || '',
   };
 }
 
