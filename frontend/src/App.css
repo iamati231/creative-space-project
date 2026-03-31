@@ -515,8 +515,16 @@ img {
 .about-content {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4rem;
+  gap: 2.2rem;
   align-items: center;
+}
+
+.about-card {
+  border: 1px solid color-mix(in srgb, var(--border-color) 80%, #ffffff);
+  border-radius: 20px;
+  padding: 1.6rem 1.5rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--card-bg) 85%, #ffffff), var(--card-bg));
+  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.06);
 }
 
 .about-text h3 {
@@ -533,22 +541,25 @@ img {
 }
 
 .about-stats {
-  display: flex;
-  gap: 2rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.8rem;
   margin: 2rem 0;
-  padding: 1.5rem;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--card-bg) 90%, #ffffff), var(--card-bg));
-  border-radius: 12px;
-  border: 1px solid var(--border-color);
-  min-height: 132px;
-  align-items: center;
+  padding: 0.4rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--card-bg) 85%, #ffffff), color-mix(in srgb, var(--bg-color) 75%, #ffffff));
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 78%, #ffffff);
 }
 
 .stat-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  flex: 1;
+  justify-content: center;
+  min-height: 110px;
+  border: 1px solid color-mix(in srgb, var(--border-color) 85%, #ffffff);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--card-bg) 92%, #ffffff);
 }
 
 .stat-value,
@@ -574,11 +585,20 @@ img {
   position: relative;
 }
 
-.about-image img {
+.about-media-card {
+  border: 1px solid color-mix(in srgb, var(--border-color) 75%, #ffffff);
+  background: var(--card-bg);
+  border-radius: 20px;
+  padding: 0.7rem;
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.09);
+}
+
+.about-image img,
+.about-image-main {
   width: 100%;
   height: 480px;
   object-fit: cover;
-  border-radius: 15px;
+  border-radius: 16px;
   display: block;
   box-shadow: 0 20px 40px rgba(0,0,0,0.15);
   transition: transform 0.5s ease;
@@ -590,8 +610,8 @@ img {
 
 .about-badge {
   position: absolute;
-  bottom: -20px;
-  right: -20px;
+  bottom: -16px;
+  right: -14px;
   background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
   color: white;
   padding: 1.2rem 1.5rem;
@@ -1649,6 +1669,11 @@ footer {
     gap: 1rem;
   }
 
+  .about-card {
+    padding: 1.15rem 1rem;
+    border-radius: 16px;
+  }
+
   .stat-value,
   .stat-number {
     font-size: 1.5rem;
@@ -1698,7 +1723,7 @@ footer {
   }
 
   .about-stats {
-    flex-direction: column;
+    grid-template-columns: 1fr;
     gap: 1.5rem;
   }
 

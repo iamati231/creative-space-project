@@ -13,7 +13,7 @@ const About = () => {
         <div className="about-content">
 
           {/* Text Links */}
-          <div className="about-text" data-aos="fade-right" data-aos-delay="100">
+          <div className="about-text about-card" data-aos="fade-right" data-aos-delay="100">
             <h3>{heading}</h3>
             {paragraphs.map((p, i) => (
               <p key={i}>{p}</p>
@@ -34,8 +34,8 @@ const About = () => {
           </div>
 
           {/* Badge Rechts */}
-          <div className="about-image" data-aos="fade-left" data-aos-delay="200">
-            <img src={image.src} alt={image.alt} />
+          <div className="about-image about-media-card" data-aos="fade-left" data-aos-delay="200">
+            <img src={image.src} alt={image.alt} className="about-image-main" />
             <div className="about-badge">{badge}</div>
           </div>
 
