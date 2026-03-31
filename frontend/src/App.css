@@ -1583,6 +1583,28 @@ footer {
   box-shadow: var(--card-shadow);
 }
 
+.btn-primary,
+.btn-secondary,
+.btn-contact,
+.btn-submit,
+.btn-send,
+.contact-form input,
+.contact-form textarea,
+.contact-form button,
+.blog-card img,
+.portfolio-slide,
+.about-image img {
+  border-radius: var(--radius-base);
+}
+
+.about-content,
+.portfolio-content,
+.contact-form,
+.blog-card,
+.service-card {
+  box-shadow: var(--card-shadow);
+}
+
 :root[data-layout='compact'] {
   --section-spacing: 80px;
 }
