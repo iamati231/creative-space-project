@@ -145,7 +145,12 @@ function ContentEditor() {
         }
 
         const targetValue = JSON.stringify(translated, null, 2);
-        await saveLanguageValue(key, targetValue, targetLang);
+        if (targetLang === 'de') {
+          await api.updateSetting(token, key, normalizeValueForStorage(targetValue));
+          setBaseSettings((prev) => prev.map((s) => (s.key === key ? { ...s, value: normalizeValueForStorage(targetValue) } : s)));
+        } else {
+          await saveLanguageValue(key, targetValue, targetLang);
+        }
         handleDraftChange(key, targetLang, targetValue);
       } else {
         await api.saveTranslation(token, {
@@ -163,7 +168,12 @@ function ContentEditor() {
         });
 
         const targetValue = response?.data?.value || '';
-        await saveLanguageValue(key, targetValue, targetLang);
+        if (targetLang === 'de') {
+          await api.updateSetting(token, key, normalizeValueForStorage(targetValue));
+          setBaseSettings((prev) => prev.map((s) => (s.key === key ? { ...s, value: normalizeValueForStorage(targetValue) } : s)));
+        } else {
+          await saveLanguageValue(key, targetValue, targetLang);
+        }
         handleDraftChange(key, targetLang, targetValue);
       }
 

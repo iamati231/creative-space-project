@@ -46,7 +46,7 @@ export function ThemeProvider({ children }) {
     }
 
     if (brandingData['branding.faviconUrl']) {
-      setFavicon(resolveAssetUrl(brandingData['branding.faviconUrl']));
+      setFavicon(resolveAssetUrl(brandingData['branding.faviconUrl'], true));
     }
   };
 
@@ -70,7 +70,7 @@ export function ThemeProvider({ children }) {
   const getLogo = () => {
     if (!branding) return null;
     return {
-      url: resolveAssetUrl(branding['branding.logoUrl'] || ''),
+      url: resolveAssetUrl(branding['branding.logoUrl'] || '', true),
       text: branding['branding.logoText'] || 'CreativeSpace',
     };
   };
@@ -104,9 +104,14 @@ function ensureGoogleFontLoaded(fontStack) {
   document.head.appendChild(link);
 }
 
-function resolveAssetUrl(url) {
+function resolveAssetUrl(url, withCacheBust = false) {
   if (!url) return '';
-  if (/^https?:\/\//i.test(url)) return url;
-  if (url.startsWith('/')) return `${window.location.origin}${url}`;
-  return `${window.location.origin}/${url}`;
+  let resolved = '';
+  if (/^https?:\/\//i.test(url)) resolved = url;
+  else if (url.startsWith('/')) resolved = `${window.location.origin}${url}`;
+  else resolved = `${window.location.origin}/${url}`;
+
+  if (!withCacheBust) return resolved;
+  const sep = resolved.includes('?') ? '&' : '?';
+  return `${resolved}${sep}v=${Date.now()}`;
 }

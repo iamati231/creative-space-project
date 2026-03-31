@@ -54,6 +54,15 @@ function AdminLayout({ children }) {
           </Link>
 
           <Link 
+            to="/admin/blog"
+            className={isActive('/admin/blog') ? 'nav-item active' : 'nav-item'}
+            data-testid="admin-nav-blog"
+          >
+            <i className="fas fa-blog"></i>
+            <span>Blog</span>
+          </Link>
+
+          <Link
             to="/admin/settings" 
             className={isActive('/admin/settings') ? 'nav-item active' : 'nav-item'}
             data-testid="admin-nav-settings"
