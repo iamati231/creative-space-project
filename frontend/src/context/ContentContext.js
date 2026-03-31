@@ -23,11 +23,18 @@ export function ContentProvider({ children }) {
         if (currentLang !== 'de') {
           try {
             const trResponse = await api.getTranslationsForLanguage(currentLang);
-            const translations = trResponse?.data || {};
+            const translations = normalizeTranslationMap(trResponse?.data || {});
 
             Object.keys(baseData).forEach((key) => {
-              if (typeof translations[key] === 'string') {
-                baseData[key] = translations[key];
+              const direct = translations[key];
+              if (typeof direct === 'string') {
+                baseData[key] = direct;
+                return;
+              }
+
+              const patchedJson = applyNestedJsonTranslations(baseData[key], key, translations);
+              if (patchedJson !== null) {
+                baseData[key] = patchedJson;
               }
             });
           } catch (translationError) {
@@ -53,15 +60,64 @@ export function ContentProvider({ children }) {
     };
   }, [currentLang]);
 
-  return (
-    <ContentContext.Provider value={content}>
-      {children}
-    </ContentContext.Provider>
-  );
+  return <ContentContext.Provider value={content}>{children}</ContentContext.Provider>;
 }
 
 export function useContent() {
   return useContext(ContentContext);
+}
+
+function normalizeTranslationMap(input) {
+  const out = {};
+  Object.entries(input || {}).forEach(([key, value]) => {
+    out[key] = value;
+  });
+  return out;
+}
+
+function applyNestedJsonTranslations(rawValue, rootKey, translations) {
+  if (typeof rawValue !== 'string') return null;
+
+  let parsed;
+  try {
+    parsed = JSON.parse(rawValue);
+  } catch {
+    return null;
+  }
+
+  if (!Array.isArray(parsed) && (typeof parsed !== 'object' || parsed === null)) {
+    return null;
+  }
+
+  const cloned = JSON.parse(JSON.stringify(parsed));
+  applyLeafTranslations(cloned, rootKey, translations, '');
+  return JSON.stringify(cloned);
+}
+
+function applyLeafTranslations(node, rootKey, translations, path) {
+  if (Array.isArray(node)) {
+    node.forEach((item, index) => {
+      const nextPath = path ? `${path}.${index}` : `${index}`;
+      applyLeafTranslations(item, rootKey, translations, nextPath);
+    });
+    return;
+  }
+
+  if (typeof node === 'object' && node !== null) {
+    Object.keys(node).forEach((key) => {
+      const value = node[key];
+      const nextPath = path ? `${path}.${key}` : key;
+
+      if (typeof value === 'string') {
+        const translationKey = `${rootKey}.${nextPath}`;
+        if (typeof translations[translationKey] === 'string') {
+          node[key] = translations[translationKey];
+        }
+      } else {
+        applyLeafTranslations(value, rootKey, translations, nextPath);
+      }
+    });
+  }
 }
 
 function parse(flat, key, fallback) {

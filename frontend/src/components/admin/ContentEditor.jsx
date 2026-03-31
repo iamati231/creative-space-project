@@ -34,11 +34,11 @@ function ContentEditor() {
       }
 
       if (languagesResponse.success && languagesResponse.data) {
-        setLanguages(languagesResponse.data);
+        setLanguages(languagesResponse.data.map((lang) => ({ ...lang, code: normalizeLang(lang.code) })));
       }
 
       if (allTranslationsResponse.success && allTranslationsResponse.data) {
-        setTranslationsByLang(allTranslationsResponse.data);
+        setTranslationsByLang(normalizeTranslationsByLang(allTranslationsResponse.data));
       }
     } catch (error) {
       console.error('Fehler beim Laden:', error);
@@ -50,7 +50,7 @@ function ContentEditor() {
 
   const handleEdit = (setting) => {
     setEditingKey(setting.key);
-    setEditValue(getDisplayValue(setting));
+    setEditValue(formatJsonIfPossible(getDisplayValue(setting)));
   };
 
   const handleCancel = () => {
@@ -64,23 +64,12 @@ function ContentEditor() {
 
     try {
       if (selectedLang === 'de') {
-        await api.updateSetting(token, key, editValue);
-        setBaseSettings((prev) => prev.map((s) => (s.key === key ? { ...s, value: editValue } : s)));
+        await api.updateSetting(token, key, normalizeValueForStorage(editValue));
+        setBaseSettings((prev) =>
+          prev.map((s) => (s.key === key ? { ...s, value: normalizeValueForStorage(editValue) } : s)),
+        );
       } else {
-        await api.saveTranslation(token, {
-          key,
-          langCode: selectedLang,
-          value: editValue,
-          category: 'CONTENT',
-        });
-
-        setTranslationsByLang((prev) => ({
-          ...prev,
-          [selectedLang]: {
-            ...prev[selectedLang],
-            [key]: editValue,
-          },
-        }));
+        await saveLanguageValue(key, editValue, selectedLang);
       }
 
       setMessage('✅ Gespeichert');
@@ -88,10 +77,43 @@ function ContentEditor() {
       setEditingKey(null);
       setEditValue('');
     } catch (error) {
+      console.error(error);
       setMessage('❌ Fehler beim Speichern');
     } finally {
       setSaving(false);
     }
+  };
+
+  const saveLanguageValue = async (key, rawValue, lang) => {
+    const normalizedValue = normalizeValueForStorage(rawValue);
+
+    await api.saveTranslation(token, {
+      key,
+      langCode: lang,
+      value: normalizedValue,
+      category: 'CONTENT',
+    });
+
+    const parsed = tryParseJson(normalizedValue);
+    if (parsed && typeof parsed === 'object') {
+      const leaves = collectStringLeaves(parsed);
+      for (const leaf of leaves) {
+        await api.saveTranslation(token, {
+          key: `${key}.${leaf.path}`,
+          langCode: lang,
+          value: leaf.value,
+          category: 'CONTENT',
+        });
+      }
+    }
+
+    setTranslationsByLang((prev) => ({
+      ...prev,
+      [lang]: {
+        ...prev[lang],
+        [key]: normalizedValue,
+      },
+    }));
   };
 
   const handleAutoTranslate = async (key, baseValue) => {
@@ -101,37 +123,63 @@ function ContentEditor() {
       setSaving(true);
       setMessage('🔄 Übersetzung läuft...');
 
-      // Ensure source text exists in translations table for DeepL endpoint
-      await api.saveTranslation(token, {
-        key,
-        langCode: 'de',
-        value: baseValue,
-        category: 'CONTENT',
-      });
+      const baseNormalized = normalizeValueForStorage(baseValue);
+      const parsed = tryParseJson(baseNormalized);
 
-      const response = await api.autoTranslate(token, {
-        key,
-        sourceLang: 'de',
-        targetLang: selectedLang,
-        category: 'CONTENT',
-      });
+      if (parsed && typeof parsed === 'object') {
+        const translated = JSON.parse(JSON.stringify(parsed));
+        const leaves = collectStringLeaves(parsed);
 
-      if (!response.success || !response.data) {
-        throw new Error('Auto-translate response invalid');
-      }
+        for (const leaf of leaves) {
+          const leafKey = `${key}.${leaf.path}`;
 
-      const translatedValue = response.data.value || '';
+          await api.saveTranslation(token, {
+            key: leafKey,
+            langCode: 'de',
+            value: leaf.value,
+            category: 'CONTENT',
+          });
 
-      setTranslationsByLang((prev) => ({
-        ...prev,
-        [selectedLang]: {
-          ...prev[selectedLang],
-          [key]: translatedValue,
-        },
-      }));
+          const response = await api.autoTranslate(token, {
+            key: leafKey,
+            sourceLang: 'de',
+            targetLang: selectedLang,
+            category: 'CONTENT',
+          });
 
-      if (editingKey === key) {
-        setEditValue(translatedValue);
+          const translatedValue = response?.data?.value;
+          if (typeof translatedValue === 'string') {
+            setLeafValue(translated, leaf.path, translatedValue);
+          }
+        }
+
+        const translatedJson = JSON.stringify(translated, null, 2);
+        await saveLanguageValue(key, translatedJson, selectedLang);
+
+        if (editingKey === key) {
+          setEditValue(translatedJson);
+        }
+      } else {
+        await api.saveTranslation(token, {
+          key,
+          langCode: 'de',
+          value: baseNormalized,
+          category: 'CONTENT',
+        });
+
+        const response = await api.autoTranslate(token, {
+          key,
+          sourceLang: 'de',
+          targetLang: selectedLang,
+          category: 'CONTENT',
+        });
+
+        const translatedValue = response?.data?.value || '';
+        await saveLanguageValue(key, translatedValue, selectedLang);
+
+        if (editingKey === key) {
+          setEditValue(translatedValue);
+        }
       }
 
       setMessage('✅ Automatisch übersetzt mit DeepL');
@@ -168,16 +216,13 @@ function ContentEditor() {
 
   const renderValue = (setting) => {
     const value = getDisplayValue(setting);
+    const pretty = formatJsonIfPossible(value);
 
-    try {
-      const parsed = JSON.parse(value);
-      if (Array.isArray(parsed) || typeof parsed === 'object') {
-        return <pre className="json-preview">{JSON.stringify(parsed, null, 2)}</pre>;
-      }
-      return value;
-    } catch {
-      return value;
+    if (pretty !== value) {
+      return <pre className="json-preview">{pretty}</pre>;
     }
+
+    return value;
   };
 
   if (loading) {
@@ -196,7 +241,9 @@ function ContentEditor() {
     <AdminLayout>
       <div className="content-editor-page">
         <h1>Content-Verwaltung</h1>
-        <p className="page-subtitle">Bearbeiten Sie Inhalte pro Sprache und nutzen Sie DeepL für automatische Übersetzungen.</p>
+        <p className="page-subtitle">
+          Bearbeiten Sie Inhalte pro Sprache und nutzen Sie DeepL für automatische Übersetzungen.
+        </p>
 
         {message && <div className="save-message">{message}</div>}
 
@@ -267,7 +314,7 @@ function ContentEditor() {
                       <textarea
                         value={editValue}
                         onChange={(e) => setEditValue(e.target.value)}
-                        rows={10}
+                        rows={12}
                         className="content-textarea"
                         data-testid={`textarea-${setting.key}`}
                       />
@@ -296,6 +343,88 @@ function ContentEditor() {
       </div>
     </AdminLayout>
   );
+}
+
+function tryParseJson(value) {
+  if (typeof value !== 'string') return null;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+}
+
+function formatJsonIfPossible(value) {
+  const parsed = tryParseJson(value);
+  if (parsed && typeof parsed === 'object') {
+    return JSON.stringify(parsed, null, 2);
+  }
+  return value;
+}
+
+function normalizeValueForStorage(value) {
+  const parsed = tryParseJson(value);
+  if (parsed && typeof parsed === 'object') {
+    return JSON.stringify(parsed);
+  }
+  return value;
+}
+
+function collectStringLeaves(node, path = '') {
+  const leaves = [];
+
+  if (Array.isArray(node)) {
+    node.forEach((item, index) => {
+      const nextPath = path ? `${path}.${index}` : `${index}`;
+      leaves.push(...collectStringLeaves(item, nextPath));
+    });
+    return leaves;
+  }
+
+  if (typeof node === 'object' && node !== null) {
+    Object.keys(node).forEach((key) => {
+      const value = node[key];
+      const nextPath = path ? `${path}.${key}` : key;
+
+      if (typeof value === 'string') {
+        leaves.push({ path: nextPath, value });
+      } else {
+        leaves.push(...collectStringLeaves(value, nextPath));
+      }
+    });
+  }
+
+  return leaves;
+}
+
+function setLeafValue(node, path, value) {
+  const parts = path.split('.');
+  let current = node;
+
+  for (let i = 0; i < parts.length - 1; i += 1) {
+    const part = parts[i];
+    const index = Number(part);
+    const key = Number.isInteger(index) && Array.isArray(current) ? index : part;
+    current = current[key];
+    if (current == null) return;
+  }
+
+  const last = parts[parts.length - 1];
+  const lastIndex = Number(last);
+  const lastKey = Number.isInteger(lastIndex) && Array.isArray(current) ? lastIndex : last;
+  current[lastKey] = value;
+}
+
+function normalizeLang(code = 'de') {
+  return String(code).toLowerCase();
+}
+
+function normalizeTranslationsByLang(raw) {
+  const normalized = {};
+  Object.entries(raw || {}).forEach(([langCode, values]) => {
+    normalized[normalizeLang(langCode)] = values || {};
+  });
+  return normalized;
 }
 
 export default ContentEditor;

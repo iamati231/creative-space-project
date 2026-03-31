@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
-import { useTranslation } from 'react-i18next';
 import api from '../../services/api';
 import './TranslationsManager.css';
 
 function TranslationsManager() {
   const { token } = useAuth();
-  const { i18n } = useTranslation();
   const [translations, setTranslations] = useState({});
   const [languages, setLanguages] = useState([]);
   const [selectedLang, setSelectedLang] = useState('de');
@@ -28,7 +26,8 @@ function TranslationsManager() {
     try {
       const response = await api.getLanguages();
       if (response.success && response.data) {
-        setLanguages(response.data);
+        const normalized = response.data.map((lang) => ({ ...lang, code: normalizeLang(lang.code) }));
+        setLanguages(normalized);
       }
     } catch (error) {
       console.error('Fehler beim Laden der Sprachen:', error);
@@ -40,7 +39,7 @@ function TranslationsManager() {
     try {
       const response = await api.getAllTranslations(token);
       if (response.success && response.data) {
-        setTranslations(response.data);
+        setTranslations(normalizeTranslationsByLang(response.data));
       }
     } catch (error) {
       console.error('Fehler beim Laden der Übersetzungen:', error);
@@ -53,24 +52,23 @@ function TranslationsManager() {
   const handleSave = async (key) => {
     try {
       await api.saveTranslation(token, {
-        key: key,
+        key,
         langCode: selectedLang,
         value: editValue,
-        category: 'UI'
+        category: 'UI',
       });
-      
+
       setMessage('✅ Gespeichert');
       setTimeout(() => setMessage(''), 3000);
-      
-      // Update local state
-      setTranslations(prev => ({
+
+      setTranslations((prev) => ({
         ...prev,
         [selectedLang]: {
           ...prev[selectedLang],
-          [key]: editValue
-        }
+          [key]: editValue,
+        },
       }));
-      
+
       setEditingKey(null);
       setEditValue('');
     } catch (error) {
@@ -89,21 +87,20 @@ function TranslationsManager() {
         key: newKey,
         langCode: selectedLang,
         value: newValue,
-        category: 'UI'
+        category: 'UI',
       });
-      
+
       setMessage('✅ Übersetzung hinzugefügt');
       setTimeout(() => setMessage(''), 3000);
-      
-      // Update local state
-      setTranslations(prev => ({
+
+      setTranslations((prev) => ({
         ...prev,
         [selectedLang]: {
           ...prev[selectedLang],
-          [newKey]: newValue
-        }
+          [newKey]: newValue,
+        },
       }));
-      
+
       setNewKey('');
       setNewValue('');
       setShowAddForm(false);
@@ -119,12 +116,11 @@ function TranslationsManager() {
 
     try {
       await api.deleteTranslation(token, key, selectedLang);
-      
+
       setMessage('✅ Gelöscht');
       setTimeout(() => setMessage(''), 3000);
-      
-      // Update local state
-      setTranslations(prev => {
+
+      setTranslations((prev) => {
         const updated = { ...prev };
         if (updated[selectedLang]) {
           delete updated[selectedLang][key];
@@ -137,10 +133,9 @@ function TranslationsManager() {
   };
 
   const handleAutoTranslate = async (key, currentLang) => {
-    // Determine source and target language
-    const sourceLang = currentLang === 'de' ? 'de' : 'en';
-    const targetLang = currentLang === 'de' ? 'en' : 'de';
-    
+    const sourceLang = normalizeLang(currentLang) === 'de' ? 'de' : 'en';
+    const targetLang = sourceLang === 'de' ? 'en' : 'de';
+
     if (!translations[sourceLang] || !translations[sourceLang][key]) {
       setMessage(`⚠️ Quellübersetzung nicht gefunden für ${sourceLang.toUpperCase()}`);
       return;
@@ -148,25 +143,24 @@ function TranslationsManager() {
 
     try {
       setMessage('🔄 Übersetzung läuft...');
-      
+
       const response = await api.autoTranslate(token, {
-        key: key,
-        sourceLang: sourceLang,
-        targetLang: targetLang,
-        category: 'UI'
+        key,
+        sourceLang,
+        targetLang,
+        category: 'UI',
       });
-      
-      if (response.success) {
+
+      if (response.success && response.data) {
         setMessage('✅ Automatisch übersetzt mit DeepL');
         setTimeout(() => setMessage(''), 3000);
-        
-        // Update local state
-        setTranslations(prev => ({
+
+        setTranslations((prev) => ({
           ...prev,
           [targetLang]: {
             ...prev[targetLang],
-            [key]: response.data.value
-          }
+            [key]: response.data.value,
+          },
         }));
       } else {
         setMessage('❌ Übersetzung fehlgeschlagen');
@@ -188,7 +182,7 @@ function TranslationsManager() {
             <h1>Übersetzungen</h1>
             <p className="page-subtitle">Mehrsprachige Inhalte verwalten</p>
           </div>
-          <button 
+          <button
             onClick={() => setShowAddForm(!showAddForm)}
             className="btn-add"
             data-testid="add-translation-btn"
@@ -199,9 +193,8 @@ function TranslationsManager() {
 
         {message && <div className="save-message">{message}</div>}
 
-        {/* Language Tabs */}
         <div className="language-tabs">
-          {languages.map(lang => (
+          {languages.map((lang) => (
             <button
               key={lang.code}
               onClick={() => setSelectedLang(lang.code)}
@@ -215,7 +208,6 @@ function TranslationsManager() {
           ))}
         </div>
 
-        {/* Add Form */}
         {showAddForm && (
           <div className="add-form">
             <h3>Neue Übersetzung für {selectedLang.toUpperCase()}</h3>
@@ -246,7 +238,6 @@ function TranslationsManager() {
           </div>
         )}
 
-        {/* Translations List */}
         <div className="translations-content">
           {loading ? (
             <p>Laden...</p>
@@ -255,12 +246,12 @@ function TranslationsManager() {
               {translationKeys.length === 0 ? (
                 <p className="no-translations">Keine Übersetzungen vorhanden für {selectedLang.toUpperCase()}</p>
               ) : (
-                translationKeys.map(key => (
+                translationKeys.map((key) => (
                   <div key={key} className="translation-item">
                     <div className="translation-key">
                       <code>{key}</code>
                     </div>
-                    
+
                     {editingKey === key ? (
                       <div className="translation-edit">
                         <input
@@ -271,17 +262,10 @@ function TranslationsManager() {
                           autoFocus
                           data-testid={`edit-input-${key}`}
                         />
-                        <button 
-                          onClick={() => handleSave(key)} 
-                          className="btn-save-small"
-                          data-testid={`save-btn-${key}`}
-                        >
+                        <button onClick={() => handleSave(key)} className="btn-save-small" data-testid={`save-btn-${key}`}>
                           <i className="fas fa-check"></i>
                         </button>
-                        <button 
-                          onClick={() => setEditingKey(null)} 
-                          className="btn-cancel-small"
-                        >
+                        <button onClick={() => setEditingKey(null)} className="btn-cancel-small">
                           <i className="fas fa-times"></i>
                         </button>
                       </div>
@@ -324,7 +308,6 @@ function TranslationsManager() {
           )}
         </div>
 
-        {/* Statistics */}
         <div className="translations-stats">
           <div className="stat-card">
             <i className="fas fa-language"></i>
@@ -344,6 +327,18 @@ function TranslationsManager() {
       </div>
     </AdminLayout>
   );
+}
+
+function normalizeLang(code = 'de') {
+  return String(code).toLowerCase();
+}
+
+function normalizeTranslationsByLang(raw) {
+  const normalized = {};
+  Object.entries(raw || {}).forEach(([langCode, value]) => {
+    normalized[normalizeLang(langCode)] = value || {};
+  });
+  return normalized;
 }
 
 export default TranslationsManager;

@@ -10,11 +10,20 @@ const Header = () => {
   const { brand, navLinks } = content.header;
   const [isSticky, setIsSticky] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState(() => {
+    const persisted = localStorage.getItem('theme');
+    if (persisted) return persisted === 'dark';
+    return document.documentElement.getAttribute('data-theme') === 'dark';
+  });
   const [logoBroken, setLogoBroken] = useState(false);
   const currentLang = (i18n.resolvedLanguage || i18n.language || "de").split("-")[0];
 
   const logo = getLogo();
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  }, [isDark]);
 
   useEffect(() => {
     const handleScroll = () => setIsSticky(window.scrollY > 100);
@@ -32,12 +41,7 @@ const Header = () => {
   };
 
   const toggleDark = () => {
-    const newTheme = !isDark;
-    setIsDark(newTheme);
-    document.documentElement.setAttribute(
-      "data-theme",
-      newTheme ? "dark" : "light",
-    );
+    setIsDark((prev) => !prev);
   };
 
   const toggleLanguage = () => {
@@ -113,7 +117,6 @@ const Header = () => {
             <span className="toggle-track">
               <span className="toggle-thumb">
                 <i className={`fas ${isDark ? "fa-sun" : "fa-moon"}`}></i>{" "}
-                {/* ✅ korrigiert */}
               </span>
             </span>
           </button>

@@ -1054,6 +1054,20 @@ img {
   line-height: 1.6;
 }
 
+
+.field-error {
+  margin-top: 0.4rem;
+  color: #dc2626;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.form-group input[aria-invalid='true'],
+.form-group textarea[aria-invalid='true'] {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
 .alert {
   padding: 1rem 1.5rem;
   border-radius: 8px;

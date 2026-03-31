@@ -2,6 +2,8 @@ import React, { useState, useRef, useCallback } from 'react';
 import api from '../services/api';
 import { useContent } from '../context/ContentContext';
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 const Contact = () => {
   const content = useContent();
   const { sectionTitle, heading, subtext, info, socials, form } = content.contact;
@@ -12,9 +14,14 @@ const Contact = () => {
   const [files, setFiles] = useState([]);
   const [isDragging, setIsDragging] = useState(false);
   const [status, setStatus] = useState({ loading: false, success: false, error: '' });
+  const [errors, setErrors] = useState({});
   const fileInputRef = useRef(null);
 
-  const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: '' }));
+  };
 
   const handleDragEnter = useCallback((e) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); }, []);
   const handleDragLeave = useCallback((e) => { e.preventDefault(); e.stopPropagation(); setIsDragging(false); }, []);
@@ -55,21 +62,49 @@ const Contact = () => {
     return icons[filename.split('.').pop().toLowerCase()] || 'fas fa-file';
   };
 
+  const validateForm = () => {
+    const nextErrors = {};
+
+    if (!formData.name.trim()) {
+      nextErrors.name = 'Bitte geben Sie einen Namen ein.';
+    }
+
+    if (!formData.email.trim()) {
+      nextErrors.email = 'Bitte geben Sie eine E-Mail-Adresse ein.';
+    } else if (!EMAIL_REGEX.test(formData.email.trim())) {
+      nextErrors.email = 'Bitte geben Sie eine gültige E-Mail-Adresse ein (z. B. name@domain.de).';
+    }
+
+    if (!formData.message.trim()) {
+      nextErrors.message = 'Bitte geben Sie eine Nachricht ein.';
+    }
+
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (!validateForm()) {
+      setStatus({ loading: false, success: false, error: 'Bitte korrigieren Sie die markierten Felder.' });
+      return;
+    }
+
     setStatus({ loading: true, success: false, error: '' });
     try {
       const data = new FormData();
-      data.append('name', formData.name);
-      data.append('email', formData.email);
-      data.append('subject', formData.subject);
-      data.append('message', formData.message);
+      data.append('name', formData.name.trim());
+      data.append('email', formData.email.trim());
+      data.append('subject', formData.subject.trim());
+      data.append('message', formData.message.trim());
       files.forEach(file => data.append('files', file));
 
       await api.submitContact(data);
 
       setStatus({ loading: false, success: true, error: '' });
       setFormData({ name: '', email: '', subject: '', message: '' });
+      setErrors({});
       setFiles([]);
       setTimeout(() => setStatus({ loading: false, success: false, error: '' }), 4000);
     } catch (error) {
@@ -84,7 +119,6 @@ const Contact = () => {
 
         <div className="contact-content">
 
-          {/* ── Kontaktinfos ── */}
           <div className="contact-info" data-aos="fade-right" data-aos-delay="100">
             <h3>{heading}</h3>
             <p>{subtext}</p>
@@ -113,9 +147,8 @@ const Contact = () => {
             </div>
           </div>
 
-          {/* ── Formular ── */}
           <div data-aos="fade-left" data-aos-delay="200">
-            <form onSubmit={handleSubmit} className="contact-form">
+            <form onSubmit={handleSubmit} className="contact-form" noValidate>
 
               {status.success && (
                 <div className="alert alert-success">{form.successMsg}</div>
@@ -126,12 +159,26 @@ const Contact = () => {
 
               <div className="form-group">
                 <label>{form.namePlaceholder}</label>
-                <input type="text" name="name" value={formData.name} onChange={handleChange} required />
+                <input
+                  type="text"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleChange}
+                  aria-invalid={Boolean(errors.name)}
+                />
+                {errors.name && <div className="field-error">{errors.name}</div>}
               </div>
 
               <div className="form-group">
                 <label>{form.emailPlaceholder}</label>
-                <input type="email" name="email" value={formData.email} onChange={handleChange} required />
+                <input
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  aria-invalid={Boolean(errors.email)}
+                />
+                {errors.email && <div className="field-error">{errors.email}</div>}
               </div>
 
               <div className="form-group">
@@ -141,10 +188,16 @@ const Contact = () => {
 
               <div className="form-group">
                 <label>{form.messagePlaceholder}</label>
-                <textarea name="message" rows="4" value={formData.message} onChange={handleChange} required />
+                <textarea
+                  name="message"
+                  rows="4"
+                  value={formData.message}
+                  onChange={handleChange}
+                  aria-invalid={Boolean(errors.message)}
+                />
+                {errors.message && <div className="field-error">{errors.message}</div>}
               </div>
 
-              {/* ── Drag & Drop ── */}
               <div className="form-group">
                 <label>{form.uploadLabel}</label>
                 <div
@@ -172,7 +225,6 @@ const Contact = () => {
                   </div>
                 </div>
 
-                {/* ── Dateiliste ── */}
                 {files.length > 0 && (
                   <div className="file-list">
                     {files.map((file, index) => (
@@ -185,7 +237,7 @@ const Contact = () => {
                         <button
                           type="button"
                           className="file-remove"
-                          onClick={(e) => { e.stopPropagation(); removeFile(index); }}
+                          onClick={(ev) => { ev.stopPropagation(); removeFile(index); }}
                         >
                           <i className="fas fa-times"></i>
                         </button>
