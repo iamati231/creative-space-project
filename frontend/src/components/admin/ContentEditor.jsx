@@ -78,33 +78,6 @@ function ContentEditor() {
     }
   };
 
-  const handleSaveDraft = async (key) => {
-    setSaving(true);
-    try {
-      const value = normalizeValueForStorage(drafts[key]?.de ?? '');
-      await api.saveSettingDraft(token, key, value);
-      setMessage('📝 Draft gespeichert');
-      setTimeout(() => setMessage(''), 2000);
-    } catch (error) {
-      setMessage('❌ Draft konnte nicht gespeichert werden');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handlePublishDraft = async (key) => {
-    setSaving(true);
-    try {
-      await api.publishSettingDraft(token, key);
-      await loadInitialData();
-      setMessage('🚀 Draft veröffentlicht');
-      setTimeout(() => setMessage(''), 2200);
-    } catch (error) {
-      setMessage('❌ Draft veröffentlichen fehlgeschlagen');
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const saveLanguageValue = async (key, rawValue, lang) => {
     const normalizedValue = normalizeValueForStorage(rawValue);
@@ -263,14 +236,6 @@ function ContentEditor() {
                 <button className="btn-save" disabled={saving} onClick={() => handleSave(setting.key, 'de')}>
                   <i className="fas fa-save"></i> DE speichern
                 </button>
-                <div className="content-inline-actions">
-                  <button className="btn-save" disabled={saving} onClick={() => handleSaveDraft(setting.key)}>
-                    <i className="fas fa-file-alt"></i> Als Draft
-                  </button>
-                  <button className="btn-save" disabled={saving} onClick={() => handlePublishDraft(setting.key)}>
-                    <i className="fas fa-upload"></i> Publish
-                  </button>
-                </div>
               </div>
 
               <div className="translate-column">

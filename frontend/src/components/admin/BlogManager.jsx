@@ -14,6 +14,7 @@ const emptyPost = {
   image: '',
   author: '',
   date: '',
+  published: true,
 };
 
 function BlogManager() {
@@ -122,7 +123,7 @@ function BlogManager() {
     setCreateModalOpen(true);
   };
 
-  const createPost = async () => {
+  const createPost = async (published) => {
     if (!createDraft.de.title.trim()) {
       setMessage('❌ Deutscher Titel ist erforderlich');
       return;
@@ -130,8 +131,8 @@ function BlogManager() {
 
     setSaving(true);
     try {
-      const nextDePosts = [...dePosts, normalizePost(createDraft.de)];
-      const nextEnPosts = [...enPosts, normalizePost(createDraft.en)];
+      const nextDePosts = [...dePosts, normalizePost({ ...createDraft.de, published })];
+      const nextEnPosts = [...enPosts, normalizePost({ ...createDraft.en, published })];
       await persistAllPosts(nextDePosts, nextEnPosts);
 
       const newIndex = nextDePosts.length - 1;
@@ -189,28 +190,19 @@ function BlogManager() {
     }
   };
 
-  const saveBlogDraft = async () => {
+  const togglePublished = async (index) => {
     setSaving(true);
     try {
-      await api.saveSettingDraft(token, BLOG_KEY, JSON.stringify(dePosts));
-      setMessage('📝 Blog-Draft gespeichert');
+      const nextDePosts = [...dePosts];
+      const nextEnPosts = [...enPosts];
+      const nextState = !Boolean(nextDePosts[index]?.published);
+      nextDePosts[index] = normalizePost({ ...nextDePosts[index], published: nextState });
+      nextEnPosts[index] = normalizePost({ ...nextEnPosts[index], published: nextState });
+      await persistAllPosts(nextDePosts, nextEnPosts);
+      setMessage(nextState ? '✅ Beitrag veröffentlicht' : '📝 Beitrag als Draft markiert');
       setTimeout(() => setMessage(''), 2000);
     } catch (error) {
-      setMessage(`❌ Draft speichern fehlgeschlagen: ${error.message}`);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const publishBlogDraft = async () => {
-    setSaving(true);
-    try {
-      await api.publishSettingDraft(token, BLOG_KEY);
-      await loadPosts();
-      setMessage('🚀 Blog-Draft veröffentlicht');
-      setTimeout(() => setMessage(''), 2200);
-    } catch (error) {
-      setMessage(`❌ Draft veröffentlichen fehlgeschlagen: ${error.message}`);
+      setMessage(`❌ Statuswechsel fehlgeschlagen: ${error.message}`);
     } finally {
       setSaving(false);
     }
@@ -308,12 +300,6 @@ function BlogManager() {
           <button className="btn-save" disabled={saving} onClick={openCreateModal}>
             <i className="fas fa-plus"></i> Neuer Beitrag
           </button>
-          <button className="btn-save" disabled={saving} onClick={saveBlogDraft}>
-            <i className="fas fa-file-alt"></i> Draft speichern
-          </button>
-          <button className="btn-save" disabled={saving} onClick={publishBlogDraft}>
-            <i className="fas fa-upload"></i> Draft veröffentlichen
-          </button>
         </div>
 
         {createModalOpen && (
@@ -338,7 +324,8 @@ function BlogManager() {
                 </div>
               </div>
               <div className="blog-actions-bottom">
-                <button className="btn-save" disabled={saving} onClick={createPost}>Erstellen</button>
+                <button className="btn-save" disabled={saving} onClick={() => createPost(true)}>Erstellen & veröffentlichen</button>
+                <button className="btn-translate" disabled={saving} onClick={() => createPost(false)}>Als Draft erstellen</button>
                 <button className="btn-cancel" disabled={saving} onClick={() => setCreateModalOpen(false)}>Abbrechen</button>
               </div>
             </div>
@@ -356,7 +343,7 @@ function BlogManager() {
             return (
               <div key={`${slug}-${index}`} className="blog-accordion-item">
                 <button type="button" className="blog-accordion-header" onClick={() => setOpenIndex((prev) => (prev === index ? null : index))}>
-                  <span>{post.title || `Beitrag ${index + 1}`}</span>
+                  <span>{post.title || `Beitrag ${index + 1}`} {!post.published && <em style={{ color: '#f59e0b', marginLeft: 6 }}>(Draft)</em>}</span>
                   <span className="blog-accordion-meta">{post.date || 'Kein Datum'} · {post.author || 'Ohne Autor'}</span>
                   <i className={`fas ${isOpen ? 'fa-chevron-up' : 'fa-chevron-down'}`}></i>
                 </button>
@@ -391,6 +378,9 @@ function BlogManager() {
                     <div className="blog-actions-bottom">
                       <button className="btn-translate" disabled={saving} onClick={() => translatePost(index, 'de', 'en')}>DE → EN (alle Texte)</button>
                       <button className="btn-translate" disabled={saving} onClick={() => translatePost(index, 'en', 'de')}>DE ← EN (alle Texte)</button>
+                      <button className="btn-save" disabled={saving} onClick={() => togglePublished(index)}>
+                        {drafts[index]?.de?.published ? 'Unpublish (Draft)' : 'Publish'}
+                      </button>
                       <button className="btn-save" disabled={saving} onClick={() => savePost(index)}>Speichern</button>
                       <button className="btn-cancel" disabled={saving} onClick={() => removePost(index)}>Löschen</button>
                     </div>
@@ -436,7 +426,7 @@ function applyTranslationsToPosts(basePosts, translations) {
 }
 
 function normalizePost(post = {}) {
-  return { ...emptyPost, ...post, content: post.content || post.excerpt || '' };
+  return { ...emptyPost, ...post, content: post.content || post.excerpt || '', published: post.published !== false };
 }
 
 export default BlogManager;

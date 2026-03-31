@@ -242,13 +242,6 @@
   white-space: nowrap;
 }
 
-.content-inline-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
 .blog-top-actions {
   display: flex;
   flex-wrap: wrap;
