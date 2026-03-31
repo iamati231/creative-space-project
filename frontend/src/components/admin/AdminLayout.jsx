@@ -71,6 +71,24 @@ function AdminLayout({ children }) {
             <span>{t('admin.settings')}</span>
           </Link>
 
+          <Link
+            to="/admin/seo"
+            className={isActive('/admin/seo') ? 'nav-item active' : 'nav-item'}
+            data-testid="admin-nav-seo"
+          >
+            <i className="fas fa-search"></i>
+            <span>SEO</span>
+          </Link>
+
+          <Link
+            to="/admin/contacts"
+            className={isActive('/admin/contacts') ? 'nav-item active' : 'nav-item'}
+            data-testid="admin-nav-contacts"
+          >
+            <i className="fas fa-inbox"></i>
+            <span>Kontakt Inbox</span>
+          </Link>
+
           <div className="nav-section-label">Editor Tools</div>
 
           <Link
