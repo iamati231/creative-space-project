@@ -413,58 +413,66 @@ function BrandingSettings() {
 
           <div className="form-group">
             <label>Fallback-Text (wenn kein Logo vorhanden)</label>
-            <input
-              type="text"
-              value={settings['branding.logoText'] || ''}
-              onChange={(e) => handleChange('branding.logoText', e.target.value)}
-              placeholder="z.B. CreativeSpace"
-            />
-            <button
-              onClick={() => handleSave('branding.logoText')} 
-              className="btn-save"
-              disabled={saving}
-            >
-              Speichern
-            </button>
+            <div className="field-with-action">
+              <input
+                type="text"
+                value={settings['branding.logoText'] || ''}
+                onChange={(e) => handleChange('branding.logoText', e.target.value)}
+                placeholder="z.B. CreativeSpace"
+              />
+              <button
+                onClick={() => handleSave('branding.logoText')}
+                className="btn-save field-save-btn"
+                disabled={saving}
+              >
+                Speichern
+              </button>
+            </div>
           </div>
 
           <div className="form-group">
             <label>Logo/Text Anzeige</label>
-            <select
-              value={settings['branding.logoDisplay'] || 'both'}
-              onChange={(e) => handleChange('branding.logoDisplay', e.target.value)}
-            >
-              <option value="logo">Nur Logo</option>
-              <option value="text">Nur Text</option>
-              <option value="both">Logo + Text</option>
-            </select>
-            <button onClick={() => handleSave('branding.logoDisplay')} className="btn-save" disabled={saving}>Speichern</button>
+            <div className="field-with-action">
+              <select
+                value={settings['branding.logoDisplay'] || 'both'}
+                onChange={(e) => handleChange('branding.logoDisplay', e.target.value)}
+              >
+                <option value="logo">Nur Logo</option>
+                <option value="text">Nur Text</option>
+                <option value="both">Logo + Text</option>
+              </select>
+              <button onClick={() => handleSave('branding.logoDisplay')} className="btn-save field-save-btn" disabled={saving}>Speichern</button>
+            </div>
           </div>
 
           <div className="form-group">
             <label>Logo Position relativ zum Text</label>
-            <select
-              value={settings['branding.logoPosition'] || 'left'}
-              onChange={(e) => handleChange('branding.logoPosition', e.target.value)}
-            >
-              <option value="left">Links vom Text</option>
-              <option value="right">Rechts vom Text</option>
-              <option value="top">Oberhalb</option>
-              <option value="bottom">Unterhalb</option>
-            </select>
-            <button onClick={() => handleSave('branding.logoPosition')} className="btn-save" disabled={saving}>Speichern</button>
+            <div className="field-with-action">
+              <select
+                value={settings['branding.logoPosition'] || 'left'}
+                onChange={(e) => handleChange('branding.logoPosition', e.target.value)}
+              >
+                <option value="left">Links vom Text</option>
+                <option value="right">Rechts vom Text</option>
+                <option value="top">Oberhalb</option>
+                <option value="bottom">Unterhalb</option>
+              </select>
+              <button onClick={() => handleSave('branding.logoPosition')} className="btn-save field-save-btn" disabled={saving}>Speichern</button>
+            </div>
           </div>
 
           <div className="form-group">
             <label>Logo Größe (px)</label>
-            <input
-              type="number"
-              min="16"
-              max="200"
-              value={settings['branding.logoSize'] || '42'}
-              onChange={(e) => handleChange('branding.logoSize', e.target.value)}
-            />
-            <button onClick={() => handleSave('branding.logoSize')} className="btn-save" disabled={saving}>Speichern</button>
+            <div className="field-with-action">
+              <input
+                type="number"
+                min="16"
+                max="200"
+                value={settings['branding.logoSize'] || '42'}
+                onChange={(e) => handleChange('branding.logoSize', e.target.value)}
+              />
+              <button onClick={() => handleSave('branding.logoSize')} className="btn-save field-save-btn" disabled={saving}>Speichern</button>
+            </div>
           </div>
         </div>
 
