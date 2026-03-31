@@ -1,0 +1,255 @@
+import React, { useState, useEffect, useRef } from 'react';
+import AdminLayout from './AdminLayout';
+import { useAuth } from '../../context/AuthContext';
+import api from '../../services/api';
+import './PageBuilder.css';
+
+const BLOCK_DEFS = [
+  { id: 'hero', label: 'Hero', icon: 'fa-rocket', desc: 'Fullscreen Einstieg mit Titel und Buttons' },
+  { id: 'about', label: 'Über uns', icon: 'fa-users', desc: 'Team-Vorstellung mit Bild und Stats' },
+  { id: 'services', label: 'Leistungen', icon: 'fa-cogs', desc: 'Service-Karten in Grid-Layout' },
+  { id: 'portfolio', label: 'Portfolio', icon: 'fa-images', desc: 'Bild-Slider mit Projektbeschreibung' },
+  { id: 'blog', label: 'Blog', icon: 'fa-blog', desc: 'Blog-Beiträge als Karten-Übersicht' },
+  { id: 'contact', label: 'Kontakt', icon: 'fa-envelope', desc: 'Kontaktformular mit Infos und Socials' },
+];
+
+const DEFAULT_BLOCKS = BLOCK_DEFS.map(b => ({ id: b.id, enabled: true }));
+
+function PageBuilder() {
+  const { token } = useAuth();
+  const [blocks, setBlocks] = useState(DEFAULT_BLOCKS);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [draggedIdx, setDraggedIdx] = useState(null);
+  const [dragOverIdx, setDragOverIdx] = useState(null);
+  const savedRef = useRef(false);
+
+  useEffect(() => {
+    loadBlockOrder();
+  }, []);
+
+  const loadBlockOrder = async () => {
+    try {
+      const res = await api.getSettingsByCategory(token, 'CONTENT');
+      const setting = res?.data?.find(s => s.key === 'content.page.blockOrder');
+      if (setting?.value) {
+        const parsed = JSON.parse(setting.value);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // Merge: keep saved order, add any new blocks from BLOCK_DEFS
+          const orderedIds = parsed.map(b => b.id);
+          const merged = parsed.map(b => {
+            const def = BLOCK_DEFS.find(d => d.id === b.id);
+            return def ? { ...b } : null;
+          }).filter(Boolean);
+          // Add new blocks from BLOCK_DEFS not in saved order
+          BLOCK_DEFS.forEach(def => {
+            if (!orderedIds.includes(def.id)) {
+              merged.push({ id: def.id, enabled: true });
+            }
+          });
+          setBlocks(merged);
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const saveBlockOrder = async (newBlocks) => {
+    setSaving(true);
+    try {
+      await api.updateSetting(token, 'content.page.blockOrder', JSON.stringify(newBlocks));
+      setMessage('Reihenfolge gespeichert!');
+      setTimeout(() => setMessage(''), 2500);
+    } catch (e) {
+      setMessage('Fehler beim Speichern');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleBlock = (id) => {
+    const updated = blocks.map(b => b.id === id ? { ...b, enabled: !b.enabled } : b);
+    setBlocks(updated);
+    saveBlockOrder(updated);
+  };
+
+  // ── Drag & Drop ──────────────────────────────────────────────────────────────
+  const handleDragStart = (e, idx) => {
+    setDraggedIdx(idx);
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
+  const handleDragOver = (e, idx) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    setDragOverIdx(idx);
+  };
+
+  const handleDragLeave = () => {
+    setDragOverIdx(null);
+  };
+
+  const handleDrop = (e, idx) => {
+    e.preventDefault();
+    if (draggedIdx === null || draggedIdx === idx) {
+      setDraggedIdx(null);
+      setDragOverIdx(null);
+      return;
+    }
+    const updated = [...blocks];
+    const [moved] = updated.splice(draggedIdx, 1);
+    updated.splice(idx, 0, moved);
+    setBlocks(updated);
+    setDraggedIdx(null);
+    setDragOverIdx(null);
+    saveBlockOrder(updated);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedIdx(null);
+    setDragOverIdx(null);
+  };
+
+  const getBlockDef = (id) => BLOCK_DEFS.find(d => d.id === id) || { label: id, icon: 'fa-cube', desc: '' };
+
+  const enabledCount = blocks.filter(b => b.enabled).length;
+
+  if (loading) {
+    return (
+      <AdminLayout>
+        <div className="pb-page">
+          <div className="pb-loading">
+            <div className="pb-spinner"></div>
+            <p>Laden...</p>
+          </div>
+        </div>
+      </AdminLayout>
+    );
+  }
+
+  return (
+    <AdminLayout>
+      <div className="pb-page">
+        <div className="pb-header">
+          <div>
+            <h1>Page Builder</h1>
+            <p className="page-subtitle">Sektionen per Drag & Drop anordnen und ein-/ausblenden.</p>
+          </div>
+          <div className="pb-stats">
+            <span className="pb-stat">
+              <i className="fas fa-eye"></i> {enabledCount} von {blocks.length} sichtbar
+            </span>
+          </div>
+        </div>
+
+        {message && <div className="pb-message" data-testid="pb-message">{message}</div>}
+
+        <div className="pb-grid">
+          <div className="pb-blocks-panel">
+            <div className="pb-panel-header">
+              <i className="fas fa-th-list"></i>
+              Seiten-Sektionen
+              <span className="pb-hint">Ziehen zum Sortieren</span>
+            </div>
+
+            <div className="pb-block-list" data-testid="page-builder-list">
+              {blocks.map((block, idx) => {
+                const def = getBlockDef(block.id);
+                const isDragging = draggedIdx === idx;
+                const isDragOver = dragOverIdx === idx && draggedIdx !== idx;
+
+                return (
+                  <div
+                    key={block.id}
+                    className={`pb-block-item ${!block.enabled ? 'disabled' : ''} ${isDragging ? 'dragging' : ''} ${isDragOver ? 'drag-over' : ''}`}
+                    draggable
+                    onDragStart={e => handleDragStart(e, idx)}
+                    onDragOver={e => handleDragOver(e, idx)}
+                    onDragLeave={handleDragLeave}
+                    onDrop={e => handleDrop(e, idx)}
+                    onDragEnd={handleDragEnd}
+                    data-testid={`pb-block-${block.id}`}
+                  >
+                    <div className="pb-block-drag">
+                      <i className="fas fa-grip-vertical"></i>
+                    </div>
+
+                    <div className="pb-block-icon-wrap" style={{ opacity: block.enabled ? 1 : 0.4 }}>
+                      <i className={`fas ${def.icon}`}></i>
+                    </div>
+
+                    <div className="pb-block-info">
+                      <strong>{def.label}</strong>
+                      <p>{def.desc}</p>
+                    </div>
+
+                    <div className="pb-block-order">
+                      <span className="pb-order-badge">{idx + 1}</span>
+                    </div>
+
+                    <div className="pb-block-toggle">
+                      <button
+                        className={`pb-toggle-btn ${block.enabled ? 'on' : 'off'}`}
+                        onClick={() => toggleBlock(block.id)}
+                        disabled={saving}
+                        title={block.enabled ? 'Ausblenden' : 'Einblenden'}
+                        data-testid={`pb-toggle-${block.id}`}
+                      >
+                        <i className={`fas ${block.enabled ? 'fa-eye' : 'fa-eye-slash'}`}></i>
+                        {block.enabled ? 'Sichtbar' : 'Versteckt'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Right side info panel */}
+          <div className="pb-info-panel">
+            <div className="pb-panel-header">
+              <i className="fas fa-info-circle"></i>
+              Vorschau-Reihenfolge
+            </div>
+            <div className="pb-preview-list">
+              <div className="pb-preview-browser">
+                <div className="pb-browser-bar">
+                  <span></span><span></span><span></span>
+                </div>
+                <div className="pb-browser-content">
+                  <div className="pb-browser-header"></div>
+                  {blocks.filter(b => b.enabled).map((block, i) => {
+                    const def = getBlockDef(block.id);
+                    return (
+                      <div key={block.id} className="pb-browser-section" style={{ animationDelay: `${i * 0.05}s` }}>
+                        <i className={`fas ${def.icon}`}></i>
+                        <span>{def.label}</span>
+                      </div>
+                    );
+                  })}
+                  <div className="pb-browser-footer"></div>
+                </div>
+              </div>
+            </div>
+
+            <div className="pb-tips">
+              <h4><i className="fas fa-lightbulb"></i> Tipps</h4>
+              <ul>
+                <li>Drag & Drop zum Umsortieren</li>
+                <li>Klick auf Auge zum Ein-/Ausblenden</li>
+                <li>Änderungen sofort gespeichert</li>
+                <li>Header & Footer immer sichtbar</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </AdminLayout>
+  );
+}
+
+export default PageBuilder;

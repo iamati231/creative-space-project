@@ -1,0 +1,432 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import api from '../../services/api';
+import './LivePreview.css';
+
+const DEVICES = [
+  { id: 'desktop', label: 'Desktop', icon: 'fa-desktop', width: '100%' },
+  { id: 'tablet', label: 'Tablet', icon: 'fa-tablet-alt', width: '768px' },
+  { id: 'mobile', label: 'Mobil', icon: 'fa-mobile-alt', width: '390px' },
+];
+
+const CSS_VARS = {
+  'branding.primaryColor': '--primary-color',
+  'branding.secondaryColor': '--secondary-color',
+  'branding.accentColor': '--accent-color',
+  'branding.fontFamily': '--font-family',
+  'branding.fontHeading': '--font-heading',
+  'branding.fontSizeBase': '--font-size-base',
+  'branding.radiusBase': '--radius-base',
+  'branding.sectionSpacing': '--section-spacing',
+};
+
+const FONT_OPTIONS = [
+  { label: 'Inter', value: 'Inter, system-ui, sans-serif' },
+  { label: 'Poppins', value: 'Poppins, sans-serif' },
+  { label: 'Montserrat', value: 'Montserrat, sans-serif' },
+  { label: 'Roboto', value: 'Roboto, sans-serif' },
+  { label: 'Open Sans', value: 'Open Sans, sans-serif' },
+  { label: 'DM Sans', value: 'DM Sans, sans-serif' },
+  { label: 'Work Sans', value: 'Work Sans, sans-serif' },
+  { label: 'Nunito', value: 'Nunito, sans-serif' },
+  { label: 'Playfair Display', value: 'Playfair Display, serif' },
+  { label: 'Merriweather', value: 'Merriweather, serif' },
+  { label: 'Oswald', value: 'Oswald, sans-serif' },
+  { label: 'Source Sans 3', value: 'Source Sans 3, sans-serif' },
+];
+
+function LivePreview() {
+  const { token } = useAuth();
+  const iframeRef = useRef(null);
+  const [activeDevice, setActiveDevice] = useState('desktop');
+  const [activeTab, setActiveTab] = useState('theme');
+  const [settings, setSettings] = useState({});
+  const [presets, setPresets] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [iframeLoaded, setIframeLoaded] = useState(false);
+  const [iframeKey, setIframeKey] = useState(0);
+  const pendingRef = useRef({});
+
+  useEffect(() => {
+    loadSettings();
+  }, []);
+
+  const loadSettings = async () => {
+    try {
+      const [brandingRes, contentRes] = await Promise.all([
+        api.getSettingsByCategory(token, 'BRANDING'),
+        api.getSettingsByCategory(token, 'CONTENT'),
+      ]);
+      const map = {};
+      (brandingRes?.data || []).forEach(s => { map[s.key] = s.value; });
+      (contentRes?.data || []).forEach(s => { map[s.key] = s.value; });
+      setSettings(map);
+
+      try {
+        const raw = map['branding.theme.presets'];
+        const parsed = raw ? JSON.parse(raw) : [];
+        setPresets(Array.isArray(parsed) ? parsed : []);
+      } catch {}
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const applyToIframe = useCallback((cssVar, value) => {
+    try {
+      const iframe = iframeRef.current;
+      if (iframe && iframe.contentDocument) {
+        iframe.contentDocument.documentElement.style.setProperty(cssVar, value);
+      }
+    } catch (e) {}
+  }, []);
+
+  const handleChange = (key, value) => {
+    setSettings(prev => ({ ...prev, [key]: value }));
+    pendingRef.current[key] = value;
+    if (CSS_VARS[key]) {
+      applyToIframe(CSS_VARS[key], value);
+    }
+  };
+
+  const handleIframeLoad = () => {
+    setIframeLoaded(true);
+    // Apply all current settings to iframe
+    Object.entries(settings).forEach(([key, value]) => {
+      if (CSS_VARS[key]) applyToIframe(CSS_VARS[key], value);
+    });
+  };
+
+  const handleSave = async (key) => {
+    if (!settings[key] && settings[key] !== '') return;
+    setSaving(true);
+    try {
+      await api.updateSetting(token, key, settings[key]);
+      setMessage('Gespeichert');
+      setTimeout(() => setMessage(''), 2000);
+    } catch (e) {
+      setMessage('Fehler beim Speichern');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveAll = async () => {
+    const keys = Object.keys(pendingRef.current);
+    if (!keys.length) return;
+    setSaving(true);
+    try {
+      await Promise.all(keys.map(key => api.updateSetting(token, key, settings[key])));
+      pendingRef.current = {};
+      setMessage('Alle Änderungen gespeichert!');
+      setTimeout(() => setMessage(''), 2500);
+      setIframeKey(k => k + 1); // Reload iframe to get fresh data
+    } catch (e) {
+      setMessage('Fehler beim Speichern');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const applyPreset = async (preset) => {
+    if (!preset?.values) return;
+    setSaving(true);
+    try {
+      const updates = { ...preset.values, 'branding.theme.active': preset.id, 'branding.theme.mode': 'preset' };
+      setSettings(prev => ({ ...prev, ...updates }));
+      Object.entries(updates).forEach(([key, value]) => {
+        pendingRef.current[key] = value;
+        if (CSS_VARS[key]) applyToIframe(CSS_VARS[key], value);
+      });
+      await Promise.all(Object.entries(updates).map(([key, value]) => api.updateSetting(token, key, value)));
+      pendingRef.current = {};
+      setMessage(`Theme "${preset.label}" angewendet`);
+      setTimeout(() => setMessage(''), 2500);
+      setIframeKey(k => k + 1);
+    } catch (e) {
+      setMessage('Fehler beim Anwenden');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const currentDevice = DEVICES.find(d => d.id === activeDevice);
+
+  return (
+    <div className="lp-root">
+      {/* Top Toolbar */}
+      <div className="lp-toolbar">
+        <Link to="/admin/dashboard" className="lp-back" data-testid="lp-back-btn">
+          <i className="fas fa-arrow-left"></i>
+          <span>Admin</span>
+        </Link>
+        <div className="lp-title">
+          <i className="fas fa-eye"></i>
+          Live Preview Editor
+        </div>
+        <div className="lp-device-switch">
+          {DEVICES.map(d => (
+            <button
+              key={d.id}
+              className={`lp-device-btn ${activeDevice === d.id ? 'active' : ''}`}
+              onClick={() => setActiveDevice(d.id)}
+              title={d.label}
+              data-testid={`lp-device-${d.id}`}
+            >
+              <i className={`fas ${d.icon}`}></i>
+            </button>
+          ))}
+        </div>
+        <div className="lp-actions">
+          {message && <span className="lp-message">{message}</span>}
+          <button
+            className="lp-save-btn"
+            onClick={handleSaveAll}
+            disabled={saving}
+            data-testid="lp-save-all-btn"
+          >
+            <i className="fas fa-save"></i>
+            {saving ? 'Speichern...' : 'Alles speichern'}
+          </button>
+        </div>
+      </div>
+
+      <div className="lp-body">
+        {/* Left Panel */}
+        <div className="lp-panel">
+          <div className="lp-tabs">
+            <button
+              className={`lp-tab ${activeTab === 'theme' ? 'active' : ''}`}
+              onClick={() => setActiveTab('theme')}
+              data-testid="lp-tab-theme"
+            >
+              <i className="fas fa-palette"></i> Theme
+            </button>
+            <button
+              className={`lp-tab ${activeTab === 'colors' ? 'active' : ''}`}
+              onClick={() => setActiveTab('colors')}
+              data-testid="lp-tab-colors"
+            >
+              <i className="fas fa-fill-drip"></i> Farben
+            </button>
+            <button
+              className={`lp-tab ${activeTab === 'content' ? 'active' : ''}`}
+              onClick={() => setActiveTab('content')}
+              data-testid="lp-tab-content"
+            >
+              <i className="fas fa-file-alt"></i> Inhalt
+            </button>
+          </div>
+
+          <div className="lp-panel-content">
+            {activeTab === 'theme' && (
+              <ThemeTab presets={presets} settings={settings} onApplyPreset={applyPreset} saving={saving} />
+            )}
+            {activeTab === 'colors' && (
+              <ColorsTab settings={settings} onChange={handleChange} onSave={handleSave} saving={saving} />
+            )}
+            {activeTab === 'content' && (
+              <ContentTab settings={settings} onChange={handleChange} onSave={handleSave} saving={saving} />
+            )}
+          </div>
+        </div>
+
+        {/* Right: Preview */}
+        <div className="lp-preview-area">
+          <div className="lp-preview-header">
+            <span className="lp-preview-label">
+              <i className="fas fa-globe"></i>
+              Live Vorschau – {currentDevice?.label}
+            </span>
+            <button className="lp-reload-btn" onClick={() => setIframeKey(k => k + 1)} title="Neu laden">
+              <i className="fas fa-sync-alt"></i>
+            </button>
+          </div>
+          <div className="lp-preview-frame-wrapper">
+            <div
+              className="lp-preview-frame"
+              style={{ width: currentDevice?.width, transition: 'width 0.3s ease' }}
+            >
+              {!iframeLoaded && (
+                <div className="lp-loading">
+                  <div className="lp-spinner"></div>
+                  <p>Vorschau lädt...</p>
+                </div>
+              )}
+              <iframe
+                key={iframeKey}
+                ref={iframeRef}
+                src="/"
+                title="Live Preview"
+                className="lp-iframe"
+                onLoad={handleIframeLoad}
+                data-testid="live-preview-iframe"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ThemeTab({ presets, settings, onApplyPreset, saving }) {
+  const activeId = settings['branding.theme.active'];
+  return (
+    <div className="lp-section">
+      <h3 className="lp-section-title"><i className="fas fa-swatchbook"></i> Theme Presets</h3>
+      <p className="lp-section-desc">Klick auf ein Preset um es sofort anzuwenden.</p>
+      <div className="lp-preset-grid">
+        {presets.map(preset => (
+          <div
+            key={preset.id}
+            className={`lp-preset-card ${activeId === preset.id ? 'active' : ''}`}
+            onClick={() => !saving && onApplyPreset(preset)}
+            data-testid={`lp-preset-${preset.id}`}
+          >
+            <div className="lp-preset-colors">
+              <span style={{ background: preset.values?.['branding.primaryColor'] }} />
+              <span style={{ background: preset.values?.['branding.secondaryColor'] }} />
+              <span style={{ background: preset.values?.['branding.accentColor'] }} />
+            </div>
+            <div className="lp-preset-info">
+              <strong>{preset.label}</strong>
+              <p>{preset.description}</p>
+            </div>
+            {activeId === preset.id && (
+              <div className="lp-preset-active-badge">
+                <i className="fas fa-check"></i>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ColorsTab({ settings, onChange, onSave, saving }) {
+  const colorFields = [
+    { key: 'branding.primaryColor', label: 'Primärfarbe' },
+    { key: 'branding.secondaryColor', label: 'Sekundärfarbe' },
+    { key: 'branding.accentColor', label: 'Akzentfarbe' },
+  ];
+  const layoutFields = [
+    { key: 'branding.radiusBase', label: 'Ecken-Rundung', type: 'select', options: [
+      { label: 'Scharf (0px)', value: '0px' },
+      { label: 'Klein (4px)', value: '4px' },
+      { label: 'Mittel (8px)', value: '8px' },
+      { label: 'Standard (15px)', value: '15px' },
+      { label: 'Groß (20px)', value: '20px' },
+      { label: 'Pill (50px)', value: '50px' },
+    ]},
+    { key: 'branding.fontFamily', label: 'Hauptschrift', type: 'font' },
+    { key: 'branding.fontHeading', label: 'Überschrift-Schrift', type: 'font' },
+    { key: 'branding.fontSizeBase', label: 'Schriftgröße', type: 'select', options: [
+      '14px','15px','16px','17px','18px','20px'
+    ].map(s => ({ label: s, value: s })) },
+  ];
+
+  return (
+    <div>
+      <div className="lp-section">
+        <h3 className="lp-section-title"><i className="fas fa-palette"></i> Farben</h3>
+        {colorFields.map(f => (
+          <div key={f.key} className="lp-field">
+            <label>{f.label}</label>
+            <div className="lp-color-row">
+              <input
+                type="color"
+                value={settings[f.key] || '#6366f1'}
+                onChange={e => onChange(f.key, e.target.value)}
+                className="lp-color-picker"
+              />
+              <input
+                type="text"
+                value={settings[f.key] || ''}
+                onChange={e => onChange(f.key, e.target.value)}
+                className="lp-color-text"
+                placeholder="#6366f1"
+              />
+              <button className="lp-mini-save" onClick={() => onSave(f.key)} disabled={saving}>
+                <i className="fas fa-check"></i>
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="lp-section">
+        <h3 className="lp-section-title"><i className="fas fa-sliders-h"></i> Design</h3>
+        {layoutFields.map(f => (
+          <div key={f.key} className="lp-field">
+            <label>{f.label}</label>
+            <div className="lp-row">
+              {f.type === 'font' ? (
+                <select
+                  value={settings[f.key] || ''}
+                  onChange={e => onChange(f.key, e.target.value)}
+                  className="lp-select"
+                >
+                  {FONT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              ) : (
+                <select
+                  value={settings[f.key] || ''}
+                  onChange={e => onChange(f.key, e.target.value)}
+                  className="lp-select"
+                >
+                  {(f.options || []).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              )}
+              <button className="lp-mini-save" onClick={() => onSave(f.key)} disabled={saving}>
+                <i className="fas fa-check"></i>
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ContentTab({ settings, onChange, onSave, saving }) {
+  const fields = [
+    { key: 'content.hero.title', label: 'Hero Titel', rows: 2 },
+    { key: 'content.hero.subtitle', label: 'Hero Untertitel', rows: 3 },
+    { key: 'content.about.heading', label: 'Über uns Überschrift', rows: 1 },
+    { key: 'content.contact.heading', label: 'Kontakt Überschrift', rows: 1 },
+  ];
+  return (
+    <div className="lp-section">
+      <h3 className="lp-section-title"><i className="fas fa-edit"></i> Schnellbearbeitung</h3>
+      <p className="lp-section-desc">Direkt speichern → Vorschau neu laden um zu sehen.</p>
+      {fields.map(f => (
+        <div key={f.key} className="lp-field">
+          <label>{f.label}</label>
+          {f.rows > 1 ? (
+            <textarea
+              rows={f.rows}
+              value={settings[f.key] || ''}
+              onChange={e => onChange(f.key, e.target.value)}
+              className="lp-textarea"
+            />
+          ) : (
+            <input
+              type="text"
+              value={settings[f.key] || ''}
+              onChange={e => onChange(f.key, e.target.value)}
+              className="lp-input"
+            />
+          )}
+          <button className="lp-save-field-btn" onClick={() => onSave(f.key)} disabled={saving}>
+            <i className="fas fa-save"></i> Speichern
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default LivePreview;
