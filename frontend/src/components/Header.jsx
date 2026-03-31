@@ -26,6 +26,11 @@ const Header = () => {
   const currentLang = (i18n.resolvedLanguage || i18n.language || "de").split("-")[0];
 
   const logo = getLogo();
+  const logoDisplay = logo?.display || 'both';
+  const logoPosition = logo?.position || 'left';
+  const logoSize = Number.isFinite(logo?.size) ? logo.size : 42;
+  const showLogoImage = (logoDisplay === 'logo' || logoDisplay === 'both') && logo?.url && !logoBroken;
+  const showLogoText = logoDisplay === 'text' || logoDisplay === 'both' || !showLogoImage;
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
@@ -67,20 +72,18 @@ const Header = () => {
             scrollTo("#hero");
           }}
         >
-          {logo && logo.url ? (
-            !logoBroken ? (
+          <span className={`logo-combo logo-pos-${logoPosition}`}>
+            {showLogoImage && (
               <img
                 src={logo.url}
                 alt={logo.text}
                 className="logo-image"
+                style={{ width: `${logoSize}px`, height: `${logoSize}px`, objectFit: 'contain' }}
                 onError={() => setLogoBroken(true)}
               />
-            ) : (
-              <span>{logo?.text || brand}</span>
-            )
-          ) : (
-            <span>{logo?.text || brand}</span>
-          )}
+            )}
+            {showLogoText && <span className="logo-text-label">{logo?.text || brand}</span>}
+          </span>
         </a>
 
         <nav className={`nav ${isMobileOpen ? "active" : ""}`}>

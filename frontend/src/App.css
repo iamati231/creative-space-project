@@ -1539,3 +1539,28 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+
+.logo-combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.logo-combo.logo-pos-right {
+  flex-direction: row-reverse;
+}
+
+.logo-combo.logo-pos-top {
+  flex-direction: column;
+}
+
+.logo-combo.logo-pos-bottom {
+  flex-direction: column-reverse;
+}
+
+.logo-text-label {
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1;
+  color: inherit;
+}

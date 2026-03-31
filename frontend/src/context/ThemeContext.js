@@ -72,6 +72,9 @@ export function ThemeProvider({ children }) {
     return {
       url: resolveAssetUrl(branding['branding.logoUrl'] || '', true),
       text: branding['branding.logoText'] || 'CreativeSpace',
+      display: branding['branding.logoDisplay'] || 'both',
+      position: branding['branding.logoPosition'] || 'left',
+      size: Number(branding['branding.logoSize'] || 42),
     };
   };
 

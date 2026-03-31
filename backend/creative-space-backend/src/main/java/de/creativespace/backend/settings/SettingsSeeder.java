@@ -74,6 +74,9 @@ public class SettingsSeeder implements CommandLineRunner {
         init("branding.logoUrl",    "",  "BRANDING", "URL zum Logo (z.B. /api/public/assets/logo.png)");
         init("branding.faviconUrl", "",  "BRANDING", "URL zum Favicon (z.B. /api/public/assets/favicon.ico)");
         init("branding.logoText",   "CreativeSpace", "BRANDING", "Fallback-Text wenn kein Logo-Bild vorhanden");
+        init("branding.logoDisplay", "both", "BRANDING", "Anzeige: logo | text | both");
+        init("branding.logoPosition", "left", "BRANDING", "Logo-Position relativ zum Text: left | right | top | bottom");
+        init("branding.logoSize", "42", "BRANDING", "Logo-Größe in Pixel (z.B. 42)");
 
         // Farben (CSS Custom Properties)
         init("branding.primaryColor",     "#6366f1", "BRANDING", "Primärfarbe (Buttons, Links, Highlights)");
