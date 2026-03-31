@@ -10,9 +10,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-
 import java.util.List;
 
 @RestController
@@ -42,8 +39,8 @@ public class AdminContactController {
         return ResponseEntity.ok(ApiResponse.ok("Gelöscht", null));
     }
 
-    @GetMapping("/{id}/attachments/{filename:.+}")
-    public ResponseEntity<Resource> downloadAttachment(@PathVariable Long id, @PathVariable String filename) {
+    @GetMapping("/{id}/attachments/download")
+    public ResponseEntity<Resource> downloadAttachment(@PathVariable Long id, @RequestParam("file") String filename) {
         try {
             Resource resource = contactService.loadAttachmentForContact(id, filename);
             boolean clean = contactService.isAttachmentClean(resource);
@@ -51,9 +48,8 @@ public class AdminContactController {
                 throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Datei wurde vom Virenscanner blockiert");
             }
 
-            String safeFilename = URLEncoder.encode(filename, StandardCharsets.UTF_8).replace("+", "%20");
             return ResponseEntity.ok()
-                    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(safeFilename).build().toString())
+                    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(filename).build().toString())
                     .contentType(MediaType.APPLICATION_OCTET_STREAM)
                     .body(resource);
         } catch (IllegalArgumentException e) {

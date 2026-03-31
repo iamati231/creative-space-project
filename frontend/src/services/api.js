@@ -200,8 +200,8 @@ const api = {
 
   // Admin: Contact-Anhang herunterladen (inkl. serverseitigem Scan)
   downloadContactAttachment: async (token, contactId, filename) => {
-    const encoded = encodeURIComponent(filename);
-    const response = await fetch(`${API_BASE}/admin/contacts/${contactId}/attachments/${encoded}`, {
+    const params = new URLSearchParams({ file: filename });
+    const response = await fetch(`${API_BASE}/admin/contacts/${contactId}/attachments/download?${params.toString()}`, {
       headers: { 'Authorization': `Bearer ${token}` },
     });
     if (!response.ok) {
