@@ -81,12 +81,16 @@ function BrandingSettings() {
     setSettings(prev => ({ ...prev, [key]: value }));
   };
 
-  const handleSave = async (key) => {
+  const handleSave = async (key, explicitValue) => {
     setSaving(true);
     setMessage('');
     
     try {
-      await api.updateSetting(token, key, settings[key]);
+      const valueToSave = explicitValue ?? settings[key];
+      await api.updateSetting(token, key, valueToSave);
+      if (explicitValue !== undefined) {
+        setSettings(prev => ({ ...prev, [key]: explicitValue }));
+      }
       setMessage('✅ Gespeichert');
       setTimeout(() => setMessage(''), 3000);
       
@@ -297,7 +301,7 @@ function BrandingSettings() {
                 <button
                   key={opt.value}
                   className={`dt-option ${(settings['branding.layoutVariant'] || 'comfortable') === opt.value ? 'active' : ''}`}
-                  onClick={() => { handleChange('branding.layoutVariant', opt.value); setTimeout(() => handleSave('branding.layoutVariant'), 100); }}
+                  onClick={() => handleSave('branding.layoutVariant', opt.value)}
                   disabled={saving}
                 >
                   <i className={`fas ${opt.icon}`}></i>
@@ -334,7 +338,7 @@ function BrandingSettings() {
                 <button
                   key={opt.value}
                   className={`dt-radius-btn ${(settings['branding.radiusBase'] || '15px') === opt.value ? 'active' : ''}`}
-                  onClick={() => { handleChange('branding.radiusBase', opt.value); setTimeout(() => handleSave('branding.radiusBase'), 100); }}
+                  onClick={() => handleSave('branding.radiusBase', opt.value)}
                   disabled={saving}
                 >
                   <div className="dt-radius-preview" style={{ borderRadius: opt.value }}></div>
@@ -355,7 +359,7 @@ function BrandingSettings() {
                 <button
                   key={opt.value}
                   className={`dt-shadow-btn ${(settings['branding.shadowStrength'] || 'medium') === opt.value ? 'active' : ''}`}
-                  onClick={() => { handleChange('branding.shadowStrength', opt.value); setTimeout(() => handleSave('branding.shadowStrength'), 100); }}
+                  onClick={() => handleSave('branding.shadowStrength', opt.value)}
                   disabled={saving}
                 >
                   <div className="dt-shadow-preview" style={{ boxShadow: opt.shadow }}></div>
