@@ -42,6 +42,22 @@ const FONT_OPTIONS = [
   { label: 'Source Sans 3', value: 'Source Sans 3, sans-serif' },
 ];
 
+const CONTENT_SECTION_ORDER = ['header', 'hero', 'about', 'services', 'portfolio', 'blog', 'contact', 'footer'];
+
+const getContentSection = (key) => key.split('.')[1] || 'misc';
+
+const byContentFlowOrder = (a, b) => {
+  const sectionA = getContentSection(a);
+  const sectionB = getContentSection(b);
+  const indexA = CONTENT_SECTION_ORDER.indexOf(sectionA);
+  const indexB = CONTENT_SECTION_ORDER.indexOf(sectionB);
+  const orderA = indexA === -1 ? Number.MAX_SAFE_INTEGER : indexA;
+  const orderB = indexB === -1 ? Number.MAX_SAFE_INTEGER : indexB;
+
+  if (orderA !== orderB) return orderA - orderB;
+  return a.localeCompare(b, 'de');
+};
+
 function LivePreview() {
   const { token } = useAuth();
   const iframeRef = useRef(null);
@@ -421,14 +437,18 @@ function ContentTab({ settings, onChange, onSave, saving }) {
   const keys = Object.keys(settings)
     .filter((k) => k.startsWith('content.'))
     .filter((k) => k.toLowerCase().includes(query.toLowerCase()))
-    .sort();
+    .sort(byContentFlowOrder);
 
   const groups = keys.reduce((acc, key) => {
-    const section = key.split('.')[1] || 'misc';
+    const section = getContentSection(key);
     if (!acc[section]) acc[section] = [];
     acc[section].push(key);
     return acc;
   }, {});
+
+  const orderedGroups = Object.entries(groups).sort(([sectionA], [sectionB]) =>
+    byContentFlowOrder(`content.${sectionA}`, `content.${sectionB}`)
+  );
 
   const smartRows = (value) => {
     const str = String(value ?? '');
@@ -451,7 +471,7 @@ function ContentTab({ settings, onChange, onSave, saving }) {
         style={{ marginBottom: '0.8rem' }}
       />
 
-      {Object.entries(groups).map(([section, sectionKeys]) => (
+      {orderedGroups.map(([section, sectionKeys]) => (
         <div key={section} className="lp-content-group">
           <h4 className="lp-content-group-title">{section.toUpperCase()}</h4>
           {sectionKeys.map((key) => {

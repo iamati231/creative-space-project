@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
@@ -11,6 +11,22 @@ import {
 } from '../../utils/translationUtils';
 import './ContentEditor.css';
 
+const CONTENT_SECTION_ORDER = ['header', 'hero', 'about', 'services', 'portfolio', 'blog', 'contact', 'footer'];
+
+const getContentSection = (key) => key.split('.')[1] || 'misc';
+
+const byContentFlowOrder = (a, b) => {
+  const sectionA = getContentSection(a);
+  const sectionB = getContentSection(b);
+  const indexA = CONTENT_SECTION_ORDER.indexOf(sectionA);
+  const indexB = CONTENT_SECTION_ORDER.indexOf(sectionB);
+  const orderA = indexA === -1 ? Number.MAX_SAFE_INTEGER : indexA;
+  const orderB = indexB === -1 ? Number.MAX_SAFE_INTEGER : indexB;
+
+  if (orderA !== orderB) return orderA - orderB;
+  return a.localeCompare(b, 'de');
+};
+
 function ContentEditor() {
   const { token } = useAuth();
   const [baseSettings, setBaseSettings] = useState([]);
@@ -19,6 +35,11 @@ function ContentEditor() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+
+  const orderedSettings = useMemo(
+    () => [...baseSettings].sort((a, b) => byContentFlowOrder(a.key, b.key)),
+    [baseSettings]
+  );
 
   useEffect(() => {
     loadInitialData();
@@ -216,10 +237,10 @@ function ContentEditor() {
     <AdminLayout>
       <div className="content-editor-page">
         <h1>Content-Verwaltung (DE ↔ EN)</h1>
-        <p className="page-subtitle">Links Deutsch, rechts Englisch – mit direkter DeepL-Übersetzung pro Feld.</p>
+        <p className="page-subtitle">Reihenfolge von Header bis Footer. Links Deutsch, rechts Englisch – mit direkter DeepL-Übersetzung pro Feld.</p>
         {message && <div className="save-message">{message}</div>}
 
-        {baseSettings.map((setting) => (
+        {orderedSettings.map((setting) => (
           <div key={setting.key} className="content-section split-view">
             <h2><i className="fas fa-file-alt"></i>{setting.key}</h2>
             {setting.description && <p className="content-description">{setting.description}</p>}
