@@ -67,6 +67,21 @@ export function SettingsProvider({ children }) {
       }
       metaDesc.content = tagline;
     }
+
+
+    if (settingsData['site.name']) {
+      upsertMetaProperty('og:site_name', settingsData['site.name']);
+    }
+
+    if (tagline) {
+      upsertMetaProperty('og:description', tagline);
+    }
+
+    if (settingsData['site.url']) {
+      const normalizedUrl = String(settingsData['site.url']).replace(/\/$/, '');
+      upsertMetaProperty('og:url', normalizedUrl);
+      upsertCanonical(normalizedUrl);
+    }
   };
 
   const getSetting = (key, fallback = '') => settings[key] ?? fallback;
@@ -100,6 +115,27 @@ export function SettingsProvider({ children }) {
       {children}
     </SettingsContext.Provider>
   );
+}
+
+
+function upsertMetaProperty(property, content) {
+  let meta = document.querySelector(`meta[property="${property}"]`);
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.setAttribute('property', property);
+    document.head.appendChild(meta);
+  }
+  meta.setAttribute('content', content);
+}
+
+function upsertCanonical(url) {
+  let canonical = document.querySelector('link[rel="canonical"]');
+  if (!canonical) {
+    canonical = document.createElement('link');
+    canonical.setAttribute('rel', 'canonical');
+    document.head.appendChild(canonical);
+  }
+  canonical.setAttribute('href', url);
 }
 
 export function useSettings() {

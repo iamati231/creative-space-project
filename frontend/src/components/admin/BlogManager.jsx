@@ -350,9 +350,6 @@ function BlogManager() {
                         <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'excerpt', 'en', 'de')}>DE ← EN</button>
                         {renderTextField(index, 'en', 'content', 'Content', 8)}
                         <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'content', 'en', 'de')}>DE ← EN</button>
-                        {renderTextField(index, 'en', 'image', 'Image URL')}
-                        {renderTextField(index, 'en', 'author', 'Author')}
-                        {renderTextField(index, 'en', 'date', 'Date (YYYY-MM-DD)')}
                       </div>
                     </div>
 

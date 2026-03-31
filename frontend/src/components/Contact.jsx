@@ -144,6 +144,7 @@ const Contact = ({ uploadsEnabled = true }) => {
   };
 
   const uploadBlocked = !uploadsEnabled || files.length >= maxFiles;
+  const uploadHint = buildUploadHint(form.dropzoneHint, allowedTypes, maxFileSizeMb, maxFiles);
 
   return (
     <section id="contact" className="contact">
@@ -219,7 +220,7 @@ const Contact = ({ uploadsEnabled = true }) => {
                     <div className="dropzone-content">
                       <i className={`fas ${isDragging ? 'fa-cloud-download-alt' : 'fa-cloud-upload-alt'} dropzone-icon`}></i>
                       <p className="dropzone-text">{uploadBlocked ? `Maximal ${maxFiles} Dateien erreicht` : (isDragging ? form.dropzoneDragging : form.dropzoneText)}</p>
-                      <span className="dropzone-hint">Erlaubt: {allowedTypes.join(', ')} • max. {maxFileSizeMb}MB • bis zu {maxFiles} Dateien</span>
+                      <span className="dropzone-hint">{uploadHint}</span>
                     </div>
                   </div>
 
@@ -252,5 +253,16 @@ const Contact = ({ uploadsEnabled = true }) => {
     </section>
   );
 };
+
+
+function buildUploadHint(template, allowedTypes, maxFileSizeMb, maxFiles) {
+  const fallback = `Allowed: ${allowedTypes.join(', ')} • max. ${maxFileSizeMb}MB • up to ${maxFiles} files`;
+  if (!template || typeof template !== 'string') return fallback;
+
+  return template
+    .replace(/{{\s*types\s*}}/gi, allowedTypes.join(', '))
+    .replace(/{{\s*maxSizeMb\s*}}/gi, String(maxFileSizeMb))
+    .replace(/{{\s*maxFiles\s*}}/gi, String(maxFiles));
+}
 
 export default Contact;

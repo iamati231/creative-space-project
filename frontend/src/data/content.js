@@ -159,7 +159,7 @@ const content = {
       messagePlaceholder: 'Nachricht *',
       dropzoneText: 'Dateien hierher ziehen oder klicken',
       dropzoneDragging: 'Dateien hier ablegen!',
-      dropzoneHint: 'PDF, DOC, PNG, JPG, ZIP – max. 10MB – bis zu 5 Dateien',
+      dropzoneHint: 'Erlaubt: {{types}} • max. {{maxSizeMb}}MB • bis zu {{maxFiles}} Dateien',
       uploadLabel: 'Dokumente anhängen (optional)',
       submitLabel: 'Nachricht senden',
       sendingLabel: 'Sendet...',
