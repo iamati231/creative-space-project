@@ -147,6 +147,23 @@ function BrandingSettings() {
   };
 
 
+
+  const setThemeMode = async (mode) => {
+    setSaving(true);
+    setMessage('');
+    try {
+      await api.updateSetting(token, 'branding.theme.mode', mode);
+      setSettings((prev) => ({ ...prev, 'branding.theme.mode': mode }));
+      setMessage(`✅ Theme-Modus auf ${mode === 'preset' ? 'Preset' : 'Custom'} gesetzt`);
+      setTimeout(() => setMessage(''), 2500);
+      reloadTheme();
+    } catch {
+      setMessage('❌ Theme-Modus konnte nicht gespeichert werden');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const applyThemePreset = async (preset) => {
     if (!preset?.values) return;
 
@@ -185,6 +202,8 @@ function BrandingSettings() {
     );
   }
 
+  const isCustomMode = (settings['branding.theme.mode'] || 'preset') === 'custom';
+
   return (
     <AdminLayout>
       <div className="branding-page">
@@ -194,7 +213,16 @@ function BrandingSettings() {
         {message && <div className="save-message">{message}</div>}
 
 
-        {themePresets.length > 0 && (
+
+        <div className="settings-section">
+          <h2><i className="fas fa-adjust"></i> Theme-Modus</h2>
+          <div className="theme-mode-switch">
+            <button className={`btn-mode ${!isCustomMode ? 'active' : ''}`} disabled={saving} onClick={() => setThemeMode('preset')}>Preset verwenden</button>
+            <button className={`btn-mode ${isCustomMode ? 'active' : ''}`} disabled={saving} onClick={() => setThemeMode('custom')}>Individuell anpassen</button>
+          </div>
+        </div>
+
+        {themePresets.length > 0 && !isCustomMode && (
           <div className="settings-section">
             <h2><i className="fas fa-swatchbook"></i> Theme-Auswahl</h2>
             <div className="theme-grid">
@@ -224,6 +252,7 @@ function BrandingSettings() {
         )}
 
 
+        {isCustomMode && (
         <div className="settings-section">
           <h2><i className="fas fa-sliders-h"></i> Layout & Design-Feinschliff</h2>
 
@@ -264,6 +293,7 @@ function BrandingSettings() {
             <button onClick={() => handleSave('branding.shadowStrength')} className="btn-save" disabled={saving}>Speichern</button>
           </div>
         </div>
+        )}
 
         {/* Logo Upload */}
         <div className="settings-section">
@@ -403,6 +433,7 @@ function BrandingSettings() {
           </div>
         </div>
 
+        {isCustomMode && (<>
         {/* Farben */}
         <div className="settings-section">
           <h2><i className="fas fa-palette"></i> Farben</h2>
@@ -519,6 +550,7 @@ function BrandingSettings() {
             </button>
           </div>
         </div>
+        </>) }
       </div>
     </AdminLayout>
   );

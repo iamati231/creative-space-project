@@ -80,6 +80,7 @@ public class SettingsSeeder implements CommandLineRunner {
 
 
         // Theme-Presets
+        init("branding.theme.mode", "preset", "BRANDING", "Theme-Modus: preset | custom");
         init("branding.theme.active", "classic", "BRANDING", "Aktiv gewähltes Theme-Preset");
         init("branding.theme.presets",
                 """
