@@ -2,6 +2,18 @@
 // Im Docker übernimmt nginx das Proxying von /api/ zum Backend-Container.
 const API_BASE = '/api';
 
+/**
+ * @typedef {Object} ApiResult
+ * @property {boolean} [success]
+ * @property {string} [message]
+ * @property {any} [data]
+ */
+
+const authHeaders = (token, extras = {}) => ({
+  'Authorization': `Bearer ${token}`,
+  ...extras,
+});
+
 const api = {
   submitContact: async (formData) => {
     const response = await fetch(`${API_BASE}/contact`, {
@@ -66,7 +78,7 @@ const api = {
   // Admin: Settings abrufen
   getAdminSettings: async (token) => {
     const response = await fetch(`${API_BASE}/admin/settings`, {
-      headers: { 'Authorization': `Bearer ${token}` },
+      headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Unauthorized');
     return response.json();
@@ -75,7 +87,7 @@ const api = {
   // Admin: Settings nach Kategorie
   getSettingsByCategory: async (token, category) => {
     const response = await fetch(`${API_BASE}/admin/settings/category/${category}`, {
-      headers: { 'Authorization': `Bearer ${token}` },
+      headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Unauthorized');
     return response.json();
@@ -86,7 +98,7 @@ const api = {
     const response = await fetch(`${API_BASE}/admin/settings/${key}`, {
       method: 'PUT',
       headers: {
-        'Authorization': `Bearer ${token}`,
+        ...authHeaders(token),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ value }),
@@ -99,7 +111,7 @@ const api = {
     const response = await fetch(`${API_BASE}/admin/settings/${key}/draft`, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${token}`,
+        ...authHeaders(token),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ value }),
@@ -111,7 +123,7 @@ const api = {
   publishSettingDraft: async (token, key) => {
     const response = await fetch(`${API_BASE}/admin/settings/${key}/publish`, {
       method: 'POST',
-      headers: { 'Authorization': `Bearer ${token}` },
+      headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Draft veröffentlichen fehlgeschlagen');
     return response.json();
@@ -119,7 +131,7 @@ const api = {
 
   getSettingDraft: async (token, key) => {
     const response = await fetch(`${API_BASE}/admin/settings/${key}/draft`, {
-      headers: { 'Authorization': `Bearer ${token}` },
+      headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Draft laden fehlgeschlagen');
     return response.json();
@@ -133,7 +145,7 @@ const api = {
 
     const response = await fetch(`${API_BASE}/admin/assets/upload`, {
       method: 'POST',
-      headers: { 'Authorization': `Bearer ${token}` },
+      headers: authHeaders(token),
       body: formData,
     });
     if (!response.ok) throw new Error('Upload fehlgeschlagen');
@@ -144,7 +156,7 @@ const api = {
   deleteAssetByType: async (token, type) => {
     const response = await fetch(`${API_BASE}/admin/assets/by-type/${type}`, {
       method: 'DELETE',
-      headers: { 'Authorization': `Bearer ${token}` },
+      headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Löschen fehlgeschlagen');
     return response.json();
@@ -152,7 +164,7 @@ const api = {
 
   listAssets: async (token) => {
     const response = await fetch(`${API_BASE}/admin/assets`, {
-      headers: { 'Authorization': `Bearer ${token}` },
+      headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Assets laden fehlgeschlagen');
     return response.json();
@@ -161,7 +173,7 @@ const api = {
   deleteAsset: async (token, filename) => {
     const response = await fetch(`${API_BASE}/admin/assets/${encodeURIComponent(filename)}`, {
       method: 'DELETE',
-      headers: { 'Authorization': `Bearer ${token}` },
+      headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Asset löschen fehlgeschlagen');
     return response.json();
@@ -186,7 +198,7 @@ const api = {
   // Admin: Get all translations (grouped)
   getAllTranslations: async (token) => {
     const response = await fetch(`${API_BASE}/admin/translations`, {
-      headers: { 'Authorization': `Bearer ${token}` },
+      headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Unauthorized');
     return response.json();
@@ -197,7 +209,7 @@ const api = {
     const response = await fetch(`${API_BASE}/admin/translations`, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${token}`,
+        ...authHeaders(token),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(data),
@@ -210,7 +222,7 @@ const api = {
   deleteTranslation: async (token, key, langCode) => {
     const response = await fetch(`${API_BASE}/admin/translations/${key}/${langCode}`, {
       method: 'DELETE',
-      headers: { 'Authorization': `Bearer ${token}` },
+      headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Fehler beim Löschen');
     return response.json();
@@ -219,7 +231,7 @@ const api = {
   // Admin: Contacts abrufen
   getAdminContacts: async (token) => {
     const response = await fetch(`${API_BASE}/admin/contacts`, {
-      headers: { 'Authorization': `Bearer ${token}` },
+      headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Unauthorized');
     return response.json();
@@ -229,7 +241,7 @@ const api = {
   markContactRead: async (token, id) => {
     const response = await fetch(`${API_BASE}/admin/contacts/${id}/read`, {
       method: 'PUT',
-      headers: { 'Authorization': `Bearer ${token}` },
+      headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Fehler');
     return response.json();
@@ -239,7 +251,7 @@ const api = {
   deleteContact: async (token, id) => {
     const response = await fetch(`${API_BASE}/admin/contacts/${id}`, {
       method: 'DELETE',
-      headers: { 'Authorization': `Bearer ${token}` },
+      headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Löschen fehlgeschlagen');
     return response.json();
@@ -249,7 +261,7 @@ const api = {
   downloadContactAttachment: async (token, contactId, filename) => {
     const params = new URLSearchParams({ file: filename });
     const response = await fetch(`${API_BASE}/admin/contacts/${contactId}/attachments/download?${params.toString()}`, {
-      headers: { 'Authorization': `Bearer ${token}` },
+      headers: authHeaders(token),
     });
     if (!response.ok) {
       const errorText = await response.text().catch(() => '');
@@ -265,7 +277,7 @@ const api = {
     const response = await fetch(`${API_BASE}/admin/translations/auto-translate`, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${token}`,
+        ...authHeaders(token),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(data),

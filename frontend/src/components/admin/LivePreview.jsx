@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
+import { byContentFlowOrder, getContentSection } from '../../utils/contentFlow';
 import './LivePreview.css';
 
 const DEVICES = [
@@ -41,22 +42,6 @@ const FONT_OPTIONS = [
   { label: 'Oswald', value: 'Oswald, sans-serif' },
   { label: 'Source Sans 3', value: 'Source Sans 3, sans-serif' },
 ];
-
-const CONTENT_SECTION_ORDER = ['header', 'hero', 'about', 'services', 'portfolio', 'blog', 'contact', 'footer'];
-
-const getContentSection = (key) => key.split('.')[1] || 'misc';
-
-const byContentFlowOrder = (a, b) => {
-  const sectionA = getContentSection(a);
-  const sectionB = getContentSection(b);
-  const indexA = CONTENT_SECTION_ORDER.indexOf(sectionA);
-  const indexB = CONTENT_SECTION_ORDER.indexOf(sectionB);
-  const orderA = indexA === -1 ? Number.MAX_SAFE_INTEGER : indexA;
-  const orderB = indexB === -1 ? Number.MAX_SAFE_INTEGER : indexB;
-
-  if (orderA !== orderB) return orderA - orderB;
-  return a.localeCompare(b, 'de');
-};
 
 function LivePreview() {
   const { token } = useAuth();

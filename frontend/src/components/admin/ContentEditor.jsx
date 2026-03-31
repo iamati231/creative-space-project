@@ -9,23 +9,8 @@ import {
   setLeafValue,
   tryParseJson,
 } from '../../utils/translationUtils';
+import { byContentFlowOrder } from '../../utils/contentFlow';
 import './ContentEditor.css';
-
-const CONTENT_SECTION_ORDER = ['header', 'hero', 'about', 'services', 'portfolio', 'blog', 'contact', 'footer'];
-
-const getContentSection = (key) => key.split('.')[1] || 'misc';
-
-const byContentFlowOrder = (a, b) => {
-  const sectionA = getContentSection(a);
-  const sectionB = getContentSection(b);
-  const indexA = CONTENT_SECTION_ORDER.indexOf(sectionA);
-  const indexB = CONTENT_SECTION_ORDER.indexOf(sectionB);
-  const orderA = indexA === -1 ? Number.MAX_SAFE_INTEGER : indexA;
-  const orderB = indexB === -1 ? Number.MAX_SAFE_INTEGER : indexB;
-
-  if (orderA !== orderB) return orderA - orderB;
-  return a.localeCompare(b, 'de');
-};
 
 function ContentEditor() {
   const { token } = useAuth();
