@@ -45,6 +45,26 @@ export function ThemeProvider({ children }) {
       root.style.setProperty('--font-size-base', brandingData['branding.fontSizeBase']);
     }
 
+    if (brandingData['branding.layoutVariant']) {
+      root.setAttribute('data-layout', brandingData['branding.layoutVariant']);
+    }
+
+    if (brandingData['branding.sectionSpacing']) {
+      root.style.setProperty('--section-spacing', brandingData['branding.sectionSpacing']);
+    }
+
+    if (brandingData['branding.radiusBase']) {
+      root.style.setProperty('--radius-base', brandingData['branding.radiusBase']);
+    }
+
+    const shadowStrength = brandingData['branding.shadowStrength'] || 'medium';
+    const shadowMap = {
+      soft: '0 2px 8px rgba(0,0,0,0.06)',
+      medium: '0 10px 30px rgba(0,0,0,0.1)',
+      strong: '0 20px 40px rgba(0,0,0,0.18)',
+    };
+    root.style.setProperty('--card-shadow', shadowMap[shadowStrength] || shadowMap.medium);
+
     if (brandingData['branding.faviconUrl']) {
       setFavicon(resolveAssetUrl(brandingData['branding.faviconUrl'], true));
     }

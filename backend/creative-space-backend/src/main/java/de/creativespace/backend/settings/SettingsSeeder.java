@@ -85,7 +85,9 @@ public class SettingsSeeder implements CommandLineRunner {
                 """
                 [{"id":"classic","label":"Classic Indigo","description":"Klarer Business-Look in Indigo","values":{"branding.primaryColor":"#6366f1","branding.secondaryColor":"#8b5cf6","branding.accentColor":"#ec4899","branding.fontFamily":"Inter, system-ui, sans-serif","branding.fontHeading":"Poppins, sans-serif","branding.fontSizeBase":"16px"}},
                 {"id":"ocean","label":"Ocean Breeze","description":"Frischer, moderner Look in Türkis/Blau","values":{"branding.primaryColor":"#0ea5e9","branding.secondaryColor":"#14b8a6","branding.accentColor":"#22c55e","branding.fontFamily":"DM Sans, sans-serif","branding.fontHeading":"Montserrat, sans-serif","branding.fontSizeBase":"16px"}},
-                {"id":"sunset","label":"Sunset Creative","description":"Warmes, kreatives Farbschema","values":{"branding.primaryColor":"#f97316","branding.secondaryColor":"#ef4444","branding.accentColor":"#f59e0b","branding.fontFamily":"Work Sans, sans-serif","branding.fontHeading":"Playfair Display, serif","branding.fontSizeBase":"17px"}}]""",
+                {"id":"sunset","label":"Sunset Creative","description":"Warmes, kreatives Farbschema","values":{"branding.primaryColor":"#f97316","branding.secondaryColor":"#ef4444","branding.accentColor":"#f59e0b","branding.fontFamily":"Work Sans, sans-serif","branding.fontHeading":"Playfair Display, serif","branding.fontSizeBase":"17px","branding.layoutVariant":"comfortable"}},
+                {"id":"forest","label":"Forest Calm","description":"Natürliche, ruhige Grüntöne","values":{"branding.primaryColor":"#16a34a","branding.secondaryColor":"#22c55e","branding.accentColor":"#84cc16","branding.fontFamily":"Nunito, sans-serif","branding.fontHeading":"Merriweather, serif","branding.fontSizeBase":"16px","branding.layoutVariant":"comfortable"}},
+                {"id":"minimal","label":"Minimal Mono","description":"Reduziert, kontrastreich, kompakt","values":{"branding.primaryColor":"#334155","branding.secondaryColor":"#64748b","branding.accentColor":"#0ea5e9","branding.fontFamily":"Source Sans 3, sans-serif","branding.fontHeading":"Oswald, sans-serif","branding.fontSizeBase":"15px","branding.layoutVariant":"compact"}}]""",
                 "BRANDING", "Verfügbare Theme-Presets als JSON");
         // Farben (CSS Custom Properties)
         init("branding.primaryColor",     "#6366f1", "BRANDING", "Primärfarbe (Buttons, Links, Highlights)");
@@ -100,6 +102,11 @@ public class SettingsSeeder implements CommandLineRunner {
         init("branding.fontFamily",       "Inter, system-ui, sans-serif", "BRANDING", "Haupt-Schriftart");
         init("branding.fontHeading",      "Poppins, sans-serif",          "BRANDING", "Überschriften-Schriftart");
         init("branding.fontSizeBase",     "16px",                         "BRANDING", "Basis-Schriftgröße (z.B. 16px)");
+
+        init("branding.layoutVariant", "comfortable", "BRANDING", "Layout-Variante: comfortable | compact | spacious");
+        init("branding.sectionSpacing", "100px", "BRANDING", "Vertikaler Abschnittsabstand");
+        init("branding.radiusBase", "15px", "BRANDING", "Standard Border-Radius");
+        init("branding.shadowStrength", "medium", "BRANDING", "Schattenstärke: soft | medium | strong");
     }
 
     // ── CONTENT (UI-Texte – pro Kunde anpassbar) ─────────────────────────────────

@@ -223,6 +223,48 @@ function BrandingSettings() {
           </div>
         )}
 
+
+        <div className="settings-section">
+          <h2><i className="fas fa-sliders-h"></i> Layout & Design-Feinschliff</h2>
+
+          <div className="form-group">
+            <label>Layout-Variante</label>
+            <select value={settings['branding.layoutVariant'] || 'comfortable'} onChange={(e) => handleChange('branding.layoutVariant', e.target.value)}>
+              <option value="compact">Compact</option>
+              <option value="comfortable">Comfortable</option>
+              <option value="spacious">Spacious</option>
+            </select>
+            <button onClick={() => handleSave('branding.layoutVariant')} className="btn-save" disabled={saving}>Speichern</button>
+          </div>
+
+          <div className="form-group">
+            <label>Abschnittsabstand (px)</label>
+            <input type="number" min="60" max="180" value={parseInt(settings['branding.sectionSpacing'] || '100', 10)} onChange={(e) => handleChange('branding.sectionSpacing', `${e.target.value}px`)} />
+            <button onClick={() => handleSave('branding.sectionSpacing')} className="btn-save" disabled={saving}>Speichern</button>
+          </div>
+
+          <div className="form-group">
+            <label>Rundungen</label>
+            <select value={settings['branding.radiusBase'] || '15px'} onChange={(e) => handleChange('branding.radiusBase', e.target.value)}>
+              <option value="8px">Klein</option>
+              <option value="12px">Mittel</option>
+              <option value="15px">Standard</option>
+              <option value="20px">Groß</option>
+            </select>
+            <button onClick={() => handleSave('branding.radiusBase')} className="btn-save" disabled={saving}>Speichern</button>
+          </div>
+
+          <div className="form-group">
+            <label>Schattenstärke</label>
+            <select value={settings['branding.shadowStrength'] || 'medium'} onChange={(e) => handleChange('branding.shadowStrength', e.target.value)}>
+              <option value="soft">Soft</option>
+              <option value="medium">Medium</option>
+              <option value="strong">Strong</option>
+            </select>
+            <button onClick={() => handleSave('branding.shadowStrength')} className="btn-save" disabled={saving}>Speichern</button>
+          </div>
+        </div>
+
         {/* Logo Upload */}
         <div className="settings-section">
           <h2><i className="fas fa-image"></i> Logo</h2>
