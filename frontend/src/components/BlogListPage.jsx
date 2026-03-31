@@ -8,9 +8,13 @@ const BlogListPage = () => {
   const { sectionTitle, posts, readMoreLabel } = content.blog;
 
   return (
-    <section className="blog" style={{ paddingTop: '120px' }}>
+    <section className="blog-page">
       <div className="container">
-        <h1 className="section-title">{sectionTitle}</h1>
+        <div className="blog-page-header">
+          <p className="blog-page-kicker">Insights & Trends</p>
+          <h1 className="section-title">{sectionTitle}</h1>
+          <p className="blog-page-subtitle">Aktuelle Impulse zu UX, Design, Performance und digitalen Produkten.</p>
+        </div>
         <div className="blog-grid">
           {posts.map((post, index) => {
             const slug = slugify(post.title || `post-${index}`);
@@ -25,7 +29,7 @@ const BlogListPage = () => {
                   </div>
                   <h3>{post.title}</h3>
                   <p>{post.excerpt}</p>
-                  <Link to={`/blog/${slug}`} className="blog-link">{readMoreLabel}</Link>
+                  <Link to={`/blog/${slug}`} className="blog-link">{readMoreLabel || 'Mehr lesen'}</Link>
                 </div>
               </article>
             );

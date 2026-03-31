@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useContent } from "../context/ContentContext";
 import { useTheme } from "../context/ThemeContext";
 import { useTranslation } from 'react-i18next';
@@ -9,6 +10,8 @@ const Header = () => {
   const { getLogo } = useTheme();
   const { i18n } = useTranslation();
   const { getFeatureEnabled } = useSettings();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { brand, navLinks } = content.header;
   const visibleNavLinks = navLinks.filter((link) => {
     if (link.href === '#blog') return getFeatureEnabled('feature.blog.enabled', true);
@@ -24,6 +27,7 @@ const Header = () => {
   });
   const [logoBroken, setLogoBroken] = useState(false);
   const currentLang = (i18n.resolvedLanguage || i18n.language || "de").split("-")[0];
+  const isHomePage = location.pathname === '/';
 
   const logo = getLogo();
   const logoDisplay = logo?.display || 'both';
@@ -48,6 +52,12 @@ const Header = () => {
   }, [logo?.url]);
 
   const scrollTo = (id) => {
+    if (!isHomePage) {
+      navigate(`/${id}`);
+      setIsMobileOpen(false);
+      return;
+    }
+
     document.querySelector(id)?.scrollIntoView({ behavior: "smooth" });
     setIsMobileOpen(false);
   };
@@ -62,7 +72,7 @@ const Header = () => {
   };
 
   return (
-    <header className={`header ${isSticky ? "sticky" : ""}`}>
+    <header className={`header ${isSticky ? "sticky" : ""} ${!isHomePage ? 'solid' : ''}`}>
       <div className="container header-container">
         <a
           href="#hero"

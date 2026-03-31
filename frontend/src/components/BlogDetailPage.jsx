@@ -7,7 +7,11 @@ const BlogDetailPage = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
   const content = useContent();
-  const post = content.blog.posts.find((p, index) => slugify(p.title || `post-${index}`) === slug);
+  const posts = content.blog.posts || [];
+  const post = posts.find((p, index) => slugify(p.title || `post-${index}`) === slug);
+  const relatedPosts = posts.filter((candidate) => candidate.title !== post?.title).slice(0, 3);
+  const words = String(post?.content || post?.excerpt || '').trim().split(/\s+/).filter(Boolean).length;
+  const readingMinutes = Math.max(1, Math.round(words / 220));
 
   if (!post) {
     return (
@@ -24,21 +28,51 @@ const BlogDetailPage = () => {
   }
 
   return (
-    <section className="blog" style={{ paddingTop: '120px' }}>
-      <div className="container" style={{ maxWidth: '900px' }}>
-        <nav style={{ marginBottom: '1rem', fontSize: '0.95rem', color: 'var(--text-muted)' }}>
-          <Link to="/">Startseite</Link> / <span>{post.title}</span>
+    <section className="blog-detail-page">
+      <div className="container blog-detail-container">
+        <nav className="blog-breadcrumb">
+          <Link to="/">Startseite</Link> <span>/</span> <Link to="/blog">Blog</Link> <span>/</span> <span>{post.title}</span>
         </nav>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
-          <button type="button" className="btn btn-secondary" onClick={() => navigate(-1)}>← Zurück</button>
-        </div>
+        <article className="blog-article-card">
+          <div className="blog-article-top">
+            <button type="button" className="btn btn-secondary blog-back-btn" onClick={() => navigate(-1)}>← Zurück</button>
+            <span className="blog-reading-time">{readingMinutes} Min. Lesezeit</span>
+          </div>
 
-        <h1 className="section-title" style={{ marginTop: '1rem' }}>{post.title}</h1>
-        <p className="blog-meta"><span>{post.date}</span> · <span>{post.author}</span></p>
-        <img src={post.image} alt={post.title} style={{ width: '100%', borderRadius: '12px', margin: '1rem 0 2rem' }} />
-        <div style={{ fontSize: '1.1rem', lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>
-          {post.content || post.excerpt}
+          <h1 className="blog-article-title">{post.title}</h1>
+
+          <div className="blog-meta">
+            <span>{post.date}</span>
+            <span className="blog-separator">·</span>
+            <span>{post.author}</span>
+          </div>
+
+          <div className="blog-hero-image-wrap">
+            <img src={post.image} alt={post.title} className="blog-hero-image" />
+          </div>
+
+          <div className="blog-article-content">
+            {post.content || post.excerpt}
+          </div>
+        </article>
+
+        <div className="blog-related">
+          <h2>Mehr aus dem Blog</h2>
+          <div className="blog-related-grid">
+            {relatedPosts.map((related, index) => {
+              const relatedSlug = slugify(related.title || `post-${index}`);
+              return (
+                <Link key={relatedSlug} to={`/blog/${relatedSlug}`} className="blog-related-card">
+                  <img src={related.image} alt={related.title} />
+                  <div>
+                    <p className="blog-related-meta">{related.date} · {related.author}</p>
+                    <h3>{related.title}</h3>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
         </div>
       </div>
     </section>
