@@ -39,6 +39,10 @@ const Blog = () => {
           })}
         </div>
 
+        <div style={{ marginTop: '1.5rem', textAlign: 'center' }}>
+          <Link to="/blog" className="btn btn-secondary">Mehr Blog & News</Link>
+        </div>
+
       </div>
     </section>
   );

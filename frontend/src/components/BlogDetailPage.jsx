@@ -13,7 +13,10 @@ const BlogDetailPage = () => {
       <section className="blog" style={{ paddingTop: '120px' }}>
         <div className="container">
           <h1>Artikel nicht gefunden</h1>
-          <Link to="/blog" className="btn btn-primary">Zur Blogübersicht</Link>
+          <div style={{ display: 'flex', gap: '0.75rem' }}>
+            <Link to="/" className="btn btn-secondary">Zur Startseite</Link>
+            <Link to="/blog" className="btn btn-primary">Zur Blogübersicht</Link>
+          </div>
         </div>
       </section>
     );
@@ -22,7 +25,15 @@ const BlogDetailPage = () => {
   return (
     <section className="blog" style={{ paddingTop: '120px' }}>
       <div className="container" style={{ maxWidth: '900px' }}>
-        <Link to="/blog" className="blog-link">← Zurück zur Übersicht</Link>
+        <nav style={{ marginBottom: '1rem', fontSize: '0.95rem', color: 'var(--text-muted)' }}>
+          <Link to="/">Startseite</Link> / <Link to="/blog">Blog</Link> / <span>{post.title}</span>
+        </nav>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <Link to="/" className="btn btn-secondary">← Zur Startseite</Link>
+          <Link to="/blog" className="btn btn-primary">Mehr Blog & News</Link>
+        </div>
+
         <h1 className="section-title" style={{ marginTop: '1rem' }}>{post.title}</h1>
         <p className="blog-meta"><span>{post.date}</span> · <span>{post.author}</span></p>
         <img src={post.image} alt={post.title} style={{ width: '100%', borderRadius: '12px', margin: '1rem 0 2rem' }} />

@@ -148,6 +148,7 @@ function ContentEditor() {
         if (targetLang === 'de') {
           await api.updateSetting(token, key, normalizeValueForStorage(targetValue));
           setBaseSettings((prev) => prev.map((s) => (s.key === key ? { ...s, value: normalizeValueForStorage(targetValue) } : s)));
+          await loadInitialData();
         } else {
           await saveLanguageValue(key, targetValue, targetLang);
         }
@@ -171,6 +172,7 @@ function ContentEditor() {
         if (targetLang === 'de') {
           await api.updateSetting(token, key, normalizeValueForStorage(targetValue));
           setBaseSettings((prev) => prev.map((s) => (s.key === key ? { ...s, value: normalizeValueForStorage(targetValue) } : s)));
+          await loadInitialData();
         } else {
           await saveLanguageValue(key, targetValue, targetLang);
         }
