@@ -7,6 +7,7 @@ function MediaLibrary() {
   const { token } = useAuth();
   const [assets, setAssets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -37,12 +38,55 @@ function MediaLibrary() {
     }
   };
 
+  const handleUpload = async (file) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      await api.uploadAsset(token, file);
+      await loadAssets();
+      setMessage('✅ Datei hochgeladen');
+      setTimeout(() => setMessage(''), 2000);
+    } catch (e) {
+      setMessage('❌ Upload fehlgeschlagen');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const copyUrl = async (url) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setMessage('🔗 URL kopiert');
+      setTimeout(() => setMessage(''), 1600);
+    } catch {
+      setMessage('❌ URL konnte nicht kopiert werden');
+    }
+  };
+
+  const isImage = (filename = '') => /\.(png|jpe?g|gif|svg|webp|ico)$/i.test(filename);
+
   return (
     <AdminLayout>
       <div className="settings-editor-page">
         <h1>Media Library</h1>
         <p className="page-subtitle">Zentrale Medienverwaltung für hochgeladene Dateien</p>
         {message && <div className="save-message">{message}</div>}
+
+        <div className="upload-area" style={{ marginBottom: '1rem' }}>
+          <input
+            type="file"
+            id="media-upload-input"
+            onChange={(e) => handleUpload(e.target.files?.[0])}
+            style={{ display: 'none' }}
+            disabled={uploading}
+          />
+          <label htmlFor="media-upload-input" className="btn-save" style={{ display: 'inline-flex', cursor: uploading ? 'not-allowed' : 'pointer' }}>
+            <i className="fas fa-upload"></i> {uploading ? 'Lädt hoch...' : 'Asset hochladen'}
+          </label>
+          <button className="btn-save" onClick={loadAssets} disabled={loading || uploading}>
+            <i className="fas fa-sync-alt"></i> Aktualisieren
+          </button>
+        </div>
 
         {loading ? <p>Laden...</p> : (
           <div className="settings-list">
@@ -53,12 +97,20 @@ function MediaLibrary() {
                   <p className="setting-description">
                     {(a.size / 1024).toFixed(1)} KB • {new Date(a.modifiedAt).toLocaleString('de-DE')}
                   </p>
+                  {isImage(a.filename) && (
+                    <div style={{ marginTop: '0.5rem' }}>
+                      <img src={a.url} alt={a.filename} style={{ maxHeight: 48, borderRadius: 6, border: '1px solid #e2e8f0' }} />
+                    </div>
+                  )}
                 </div>
                 <div className="setting-control">
-                  <a className="btn-save-small" href={a.url} target="_blank" rel="noreferrer">
+                  <button className="btn-save-small" onClick={() => copyUrl(a.url)} title="URL kopieren">
+                    <i className="fas fa-link"></i>
+                  </button>
+                  <a className="btn-save-small" href={a.url} target="_blank" rel="noreferrer" title="Öffnen">
                     <i className="fas fa-eye"></i>
                   </a>
-                  <button className="btn-save-small" onClick={() => handleDelete(a.filename)}>
+                  <button className="btn-save-small" onClick={() => handleDelete(a.filename)} title="Löschen">
                     <i className="fas fa-trash"></i>
                   </button>
                 </div>
