@@ -4,9 +4,8 @@ import { useSettings } from '../context/SettingsContext';
 
 const Footer = () => {
   const content = useContent();
-  const { getSetting, getFeatureEnabled } = useSettings();
+  const { getFeatureEnabled } = useSettings();
   const { brand, tagline, navLinks, socials, copyright } = content.footer;
-  const siteTagline = getSetting('site.tagline', tagline);
   const visibleNavLinks = navLinks.filter((link) => {
     if (link.href === '#blog') return getFeatureEnabled('feature.blog.enabled', true);
     if (link.href === '#portfolio') return getFeatureEnabled('feature.portfolio.enabled', true);
@@ -24,7 +23,7 @@ const Footer = () => {
         <div className="footer-content">
           <div className="footer-brand">
             <h3>{brand}</h3>
-            <p>{siteTagline}</p>
+            <p>{tagline}</p>
             <div className="social-links">
               {socials.map((s, i) => (
                 <a key={i} href={s.href} className="social-link">

@@ -64,12 +64,25 @@ function BlogManager() {
     await api.updateSetting(token, BLOG_KEY, JSON.stringify(normalizedDePosts));
 
     await Promise.all(
-      normalizedEnPosts.flatMap((post, postIndex) => TRANSLATABLE_FIELDS.map((field) => api.saveTranslation(token, {
-        key: `${BLOG_KEY}.${postIndex}.${field}`,
-        langCode: 'en',
-        value: post[field] || '',
-        category: 'CONTENT',
-      }))),
+      normalizedEnPosts.flatMap((post, postIndex) => TRANSLATABLE_FIELDS.map(async (field) => {
+        const key = `${BLOG_KEY}.${postIndex}.${field}`;
+        const value = String(post[field] || '').trim();
+
+        if (value) {
+          await api.saveTranslation(token, {
+            key,
+            langCode: 'en',
+            value,
+            category: 'CONTENT',
+          });
+        } else {
+          try {
+            await api.deleteTranslation(token, key, 'en');
+          } catch {
+            // ignore missing translation rows
+          }
+        }
+      })),
     );
 
     setDePosts(normalizedDePosts);
@@ -384,7 +397,7 @@ function applyTranslationsToPosts(basePosts, translations) {
     const translated = { ...post };
     TRANSLATABLE_FIELDS.forEach((field) => {
       const key = `${BLOG_KEY}.${index}.${field}`;
-      if (typeof translations[key] === 'string') translated[field] = translations[key];
+      if (typeof translations[key] === 'string' && translations[key].trim()) translated[field] = translations[key];
     });
     return normalizePost(translated);
   });
