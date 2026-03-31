@@ -107,11 +107,30 @@ function ensureGoogleFontLoaded(fontStack) {
 function resolveAssetUrl(url, withCacheBust = false) {
   if (!url) return '';
   let resolved = '';
-  if (/^https?:\/\//i.test(url)) resolved = url;
-  else if (url.startsWith('/')) resolved = `${window.location.origin}${url}`;
-  else resolved = `${window.location.origin}/${url}`;
+
+  if (/^https?:\/\//i.test(url)) {
+    resolved = url;
+  } else if (url.startsWith('/api/')) {
+    const backendOrigin = getBackendOrigin();
+    resolved = `${backendOrigin}${url}`;
+  } else if (url.startsWith('/')) {
+    resolved = `${window.location.origin}${url}`;
+  } else {
+    resolved = `${window.location.origin}/${url}`;
+  }
 
   if (!withCacheBust) return resolved;
   const sep = resolved.includes('?') ? '&' : '?';
   return `${resolved}${sep}v=${Date.now()}`;
+}
+
+function getBackendOrigin() {
+  const envOrigin = process.env.REACT_APP_BACKEND_ORIGIN;
+  if (envOrigin) return envOrigin.replace(/\/$/, '');
+
+  if (window.location.hostname === 'localhost' && window.location.port === '3000') {
+    return 'http://localhost:8080';
+  }
+
+  return window.location.origin;
 }
