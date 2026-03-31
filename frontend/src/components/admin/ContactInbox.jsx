@@ -11,6 +11,7 @@ function ContactInbox() {
   const [selected, setSelected] = useState(null);
   const [filter, setFilter] = useState('all'); // all | unread | read
   const [message, setMessage] = useState('');
+  const [downloadingFile, setDownloadingFile] = useState('');
 
   useEffect(() => {
     loadContacts();
@@ -64,6 +65,35 @@ function ContactInbox() {
     try {
       return new Date(str).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
     } catch { return str; }
+  };
+
+  const parseAttachments = (raw) => {
+    if (!raw) return [];
+    return raw.split(',').map(v => v.trim()).filter(Boolean);
+  };
+
+  const originalFilename = (stored) => stored.split('_').slice(1).join('_') || stored;
+
+  const handleAttachmentDownload = async (storedFilename) => {
+    if (!selected?.id) return;
+    setDownloadingFile(storedFilename);
+    try {
+      const { blob, filename } = await api.downloadContactAttachment(token, selected.id, storedFilename);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalFilename(filename);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      setMessage('Download gestartet');
+      setTimeout(() => setMessage(''), 2200);
+    } catch (e) {
+      setMessage(e.message || 'Download fehlgeschlagen');
+    } finally {
+      setDownloadingFile('');
+    }
   };
 
   return (
@@ -185,10 +215,17 @@ function ContactInbox() {
                 {selected.attachments && (
                   <div className="inbox-detail-attachments">
                     <h4><i className="fas fa-paperclip"></i> Anhänge</h4>
-                    {selected.attachments.split(',').filter(Boolean).map((file, i) => (
-                      <div key={i} className="inbox-attachment">
-                        <i className="fas fa-file"></i> {file.split('_').slice(1).join('_') || file}
-                      </div>
+                    {parseAttachments(selected.attachments).map((file, i) => (
+                      <button
+                        key={i}
+                        className="inbox-attachment"
+                        onClick={() => handleAttachmentDownload(file)}
+                        disabled={downloadingFile === file}
+                        title="Datei herunterladen (mit Server-Scan)"
+                      >
+                        <i className="fas fa-file-download"></i>
+                        {downloadingFile === file ? 'Prüfe & lade...' : originalFilename(file)}
+                      </button>
                     ))}
                   </div>
                 )}

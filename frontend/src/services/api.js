@@ -198,6 +198,21 @@ const api = {
     return response.json();
   },
 
+  // Admin: Contact-Anhang herunterladen (inkl. serverseitigem Scan)
+  downloadContactAttachment: async (token, contactId, filename) => {
+    const encoded = encodeURIComponent(filename);
+    const response = await fetch(`${API_BASE}/admin/contacts/${contactId}/attachments/${encoded}`, {
+      headers: { 'Authorization': `Bearer ${token}` },
+    });
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => '');
+      if (response.status === 422) throw new Error('Datei wurde vom Virenscanner blockiert');
+      throw new Error(errorText || 'Download fehlgeschlagen');
+    }
+    const blob = await response.blob();
+    return { blob, filename };
+  },
+
   // Admin: Auto-translate with DeepL
   autoTranslate: async (token, data) => {
     const response = await fetch(`${API_BASE}/admin/translations/auto-translate`, {

@@ -43,7 +43,8 @@ function BrandingSettings() {
   const themePresets = useMemo(() => {
     try {
       const raw = settings['branding.theme.presets'];
-      const parsed = raw ? JSON.parse(raw) : [];
+      const normalized = typeof raw === 'string' ? raw.replace(/^\s*"+|"+\s*$/g, '').replace(/\\"/g, '"') : raw;
+      const parsed = normalized ? JSON.parse(normalized) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
@@ -174,6 +175,7 @@ function BrandingSettings() {
       const updates = {
         ...preset.values,
         'branding.theme.active': preset.id,
+        'branding.theme.mode': 'preset',
       };
 
       for (const [key, value] of Object.entries(updates)) {
@@ -230,7 +232,7 @@ function BrandingSettings() {
                 const p = preset.values?.['branding.primaryColor'] || '#6366f1';
                 const s = preset.values?.['branding.secondaryColor'] || '#8b5cf6';
                 const a = preset.values?.['branding.accentColor'] || '#ec4899';
-                const isActive = settings['branding.theme.active'] === preset.id;
+                const isActive = (settings['branding.theme.active'] || '').trim() === String(preset.id).trim();
                 const fontName = (preset.values?.['branding.fontHeading'] || 'Sans-Serif').split(',')[0].trim();
                 return (
                   <div key={preset.id} className={`theme-preset-card ${isActive ? 'active' : ''}`}>
