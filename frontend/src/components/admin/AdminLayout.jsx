@@ -71,6 +71,26 @@ function AdminLayout({ children }) {
             <span>{t('admin.settings')}</span>
           </Link>
 
+          <div className="nav-section-label">Editor Tools</div>
+
+          <Link
+            to="/admin/live-preview"
+            className={isActive('/admin/live-preview') ? 'nav-item active' : 'nav-item'}
+            data-testid="admin-nav-live-preview"
+          >
+            <i className="fas fa-eye"></i>
+            <span>Live Preview</span>
+          </Link>
+
+          <Link
+            to="/admin/page-builder"
+            className={isActive('/admin/page-builder') ? 'nav-item active' : 'nav-item'}
+            data-testid="admin-nav-page-builder"
+          >
+            <i className="fas fa-th-large"></i>
+            <span>Page Builder</span>
+          </Link>
+
         </nav>
 
         <div className="sidebar-footer">

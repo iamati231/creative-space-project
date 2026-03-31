@@ -230,6 +230,14 @@ public class SettingsSeeder implements CommandLineRunner {
                 [{"icon":"fab fa-facebook-f","href":"#"},{"icon":"fab fa-twitter","href":"#"},\
                 {"icon":"fab fa-instagram","href":"#"},{"icon":"fab fa-linkedin-in","href":"#"}]""",
                 "CONTENT", "Footer-Social-Links (JSON-Array)");
+
+        // Page Builder – Block-Reihenfolge
+        init("content.page.blockOrder",
+                """
+                [{"id":"hero","enabled":true},{"id":"about","enabled":true},\
+                {"id":"services","enabled":true},{"id":"portfolio","enabled":true},\
+                {"id":"blog","enabled":true},{"id":"contact","enabled":true}]""",
+                "CONTENT", "Seiten-Block-Reihenfolge (Page Builder)");
     }
 
     // ── Hilfsmethode ─────────────────────────────────────────────────────────────

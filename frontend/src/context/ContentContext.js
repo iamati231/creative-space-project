@@ -131,5 +131,13 @@ function buildContent(flat) {
       navLinks: parse(flat, 'content.footer.navLinks', d.footer.navLinks),
       socials: parse(flat, 'content.footer.socials', d.footer.socials),
     },
+    blockOrder: parse(flat, 'content.page.blockOrder', [
+      { id: 'hero', enabled: true },
+      { id: 'about', enabled: true },
+      { id: 'services', enabled: true },
+      { id: 'portfolio', enabled: true },
+      { id: 'blog', enabled: true },
+      { id: 'contact', enabled: true },
+    ]),
   };
 }

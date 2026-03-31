@@ -22,26 +22,52 @@ import BrandingSettings from './components/admin/BrandingSettings';
 import ContentEditor from './components/admin/ContentEditor';
 import SettingsEditor from './components/admin/SettingsEditor';
 import BlogManager from './components/admin/BlogManager';
+import LivePreview from './components/admin/LivePreview';
+import PageBuilder from './components/admin/PageBuilder';
 import BlogDetailPage from './components/BlogDetailPage';
 import ProtectedRoute from './components/admin/ProtectedRoute';
 import './App.css';
 import './index.css';
 
+const DEFAULT_BLOCK_ORDER = [
+  { id: 'hero', enabled: true },
+  { id: 'about', enabled: true },
+  { id: 'services', enabled: true },
+  { id: 'portfolio', enabled: true },
+  { id: 'blog', enabled: true },
+  { id: 'contact', enabled: true },
+];
+
 function MainSite() {
   const { getFeatureEnabled } = useSettings();
-  const portfolioEnabled = getFeatureEnabled('feature.portfolio.enabled', true);
-  const blogEnabled = getFeatureEnabled('feature.blog.enabled', true);
+  const content = useContent();
   const uploadEnabled = getFeatureEnabled('feature.contact.upload.enabled', true);
+  const portfolioFeatureOn = getFeatureEnabled('feature.portfolio.enabled', true);
+  const blogFeatureOn = getFeatureEnabled('feature.blog.enabled', true);
+
+  const blockOrder = Array.isArray(content.blockOrder) && content.blockOrder.length > 0
+    ? content.blockOrder
+    : DEFAULT_BLOCK_ORDER;
+
+  const sectionMap = {
+    hero: <Hero />,
+    about: <About />,
+    services: <Services />,
+    portfolio: portfolioFeatureOn ? <Portfolio /> : null,
+    blog: blogFeatureOn ? <Blog /> : null,
+    contact: <Contact uploadsEnabled={uploadEnabled} />,
+  };
 
   return (
     <>
       <Header />
-      <Hero />
-      <About />
-      <Services />
-      {portfolioEnabled && <Portfolio />}
-      {blogEnabled && <Blog />}
-      <Contact uploadsEnabled={uploadEnabled} />
+      {blockOrder
+        .filter(b => b.enabled && sectionMap[b.id] !== null)
+        .map(b => sectionMap[b.id]
+          ? <React.Fragment key={b.id}>{sectionMap[b.id]}</React.Fragment>
+          : null
+        )
+      }
       <Footer />
     </>
   );
@@ -77,6 +103,8 @@ function App() {
                     <Route path="/admin/content" element={<ContentEditor />} />
                     <Route path="/admin/settings" element={<SettingsEditor />} />
                     <Route path="/admin/blog" element={<BlogManager />} />
+                    <Route path="/admin/live-preview" element={<LivePreview />} />
+                    <Route path="/admin/page-builder" element={<PageBuilder />} />
                   </Route>
                 </Routes>
               </BrowserRouter>
