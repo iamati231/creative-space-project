@@ -78,6 +78,15 @@ public class SettingsSeeder implements CommandLineRunner {
         init("branding.logoPosition", "left", "BRANDING", "Logo-Position relativ zum Text: left | right | top | bottom");
         init("branding.logoSize", "42", "BRANDING", "Logo-Größe in Pixel (z.B. 42)");
 
+
+        // Theme-Presets
+        init("branding.theme.active", "classic", "BRANDING", "Aktiv gewähltes Theme-Preset");
+        init("branding.theme.presets",
+                """
+                [{"id":"classic","label":"Classic Indigo","description":"Klarer Business-Look in Indigo","values":{"branding.primaryColor":"#6366f1","branding.secondaryColor":"#8b5cf6","branding.accentColor":"#ec4899","branding.fontFamily":"Inter, system-ui, sans-serif","branding.fontHeading":"Poppins, sans-serif","branding.fontSizeBase":"16px"}},
+                {"id":"ocean","label":"Ocean Breeze","description":"Frischer, moderner Look in Türkis/Blau","values":{"branding.primaryColor":"#0ea5e9","branding.secondaryColor":"#14b8a6","branding.accentColor":"#22c55e","branding.fontFamily":"DM Sans, sans-serif","branding.fontHeading":"Montserrat, sans-serif","branding.fontSizeBase":"16px"}},
+                {"id":"sunset","label":"Sunset Creative","description":"Warmes, kreatives Farbschema","values":{"branding.primaryColor":"#f97316","branding.secondaryColor":"#ef4444","branding.accentColor":"#f59e0b","branding.fontFamily":"Work Sans, sans-serif","branding.fontHeading":"Playfair Display, serif","branding.fontSizeBase":"17px"}}]""",
+                "BRANDING", "Verfügbare Theme-Presets als JSON");
         // Farben (CSS Custom Properties)
         init("branding.primaryColor",     "#6366f1", "BRANDING", "Primärfarbe (Buttons, Links, Highlights)");
         init("branding.secondaryColor",   "#8b5cf6", "BRANDING", "Sekundärfarbe (Akzente, Hover-Effekte)");
@@ -191,7 +200,7 @@ public class SettingsSeeder implements CommandLineRunner {
                 """
                 {"namePlaceholder":"Name *","emailPlaceholder":"E-Mail *","subjectPlaceholder":"Betreff (optional)",\
                 "messagePlaceholder":"Nachricht *","dropzoneText":"Dateien hierher ziehen oder klicken",\
-                "dropzoneDragging":"Dateien hier ablegen!","dropzoneHint":"PDF, DOC, PNG, JPG, ZIP – max. 10MB – bis zu 5 Dateien",\
+                "dropzoneDragging":"Dateien hier ablegen!","dropzoneHint":"Erlaubt: {{types}} • max. {{maxSizeMb}}MB • bis zu {{maxFiles}} Dateien",\
                 "uploadLabel":"Dokumente anhängen (optional)","submitLabel":"Nachricht senden",\
                 "sendingLabel":"Sendet...","successMsg":"✅ Nachricht erfolgreich gesendet!"}""",
                 "CONTENT", "Kontaktformular-Texte (JSON)");

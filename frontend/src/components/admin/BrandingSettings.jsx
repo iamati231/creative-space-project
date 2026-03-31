@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -39,6 +39,16 @@ function BrandingSettings() {
   ];
 
   const fontSizes = ['14px', '15px', '16px', '17px', '18px', '20px'];
+
+  const themePresets = useMemo(() => {
+    try {
+      const raw = settings['branding.theme.presets'];
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }, [settings]);
 
   useEffect(() => {
     loadSettings();
@@ -136,6 +146,35 @@ function BrandingSettings() {
     }
   };
 
+
+  const applyThemePreset = async (preset) => {
+    if (!preset?.values) return;
+
+    setSaving(true);
+    setMessage('');
+
+    try {
+      const updates = {
+        ...preset.values,
+        'branding.theme.active': preset.id,
+      };
+
+      for (const [key, value] of Object.entries(updates)) {
+        // eslint-disable-next-line no-await-in-loop
+        await api.updateSetting(token, key, value);
+      }
+
+      setSettings((prev) => ({ ...prev, ...updates }));
+      setMessage(`✅ Theme \"${preset.label}\" aktiviert`);
+      setTimeout(() => setMessage(''), 3000);
+      reloadTheme();
+    } catch (error) {
+      setMessage('❌ Theme konnte nicht angewendet werden');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (loading) {
     return (
       <AdminLayout>
@@ -153,6 +192,36 @@ function BrandingSettings() {
         <p className="page-subtitle">Logo, Farben und Design-Einstellungen</p>
 
         {message && <div className="save-message">{message}</div>}
+
+
+        {themePresets.length > 0 && (
+          <div className="settings-section">
+            <h2><i className="fas fa-swatchbook"></i> Theme-Auswahl</h2>
+            <div className="theme-grid">
+              {themePresets.map((preset) => (
+                <div
+                  key={preset.id}
+                  className={`theme-card ${settings['branding.theme.active'] === preset.id ? 'active' : ''}`}
+                >
+                  <div className="theme-preview">
+                    <span style={{ background: preset.values?.['branding.primaryColor'] }}></span>
+                    <span style={{ background: preset.values?.['branding.secondaryColor'] }}></span>
+                    <span style={{ background: preset.values?.['branding.accentColor'] }}></span>
+                  </div>
+                  <h3>{preset.label}</h3>
+                  <p>{preset.description}</p>
+                  <button
+                    className="btn-save"
+                    disabled={saving}
+                    onClick={() => applyThemePreset(preset)}
+                  >
+                    {settings['branding.theme.active'] === preset.id ? 'Aktiv' : 'Theme anwenden'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Logo Upload */}
         <div className="settings-section">
