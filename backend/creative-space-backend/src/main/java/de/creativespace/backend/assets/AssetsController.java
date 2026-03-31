@@ -1,6 +1,7 @@
 package de.creativespace.backend.assets;
 
 import de.creativespace.backend.common.ApiResponse;
+import de.creativespace.backend.audit.AuditLogService;
 import de.creativespace.backend.settings.SettingsService;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
@@ -17,10 +18,12 @@ public class AssetsController {
 
     private final AssetsService assetsService;
     private final SettingsService settingsService;
+    private final AuditLogService auditLogService;
 
-    public AssetsController(AssetsService assetsService, SettingsService settingsService) {
+    public AssetsController(AssetsService assetsService, SettingsService settingsService, AuditLogService auditLogService) {
         this.assetsService = assetsService;
         this.settingsService = settingsService;
+        this.auditLogService = auditLogService;
     }
 
     /**
@@ -73,6 +76,7 @@ public class AssetsController {
                         break;
                 }
             }
+            auditLogService.log("ASSET_UPLOAD", "ASSET", filename, "Asset hochgeladen");
             
             return ResponseEntity.ok(ApiResponse.ok(
                 "Datei erfolgreich hochgeladen",
@@ -94,9 +98,27 @@ public class AssetsController {
     public ResponseEntity<ApiResponse<Void>> deleteAsset(@PathVariable String filename) {
         try {
             assetsService.delete(filename);
+            auditLogService.log("ASSET_DELETE", "ASSET", filename, "Asset gelöscht");
             return ResponseEntity.ok(ApiResponse.ok("Datei erfolgreich gelöscht", null));
         } catch (IOException e) {
             return ResponseEntity.internalServerError().body(ApiResponse.error("Löschen fehlgeschlagen"));
+        }
+    }
+
+    @GetMapping("/api/admin/assets")
+    public ResponseEntity<ApiResponse<java.util.List<java.util.Map<String, Object>>>> listAssets() {
+        try {
+            var assets = assetsService.listAll().stream()
+                    .map(a -> Map.<String, Object>of(
+                            "filename", a.filename(),
+                            "size", a.size(),
+                            "modifiedAt", a.modifiedAt(),
+                            "url", "/api/public/assets/" + a.filename()
+                    ))
+                    .toList();
+            return ResponseEntity.ok(ApiResponse.ok("OK", assets));
+        } catch (IOException e) {
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Assets konnten nicht geladen werden"));
         }
     }
 

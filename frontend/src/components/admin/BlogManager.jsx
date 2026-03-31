@@ -189,6 +189,33 @@ function BlogManager() {
     }
   };
 
+  const saveBlogDraft = async () => {
+    setSaving(true);
+    try {
+      await api.saveSettingDraft(token, BLOG_KEY, JSON.stringify(dePosts));
+      setMessage('📝 Blog-Draft gespeichert');
+      setTimeout(() => setMessage(''), 2000);
+    } catch (error) {
+      setMessage(`❌ Draft speichern fehlgeschlagen: ${error.message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const publishBlogDraft = async () => {
+    setSaving(true);
+    try {
+      await api.publishSettingDraft(token, BLOG_KEY);
+      await loadPosts();
+      setMessage('🚀 Blog-Draft veröffentlicht');
+      setTimeout(() => setMessage(''), 2200);
+    } catch (error) {
+      setMessage(`❌ Draft veröffentlichen fehlgeschlagen: ${error.message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const requestFieldTranslation = async (index, field, sourceLang, targetLang) => {
     const sourceValue = drafts[index]?.[sourceLang]?.[field] || '';
     if (!sourceValue.trim()) return false;
@@ -279,6 +306,12 @@ function BlogManager() {
 
         <button className="btn-save" disabled={saving} onClick={openCreateModal}>
           <i className="fas fa-plus"></i> Neuer Beitrag
+        </button>
+        <button className="btn-save" disabled={saving} onClick={saveBlogDraft} style={{ marginLeft: '0.5rem' }}>
+          <i className="fas fa-file-alt"></i> Draft speichern
+        </button>
+        <button className="btn-save" disabled={saving} onClick={publishBlogDraft} style={{ marginLeft: '0.5rem' }}>
+          <i className="fas fa-upload"></i> Draft veröffentlichen
         </button>
 
         {createModalOpen && (

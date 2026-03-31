@@ -95,6 +95,36 @@ const api = {
     return response.json();
   },
 
+  saveSettingDraft: async (token, key, value) => {
+    const response = await fetch(`${API_BASE}/admin/settings/${key}/draft`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ value }),
+    });
+    if (!response.ok) throw new Error('Draft speichern fehlgeschlagen');
+    return response.json();
+  },
+
+  publishSettingDraft: async (token, key) => {
+    const response = await fetch(`${API_BASE}/admin/settings/${key}/publish`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${token}` },
+    });
+    if (!response.ok) throw new Error('Draft veröffentlichen fehlgeschlagen');
+    return response.json();
+  },
+
+  getSettingDraft: async (token, key) => {
+    const response = await fetch(`${API_BASE}/admin/settings/${key}/draft`, {
+      headers: { 'Authorization': `Bearer ${token}` },
+    });
+    if (!response.ok) throw new Error('Draft laden fehlgeschlagen');
+    return response.json();
+  },
+
   // Admin: Asset hochladen
   uploadAsset: async (token, file, type) => {
     const formData = new FormData();
@@ -117,6 +147,23 @@ const api = {
       headers: { 'Authorization': `Bearer ${token}` },
     });
     if (!response.ok) throw new Error('Löschen fehlgeschlagen');
+    return response.json();
+  },
+
+  listAssets: async (token) => {
+    const response = await fetch(`${API_BASE}/admin/assets`, {
+      headers: { 'Authorization': `Bearer ${token}` },
+    });
+    if (!response.ok) throw new Error('Assets laden fehlgeschlagen');
+    return response.json();
+  },
+
+  deleteAsset: async (token, filename) => {
+    const response = await fetch(`${API_BASE}/admin/assets/${encodeURIComponent(filename)}`, {
+      method: 'DELETE',
+      headers: { 'Authorization': `Bearer ${token}` },
+    });
+    if (!response.ok) throw new Error('Asset löschen fehlgeschlagen');
     return response.json();
   },
 

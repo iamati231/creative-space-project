@@ -13,6 +13,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.FileTime;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Stream;
 import java.util.UUID;
 
 @Service
@@ -85,4 +89,25 @@ public class AssetsService {
         Path file = uploadPath.resolve(filename).normalize();
         Files.deleteIfExists(file);
     }
+
+    public List<AssetInfo> listAll() throws IOException {
+        try (Stream<Path> stream = Files.list(uploadPath)) {
+            return stream
+                    .filter(Files::isRegularFile)
+                    .map(path -> {
+                        try {
+                            long size = Files.size(path);
+                            FileTime modified = Files.getLastModifiedTime(path);
+                            return new AssetInfo(path.getFileName().toString(), size, modified.toMillis());
+                        } catch (IOException e) {
+                            return null;
+                        }
+                    })
+                    .filter(v -> v != null)
+                    .sorted(Comparator.comparingLong(AssetInfo::modifiedAt).reversed())
+                    .toList();
+        }
+    }
+
+    public record AssetInfo(String filename, long size, long modifiedAt) {}
 }

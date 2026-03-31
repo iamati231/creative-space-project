@@ -89,6 +89,24 @@ function AdminLayout({ children }) {
             <span>Kontakt Inbox</span>
           </Link>
 
+          <Link
+            to="/admin/media"
+            className={isActive('/admin/media') ? 'nav-item active' : 'nav-item'}
+            data-testid="admin-nav-media"
+          >
+            <i className="fas fa-photo-video"></i>
+            <span>Media Library</span>
+          </Link>
+
+          <Link
+            to="/admin/audit"
+            className={isActive('/admin/audit') ? 'nav-item active' : 'nav-item'}
+            data-testid="admin-nav-audit"
+          >
+            <i className="fas fa-clipboard-list"></i>
+            <span>Audit Log</span>
+          </Link>
+
           <div className="nav-section-label">Editor Tools</div>
 
           <Link

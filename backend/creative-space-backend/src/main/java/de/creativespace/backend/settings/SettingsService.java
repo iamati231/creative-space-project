@@ -46,6 +46,22 @@ public class SettingsService {
         return repository.save(setting);
     }
 
+    public AppSetting saveDraft(String key, String value) {
+        return set(key + ".draft", value);
+    }
+
+    public String getDraft(String key) {
+        return getOrNull(key + ".draft");
+    }
+
+    public AppSetting publishDraft(String key) {
+        String draftValue = getDraft(key);
+        if (draftValue == null) {
+            throw new IllegalArgumentException("Kein Draft für Key vorhanden: " + key);
+        }
+        return set(key, draftValue);
+    }
+
     /** Nur anlegen wenn Key noch nicht existiert (für Seeding) */
     public void initIfAbsent(String key, String value, String category, String description) {
         if (!repository.existsById(key)) {
