@@ -3,9 +3,30 @@ import { Link } from 'react-router-dom';
 import { useContent } from '../context/ContentContext';
 import { slugify } from '../utils/slug';
 
-const BlogListPage = () => {
-  const content = useContent();
-  const { sectionTitle, posts, readMoreLabel } = content.blog;
+type BlogPost = {
+  title?: string;
+  image?: string;
+  excerpt?: string;
+  date?: string;
+  author?: string;
+};
+
+type BlogContent = {
+  sectionTitle?: string;
+  readMoreLabel?: string;
+  posts?: BlogPost[];
+};
+
+type SiteContent = {
+  blog?: BlogContent;
+};
+
+const BlogListPage: React.FC = () => {
+  const content = useContent() as SiteContent;
+  const blog = content?.blog ?? {};
+  const sectionTitle = blog.sectionTitle || 'Blog';
+  const readMoreLabel = blog.readMoreLabel || 'Mehr lesen';
+  const posts = blog.posts || [];
 
   return (
     <section className="blog-page">
@@ -20,7 +41,7 @@ const BlogListPage = () => {
             const slug = slugify(post.title || `post-${index}`);
             return (
               <article key={slug} className="blog-card">
-                <img src={post.image} alt={post.title} />
+                <img src={post.image} alt={post.title || 'Blog Post'} />
                 <div className="blog-content">
                   <div className="blog-meta">
                     <span className="blog-date">{post.date}</span>
@@ -29,7 +50,7 @@ const BlogListPage = () => {
                   </div>
                   <h3>{post.title}</h3>
                   <p>{post.excerpt}</p>
-                  <Link to={`/blog/${slug}`} className="blog-link">{readMoreLabel || 'Mehr lesen'}</Link>
+                  <Link to={`/blog/${slug}`} className="blog-link">{readMoreLabel}</Link>
                 </div>
               </article>
             );
