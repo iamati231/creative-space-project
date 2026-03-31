@@ -19,3 +19,7 @@ backend/.idea/
 # OS / Editor
 .DS_Store
 frontend/.yarnrc.yml
+-e 
+# Environment files
+*.env
+*.env.*
