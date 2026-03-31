@@ -236,19 +236,4 @@ public class TranslationService {
         return translationRepository.save(translation);
     }
     
-    /**
-     * Get all translations as a flat Map for a specific language
-     * @param langCode Language code (e.g., "en", "de")
-     * @return Map of key -> translatedValue
-     */
-    public Map<String, String> getTranslationsAsMap(String langCode) {
-        List<Translation> translations = translationRepository.findByLangCode(langCode);
-        Map<String, String> result = new HashMap<>();
-        
-        for (Translation t : translations) {
-            result.put(t.getKey(), t.getValue());
-        }
-        
-        return result;
-    }
 }
