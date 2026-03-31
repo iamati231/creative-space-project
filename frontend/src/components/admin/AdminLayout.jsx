@@ -62,14 +62,6 @@ function AdminLayout({ children }) {
             <span>{t('admin.settings')}</span>
           </Link>
 
-          <Link 
-            to="/admin/translations" 
-            className={isActive('/admin/translations') ? 'nav-item active' : 'nav-item'}
-            data-testid="admin-nav-translations"
-          >
-            <i className="fas fa-language"></i>
-            <span>Übersetzungen</span>
-          </Link>
         </nav>
 
         <div className="sidebar-footer">

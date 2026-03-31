@@ -7,7 +7,7 @@ import './BrandingSettings.css';
 
 function BrandingSettings() {
   const { token } = useAuth();
-  const { reload: reloadTheme } = useTheme();
+  const { reload: reloadTheme, resolveAssetUrl } = useTheme();
   const [settings, setSettings] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -23,6 +23,12 @@ function BrandingSettings() {
     { label: 'Montserrat (Google)', value: 'Montserrat, sans-serif' },
     { label: 'Roboto (Google)', value: 'Roboto, sans-serif' },
     { label: 'Open Sans (Google)', value: 'Open Sans, sans-serif' },
+    { label: 'Lato (Google)', value: 'Lato, sans-serif' },
+    { label: 'Nunito (Google)', value: 'Nunito, sans-serif' },
+    { label: 'Rubik (Google)', value: 'Rubik, sans-serif' },
+    { label: 'Playfair Display (Google)', value: 'Playfair Display, serif' },
+    { label: 'Merriweather (Google)', value: 'Merriweather, serif' },
+    { label: 'Source Sans 3 (Google)', value: 'Source Sans 3, sans-serif' },
     { label: 'System UI', value: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' },
     { label: 'Serif', value: 'Georgia, "Times New Roman", serif' },
   ];
@@ -78,6 +84,11 @@ function BrandingSettings() {
   };
 
   const handleFileUpload = async (file, type) => {
+    const maxSize = 2 * 1024 * 1024;
+    if (file.size > maxSize) {
+      setMessage('❌ Datei ist zu groß (max. 2 MB)');
+      return;
+    }
     const isLogo = type === 'logo';
     if (isLogo) setUploadingLogo(true);
     else setUploadingFavicon(true);
@@ -86,10 +97,11 @@ function BrandingSettings() {
       const response = await api.uploadAsset(token, file, type);
       if (response.success && response.data) {
         const url = response.data.url;
+        const cacheBustedUrl = `${url}?t=${Date.now()}`;
         const key = isLogo ? 'branding.logoUrl' : 'branding.faviconUrl';
         if (isLogo) setLogoBroken(false);
         else setFaviconBroken(false);
-        setSettings(prev => ({ ...prev, [key]: url }));
+        setSettings(prev => ({ ...prev, [key]: cacheBustedUrl }));
         setMessage(`✅ ${isLogo ? 'Logo' : 'Favicon'} hochgeladen`);
         setTimeout(() => setMessage(''), 3000);
         
@@ -144,7 +156,7 @@ function BrandingSettings() {
           <div className="logo-preview">
             {settings['branding.logoUrl'] && !logoBroken ? (
               <img 
-                src={settings['branding.logoUrl']} 
+                src={resolveAssetUrl(settings['branding.logoUrl'])}
                 alt="Logo" 
                 className="preview-image"
                 onError={() => setLogoBroken(true)}
@@ -202,7 +214,7 @@ function BrandingSettings() {
           <div className="favicon-preview">
             {settings['branding.faviconUrl'] && !faviconBroken ? (
               <img 
-                src={settings['branding.faviconUrl']} 
+                src={resolveAssetUrl(settings['branding.faviconUrl'])}
                 alt="Favicon" 
                 className="preview-favicon"
                 onError={() => setFaviconBroken(true)}
@@ -216,7 +228,7 @@ function BrandingSettings() {
             <input
               type="file"
               id="favicon-upload"
-              accept="image/x-icon,image/png,image/svg+xml"
+              accept="image/x-icon,image/vnd.microsoft.icon,image/png,image/svg+xml"
               onChange={(e) => e.target.files[0] && handleFileUpload(e.target.files[0], 'favicon')}
               disabled={uploadingFavicon}
               style={{ display: 'none' }}

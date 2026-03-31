@@ -29,14 +29,10 @@ export function ThemeProvider({ children }) {
   const applyTheme = (brandingData) => {
     const root = document.documentElement;
 
-    // Farben
     if (brandingData['branding.primaryColor']) root.style.setProperty('--primary-color', brandingData['branding.primaryColor']);
     if (brandingData['branding.secondaryColor']) root.style.setProperty('--secondary-color', brandingData['branding.secondaryColor']);
     if (brandingData['branding.accentColor']) root.style.setProperty('--accent-color', brandingData['branding.accentColor']);
-    // Dark/Light-Kontrast bleibt vom Theme-Mode gesteuert.
-    // Nur Brand-Farben werden global überschrieben.
 
-    // Typografie
     if (brandingData['branding.fontFamily']) {
       ensureGoogleFontLoaded(brandingData['branding.fontFamily']);
       root.style.setProperty('--font-family', brandingData['branding.fontFamily']);
@@ -49,51 +45,38 @@ export function ThemeProvider({ children }) {
       root.style.setProperty('--font-size-base', brandingData['branding.fontSizeBase']);
     }
 
-    // Favicon setzen
     if (brandingData['branding.faviconUrl']) {
-      setFavicon(brandingData['branding.faviconUrl']);
+      setFavicon(resolveAssetUrl(brandingData['branding.faviconUrl']));
     }
   };
 
   const setFavicon = (url) => {
-    // Entferne alte Favicon-Links
     const existingLinks = document.querySelectorAll("link[rel~='icon']");
-    existingLinks.forEach(link => link.remove());
+    existingLinks.forEach((link) => link.remove());
 
-    // Bestimme den Typ basierend auf der Dateiendung
     const cleanUrl = url.split('?')[0].toLowerCase();
     let type = 'image/x-icon';
     if (cleanUrl.endsWith('.png')) type = 'image/png';
     if (cleanUrl.endsWith('.svg')) type = 'image/svg+xml';
     if (cleanUrl.endsWith('.jpg') || cleanUrl.endsWith('.jpeg')) type = 'image/jpeg';
 
-    // Erstelle neuen Favicon-Link
     const link = document.createElement('link');
     link.rel = 'icon';
     link.type = type;
     link.href = url;
     document.head.appendChild(link);
-
-    // Für SVG: Zusätzlich als alternate icon
-    if (cleanUrl.endsWith('.svg')) {
-      const alternateLink = document.createElement('link');
-      alternateLink.rel = 'alternate icon';
-      alternateLink.type = 'image/svg+xml';
-      alternateLink.href = url;
-      document.head.appendChild(alternateLink);
-    }
   };
 
   const getLogo = () => {
     if (!branding) return null;
     return {
-      url: branding['branding.logoUrl'] || '',
-      text: branding['branding.logoText'] || 'CreativeSpace'
+      url: resolveAssetUrl(branding['branding.logoUrl'] || ''),
+      text: branding['branding.logoText'] || 'CreativeSpace',
     };
   };
 
   return (
-    <ThemeContext.Provider value={{ branding, loading, getLogo, reload: loadBranding }}>
+    <ThemeContext.Provider value={{ branding, loading, getLogo, reload: loadBranding, resolveAssetUrl }}>
       {children}
     </ThemeContext.Provider>
   );
@@ -108,7 +91,7 @@ function ensureGoogleFontLoaded(fontStack) {
   const firstFont = fontStack.split(',')[0]?.trim().replace(/^['"]|['"]$/g, '');
   if (!firstFont) return;
 
-  const googleFonts = ['Inter', 'Poppins', 'Montserrat', 'Roboto', 'Open Sans', 'Lato', 'Nunito'];
+  const googleFonts = ['Inter', 'Poppins', 'Montserrat', 'Roboto', 'Open Sans', 'Lato', 'Nunito', 'Playfair Display', 'Merriweather', 'Source Sans 3', 'Rubik'];
   if (!googleFonts.includes(firstFont)) return;
 
   const id = `google-font-${firstFont.toLowerCase().replace(/\s+/g, '-')}`;
@@ -119,4 +102,11 @@ function ensureGoogleFontLoaded(fontStack) {
   link.rel = 'stylesheet';
   link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(firstFont).replace(/%20/g, '+')}:wght@300;400;500;600;700&display=swap`;
   document.head.appendChild(link);
+}
+
+function resolveAssetUrl(url) {
+  if (!url) return '';
+  if (/^https?:\/\//i.test(url)) return url;
+  if (url.startsWith('/')) return `${window.location.origin}${url}`;
+  return `${window.location.origin}/${url}`;
 }

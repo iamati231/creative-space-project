@@ -2,19 +2,23 @@ import React, { useState, useEffect } from 'react';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
+import {
+  collectStringLeaves,
+  formatJsonIfPossible,
+  normalizeValueForStorage,
+  setLeafValue,
+  tryParseJson,
+} from '../../utils/translationUtils';
 import './ContentEditor.css';
 
 function ContentEditor() {
   const { token } = useAuth();
   const [baseSettings, setBaseSettings] = useState([]);
   const [translationsByLang, setTranslationsByLang] = useState({});
-  const [languages, setLanguages] = useState([]);
-  const [selectedLang, setSelectedLang] = useState('de');
+  const [drafts, setDrafts] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
-  const [editingKey, setEditingKey] = useState(null);
-  const [editValue, setEditValue] = useState('');
 
   useEffect(() => {
     loadInitialData();
@@ -23,23 +27,17 @@ function ContentEditor() {
   const loadInitialData = async () => {
     setLoading(true);
     try {
-      const [settingsResponse, languagesResponse, allTranslationsResponse] = await Promise.all([
+      const [settingsResponse, allTranslationsResponse] = await Promise.all([
         api.getSettingsByCategory(token, 'CONTENT'),
-        api.getLanguages(),
         api.getAllTranslations(token),
       ]);
 
-      if (settingsResponse.success && settingsResponse.data) {
-        setBaseSettings(settingsResponse.data);
-      }
+      const settings = settingsResponse?.data || [];
+      const byLang = normalizeTranslationsByLang(allTranslationsResponse?.data || {});
 
-      if (languagesResponse.success && languagesResponse.data) {
-        setLanguages(languagesResponse.data.map((lang) => ({ ...lang, code: normalizeLang(lang.code) })));
-      }
-
-      if (allTranslationsResponse.success && allTranslationsResponse.data) {
-        setTranslationsByLang(normalizeTranslationsByLang(allTranslationsResponse.data));
-      }
+      setBaseSettings(settings);
+      setTranslationsByLang(byLang);
+      setDrafts(buildDrafts(settings, byLang));
     } catch (error) {
       console.error('Fehler beim Laden:', error);
       setMessage('❌ Laden fehlgeschlagen');
@@ -48,37 +46,33 @@ function ContentEditor() {
     }
   };
 
-  const handleEdit = (setting) => {
-    setEditingKey(setting.key);
-    setEditValue(formatJsonIfPossible(getDisplayValue(setting)));
+  const handleDraftChange = (key, lang, value) => {
+    setDrafts((prev) => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        [lang]: value,
+      },
+    }));
   };
 
-  const handleCancel = () => {
-    setEditingKey(null);
-    setEditValue('');
-  };
-
-  const handleSave = async (key) => {
+  const handleSave = async (key, lang) => {
     setSaving(true);
-    setMessage('');
-
     try {
-      if (selectedLang === 'de') {
-        await api.updateSetting(token, key, normalizeValueForStorage(editValue));
-        setBaseSettings((prev) =>
-          prev.map((s) => (s.key === key ? { ...s, value: normalizeValueForStorage(editValue) } : s)),
-        );
+      const value = drafts[key]?.[lang] ?? '';
+      if (lang === 'de') {
+        const normalized = normalizeValueForStorage(value);
+        await api.updateSetting(token, key, normalized);
+        setBaseSettings((prev) => prev.map((s) => (s.key === key ? { ...s, value: normalized } : s)));
       } else {
-        await saveLanguageValue(key, editValue, selectedLang);
+        await saveLanguageValue(key, value, lang);
       }
 
-      setMessage('✅ Gespeichert');
-      setTimeout(() => setMessage(''), 3000);
-      setEditingKey(null);
-      setEditValue('');
+      setMessage(`✅ ${lang.toUpperCase()} gespeichert`);
+      setTimeout(() => setMessage(''), 2500);
     } catch (error) {
       console.error(error);
-      setMessage('❌ Fehler beim Speichern');
+      setMessage(`❌ ${lang.toUpperCase()} konnte nicht gespeichert werden`);
     } finally {
       setSaving(false);
     }
@@ -116,15 +110,14 @@ function ContentEditor() {
     }));
   };
 
-  const handleAutoTranslate = async (key, baseValue) => {
-    if (selectedLang === 'de') return;
+  const handleAutoTranslate = async (key, sourceLang, targetLang) => {
+    setSaving(true);
+    setMessage(`🔄 Übersetze ${sourceLang.toUpperCase()} → ${targetLang.toUpperCase()}...`);
 
     try {
-      setSaving(true);
-      setMessage('🔄 Übersetzung läuft...');
-
-      const baseNormalized = normalizeValueForStorage(baseValue);
-      const parsed = tryParseJson(baseNormalized);
+      const sourceValue = drafts[key]?.[sourceLang] || '';
+      const sourceNormalized = normalizeValueForStorage(sourceValue);
+      const parsed = tryParseJson(sourceNormalized);
 
       if (parsed && typeof parsed === 'object') {
         const translated = JSON.parse(JSON.stringify(parsed));
@@ -132,211 +125,121 @@ function ContentEditor() {
 
         for (const leaf of leaves) {
           const leafKey = `${key}.${leaf.path}`;
-
           await api.saveTranslation(token, {
             key: leafKey,
-            langCode: 'de',
+            langCode: sourceLang,
             value: leaf.value,
             category: 'CONTENT',
           });
 
           const response = await api.autoTranslate(token, {
             key: leafKey,
-            sourceLang: 'de',
-            targetLang: selectedLang,
+            sourceLang,
+            targetLang,
             category: 'CONTENT',
           });
 
-          const translatedValue = response?.data?.value;
-          if (typeof translatedValue === 'string') {
-            setLeafValue(translated, leaf.path, translatedValue);
+          if (response?.data?.value) {
+            setLeafValue(translated, leaf.path, response.data.value);
           }
         }
 
-        const translatedJson = JSON.stringify(translated, null, 2);
-        await saveLanguageValue(key, translatedJson, selectedLang);
-
-        if (editingKey === key) {
-          setEditValue(translatedJson);
-        }
+        const targetValue = JSON.stringify(translated, null, 2);
+        await saveLanguageValue(key, targetValue, targetLang);
+        handleDraftChange(key, targetLang, targetValue);
       } else {
         await api.saveTranslation(token, {
           key,
-          langCode: 'de',
-          value: baseNormalized,
+          langCode: sourceLang,
+          value: sourceNormalized,
           category: 'CONTENT',
         });
 
         const response = await api.autoTranslate(token, {
           key,
-          sourceLang: 'de',
-          targetLang: selectedLang,
+          sourceLang,
+          targetLang,
           category: 'CONTENT',
         });
 
-        const translatedValue = response?.data?.value || '';
-        await saveLanguageValue(key, translatedValue, selectedLang);
-
-        if (editingKey === key) {
-          setEditValue(translatedValue);
-        }
+        const targetValue = response?.data?.value || '';
+        await saveLanguageValue(key, targetValue, targetLang);
+        handleDraftChange(key, targetLang, targetValue);
       }
 
-      setMessage('✅ Automatisch übersetzt mit DeepL');
-      setTimeout(() => setMessage(''), 3000);
+      setMessage(`✅ ${sourceLang.toUpperCase()} → ${targetLang.toUpperCase()} abgeschlossen`);
+      setTimeout(() => setMessage(''), 2500);
     } catch (error) {
-      console.error('Auto-Translate Error:', error);
-      setMessage('❌ DeepL Übersetzung fehlgeschlagen');
+      console.error(error);
+      setMessage('❌ Automatische Übersetzung fehlgeschlagen');
     } finally {
       setSaving(false);
     }
   };
 
-  const groupBySection = (settings) => {
-    const groups = {};
-    settings.forEach((setting) => {
-      const parts = setting.key.split('.');
-      const section = parts[1] || 'misc';
-      if (!groups[section]) {
-        groups[section] = [];
-      }
-      groups[section].push(setting);
-    });
-    return groups;
-  };
-
-  const getDisplayValue = (setting) => {
-    if (selectedLang === 'de') {
-      return setting.value;
-    }
-
-    const translated = translationsByLang[selectedLang]?.[setting.key];
-    return translated ?? setting.value;
-  };
-
-  const renderValue = (setting) => {
-    const value = getDisplayValue(setting);
-    const pretty = formatJsonIfPossible(value);
-
-    if (pretty !== value) {
-      return <pre className="json-preview">{pretty}</pre>;
-    }
-
-    return value;
-  };
-
   if (loading) {
     return (
       <AdminLayout>
-        <div className="content-editor-page">
-          <p>Laden...</p>
-        </div>
+        <div className="content-editor-page"><p>Laden...</p></div>
       </AdminLayout>
     );
   }
 
-  const grouped = groupBySection(baseSettings);
-
   return (
     <AdminLayout>
       <div className="content-editor-page">
-        <h1>Content-Verwaltung</h1>
-        <p className="page-subtitle">
-          Bearbeiten Sie Inhalte pro Sprache und nutzen Sie DeepL für automatische Übersetzungen.
-        </p>
-
+        <h1>Content-Verwaltung (DE ↔ EN)</h1>
+        <p className="page-subtitle">Links Deutsch, rechts Englisch – mit direkter DeepL-Übersetzung pro Feld.</p>
         {message && <div className="save-message">{message}</div>}
 
-        <div className="language-tabs content-language-tabs">
-          {languages.map((lang) => (
-            <button
-              key={lang.code}
-              onClick={() => {
-                setSelectedLang(lang.code);
-                setEditingKey(null);
-                setEditValue('');
-              }}
-              className={selectedLang === lang.code ? 'tab active' : 'tab'}
-              data-testid={`content-lang-tab-${lang.code}`}
-            >
-              <span className="flag">{lang.flagEmoji}</span>
-              <span>{lang.nativeName}</span>
-            </button>
-          ))}
-        </div>
+        {baseSettings.map((setting) => (
+          <div key={setting.key} className="content-section split-view">
+            <h2><i className="fas fa-file-alt"></i>{setting.key}</h2>
+            {setting.description && <p className="content-description">{setting.description}</p>}
 
-        {Object.entries(grouped).map(([section, items]) => (
-          <div key={section} className="content-section">
-            <h2>
-              <i className="fas fa-layer-group"></i>
-              {section.charAt(0).toUpperCase() + section.slice(1)}
-            </h2>
+            <div className="split-grid">
+              <div className="lang-column">
+                <h3>Deutsch</h3>
+                <textarea
+                  className="content-textarea"
+                  rows={12}
+                  value={drafts[setting.key]?.de ?? ''}
+                  onChange={(e) => handleDraftChange(setting.key, 'de', e.target.value)}
+                />
+                <button className="btn-save" disabled={saving} onClick={() => handleSave(setting.key, 'de')}>
+                  <i className="fas fa-save"></i> DE speichern
+                </button>
+              </div>
 
-            <div className="content-items">
-              {items.map((setting) => (
-                <div key={setting.key} className="content-item">
-                  <div className="content-item-header">
-                    <div>
-                      <strong>{setting.key.split('.').pop()}</strong>
-                      {setting.description && <p className="content-description">{setting.description}</p>}
-                      {selectedLang !== 'de' && (
-                        <p className="content-description">
-                          Basiswert (DE) wird verwendet, falls keine Übersetzung für {selectedLang.toUpperCase()} existiert.
-                        </p>
-                      )}
-                    </div>
+              <div className="translate-column">
+                <button
+                  className="btn-translate"
+                  disabled={saving}
+                  onClick={() => handleAutoTranslate(setting.key, 'de', 'en')}
+                >
+                  DE → EN
+                </button>
+                <button
+                  className="btn-translate"
+                  disabled={saving}
+                  onClick={() => handleAutoTranslate(setting.key, 'en', 'de')}
+                >
+                  EN → DE
+                </button>
+              </div>
 
-                    <div className="content-item-actions">
-                      {selectedLang !== 'de' && (
-                        <button
-                          onClick={() => handleAutoTranslate(setting.key, setting.value)}
-                          className="btn-translate"
-                          disabled={saving}
-                          data-testid={`translate-content-${setting.key}`}
-                        >
-                          <i className="fas fa-language"></i> DeepL
-                        </button>
-                      )}
-                      {editingKey !== setting.key && (
-                        <button
-                          onClick={() => handleEdit(setting)}
-                          className="btn-edit"
-                          data-testid={`edit-${setting.key}`}
-                        >
-                          <i className="fas fa-edit"></i> Bearbeiten
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {editingKey === setting.key ? (
-                    <div className="content-editor">
-                      <textarea
-                        value={editValue}
-                        onChange={(e) => setEditValue(e.target.value)}
-                        rows={12}
-                        className="content-textarea"
-                        data-testid={`textarea-${setting.key}`}
-                      />
-                      <div className="editor-actions">
-                        <button
-                          onClick={() => handleSave(setting.key)}
-                          className="btn-save"
-                          disabled={saving}
-                          data-testid={`save-${setting.key}`}
-                        >
-                          <i className="fas fa-check"></i> Speichern
-                        </button>
-                        <button onClick={handleCancel} className="btn-cancel" disabled={saving}>
-                          <i className="fas fa-times"></i> Abbrechen
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="content-value">{renderValue(setting)}</div>
-                  )}
-                </div>
-              ))}
+              <div className="lang-column">
+                <h3>English</h3>
+                <textarea
+                  className="content-textarea"
+                  rows={12}
+                  value={drafts[setting.key]?.en ?? ''}
+                  onChange={(e) => handleDraftChange(setting.key, 'en', e.target.value)}
+                />
+                <button className="btn-save" disabled={saving} onClick={() => handleSave(setting.key, 'en')}>
+                  <i className="fas fa-save"></i> EN speichern
+                </button>
+              </div>
             </div>
           </div>
         ))}
@@ -345,86 +248,22 @@ function ContentEditor() {
   );
 }
 
-function tryParseJson(value) {
-  if (typeof value !== 'string') return null;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return null;
-  }
-}
-
-function formatJsonIfPossible(value) {
-  const parsed = tryParseJson(value);
-  if (parsed && typeof parsed === 'object') {
-    return JSON.stringify(parsed, null, 2);
-  }
-  return value;
-}
-
-function normalizeValueForStorage(value) {
-  const parsed = tryParseJson(value);
-  if (parsed && typeof parsed === 'object') {
-    return JSON.stringify(parsed);
-  }
-  return value;
-}
-
-function collectStringLeaves(node, path = '') {
-  const leaves = [];
-
-  if (Array.isArray(node)) {
-    node.forEach((item, index) => {
-      const nextPath = path ? `${path}.${index}` : `${index}`;
-      leaves.push(...collectStringLeaves(item, nextPath));
-    });
-    return leaves;
-  }
-
-  if (typeof node === 'object' && node !== null) {
-    Object.keys(node).forEach((key) => {
-      const value = node[key];
-      const nextPath = path ? `${path}.${key}` : key;
-
-      if (typeof value === 'string') {
-        leaves.push({ path: nextPath, value });
-      } else {
-        leaves.push(...collectStringLeaves(value, nextPath));
-      }
-    });
-  }
-
-  return leaves;
-}
-
-function setLeafValue(node, path, value) {
-  const parts = path.split('.');
-  let current = node;
-
-  for (let i = 0; i < parts.length - 1; i += 1) {
-    const part = parts[i];
-    const index = Number(part);
-    const key = Number.isInteger(index) && Array.isArray(current) ? index : part;
-    current = current[key];
-    if (current == null) return;
-  }
-
-  const last = parts[parts.length - 1];
-  const lastIndex = Number(last);
-  const lastKey = Number.isInteger(lastIndex) && Array.isArray(current) ? lastIndex : last;
-  current[lastKey] = value;
-}
-
-function normalizeLang(code = 'de') {
-  return String(code).toLowerCase();
-}
-
 function normalizeTranslationsByLang(raw) {
   const normalized = {};
-  Object.entries(raw || {}).forEach(([langCode, values]) => {
-    normalized[normalizeLang(langCode)] = values || {};
+  Object.entries(raw || {}).forEach(([langCode, value]) => {
+    normalized[String(langCode).toLowerCase()] = value || {};
   });
   return normalized;
+}
+
+function buildDrafts(settings, byLang) {
+  const drafts = {};
+  settings.forEach((setting) => {
+    const deValue = formatJsonIfPossible(setting.value || '');
+    const enValue = formatJsonIfPossible(byLang.en?.[setting.key] ?? setting.value ?? '');
+    drafts[setting.key] = { de: deValue, en: enValue };
+  });
+  return drafts;
 }
 
 export default ContentEditor;
