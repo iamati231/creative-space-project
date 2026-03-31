@@ -238,6 +238,16 @@ public class SettingsSeeder implements CommandLineRunner {
                 {"id":"services","enabled":true},{"id":"portfolio","enabled":true},\
                 {"id":"blog","enabled":true},{"id":"contact","enabled":true}]""",
                 "CONTENT", "Seiten-Block-Reihenfolge (Page Builder)");
+
+        // SEO
+        init("seo.metaTitle",       "CreativeSpace – Webdesign & Entwicklung",  "SEO", "Meta-Titel (Browser-Tab + Suchmaschine)");
+        init("seo.metaDescription", "Kreative Webdesigns und maßgeschneiderte digitale Lösungen für Ihr Unternehmen.", "SEO", "Meta-Beschreibung (max. 160 Zeichen)");
+        init("seo.keywords",        "Webdesign, Webentwicklung, SEO, Agentur",   "SEO", "Keywords (kommagetrennt)");
+        init("seo.ogTitle",         "CreativeSpace – Webdesign & Entwicklung",   "SEO", "OG-Titel (Social Media)");
+        init("seo.ogDescription",   "Kreative Webdesigns und maßgeschneiderte digitale Lösungen.", "SEO", "OG-Beschreibung (Social Media)");
+        init("seo.ogImage",         "",  "SEO", "OG-Bild URL (Social Media Vorschau)");
+        init("seo.canonicalUrl",    "",  "SEO", "Kanonische URL");
+        init("seo.robotsIndex",     "true",  "SEO", "Suchmaschinen erlauben (true/false)");
     }
 
     // ── Hilfsmethode ─────────────────────────────────────────────────────────────

@@ -127,4 +127,19 @@ public class ContactService {
     public List<Contact> findAll() {
         return contactRepository.findAll();
     }
+
+    public List<Contact> findAllDesc() {
+        return contactRepository.findAllByOrderByCreatedAtDesc();
+    }
+
+    public void markAsRead(Long id) {
+        contactRepository.findById(id).ifPresent(c -> {
+            c.setRead(true);
+            contactRepository.save(c);
+        });
+    }
+
+    public void deleteById(Long id) {
+        contactRepository.deleteById(id);
+    }
 }

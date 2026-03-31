@@ -33,6 +33,9 @@ public class Contact {
     @Column(length = 1000)
     private String attachments;
 
+    @Column(name = "read", nullable = false)
+    private boolean read = false;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();
 }

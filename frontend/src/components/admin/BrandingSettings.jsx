@@ -225,28 +225,56 @@ function BrandingSettings() {
         {themePresets.length > 0 && !isCustomMode && (
           <div className="settings-section">
             <h2><i className="fas fa-swatchbook"></i> Theme-Auswahl</h2>
-            <div className="theme-grid">
-              {themePresets.map((preset) => (
-                <div
-                  key={preset.id}
-                  className={`theme-card ${settings['branding.theme.active'] === preset.id ? 'active' : ''}`}
-                >
-                  <div className="theme-preview">
-                    <span style={{ background: preset.values?.['branding.primaryColor'] }}></span>
-                    <span style={{ background: preset.values?.['branding.secondaryColor'] }}></span>
-                    <span style={{ background: preset.values?.['branding.accentColor'] }}></span>
+            <div className="theme-preset-grid">
+              {themePresets.map((preset) => {
+                const p = preset.values?.['branding.primaryColor'] || '#6366f1';
+                const s = preset.values?.['branding.secondaryColor'] || '#8b5cf6';
+                const a = preset.values?.['branding.accentColor'] || '#ec4899';
+                const isActive = settings['branding.theme.active'] === preset.id;
+                const fontName = (preset.values?.['branding.fontHeading'] || 'Sans-Serif').split(',')[0].trim();
+                return (
+                  <div key={preset.id} className={`theme-preset-card ${isActive ? 'active' : ''}`}>
+                    {isActive && <div className="tpc-active-badge"><i className="fas fa-check"></i> Aktiv</div>}
+                    {/* Mini Website Mockup */}
+                    <div className="tpc-mockup">
+                      <div className="tpcm-header" style={{ background: '#1e293b' }}>
+                        <div className="tpcm-logo" style={{ background: p }}></div>
+                        <div className="tpcm-nav"><span></span><span></span><span></span></div>
+                      </div>
+                      <div className="tpcm-hero" style={{ background: `linear-gradient(135deg, ${p}30, ${s}25)` }}>
+                        <div className="tpcm-title" style={{ background: p + 'bb' }}></div>
+                        <div className="tpcm-sub"></div>
+                        <div className="tpcm-btn" style={{ background: p }}></div>
+                      </div>
+                      <div className="tpcm-sections">
+                        <div className="tpcm-card" style={{ borderTopColor: p }}></div>
+                        <div className="tpcm-card" style={{ borderTopColor: s }}></div>
+                        <div className="tpcm-card" style={{ borderTopColor: a }}></div>
+                      </div>
+                      <div className="tpcm-footer" style={{ background: '#0f172a' }}></div>
+                    </div>
+                    {/* Info */}
+                    <div className="tpc-body">
+                      <div className="tpc-swatches">
+                        <span style={{ background: p }} title="Primary"></span>
+                        <span style={{ background: s }} title="Secondary"></span>
+                        <span style={{ background: a }} title="Accent"></span>
+                        <span className="tpc-font-badge">{fontName}</span>
+                      </div>
+                      <h3>{preset.label}</h3>
+                      <p>{preset.description}</p>
+                      <button
+                        className={`tpc-btn ${isActive ? 'active' : ''}`}
+                        disabled={saving || isActive}
+                        onClick={() => applyThemePreset(preset)}
+                        data-testid={`apply-preset-${preset.id}`}
+                      >
+                        {isActive ? <><i className="fas fa-check"></i> Aktiv</> : 'Anwenden'}
+                      </button>
+                    </div>
                   </div>
-                  <h3>{preset.label}</h3>
-                  <p>{preset.description}</p>
-                  <button
-                    className="btn-save"
-                    disabled={saving}
-                    onClick={() => applyThemePreset(preset)}
-                  >
-                    {settings['branding.theme.active'] === preset.id ? 'Aktiv' : 'Theme anwenden'}
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -254,43 +282,85 @@ function BrandingSettings() {
 
         {isCustomMode && (
         <div className="settings-section">
-          <h2><i className="fas fa-sliders-h"></i> Layout & Design-Feinschliff</h2>
+          <h2><i className="fas fa-sliders-h"></i> Design-Tokens</h2>
 
           <div className="form-group">
             <label>Layout-Variante</label>
-            <select value={settings['branding.layoutVariant'] || 'comfortable'} onChange={(e) => handleChange('branding.layoutVariant', e.target.value)}>
-              <option value="compact">Compact</option>
-              <option value="comfortable">Comfortable</option>
-              <option value="spacious">Spacious</option>
-            </select>
-            <button onClick={() => handleSave('branding.layoutVariant')} className="btn-save" disabled={saving}>Speichern</button>
+            <div className="dt-layout-options">
+              {[
+                { value: 'compact', label: 'Kompakt', icon: 'fa-compress' },
+                { value: 'comfortable', label: 'Komfortabel', icon: 'fa-expand' },
+                { value: 'spacious', label: 'Geräumig', icon: 'fa-expand-arrows-alt' },
+              ].map(opt => (
+                <button
+                  key={opt.value}
+                  className={`dt-option ${(settings['branding.layoutVariant'] || 'comfortable') === opt.value ? 'active' : ''}`}
+                  onClick={() => { handleChange('branding.layoutVariant', opt.value); setTimeout(() => handleSave('branding.layoutVariant'), 100); }}
+                  disabled={saving}
+                >
+                  <i className={`fas ${opt.icon}`}></i>
+                  <span>{opt.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="form-group">
-            <label>Abschnittsabstand (px)</label>
-            <input type="number" min="60" max="180" value={parseInt(settings['branding.sectionSpacing'] || '100', 10)} onChange={(e) => handleChange('branding.sectionSpacing', `${e.target.value}px`)} />
-            <button onClick={() => handleSave('branding.sectionSpacing')} className="btn-save" disabled={saving}>Speichern</button>
+            <label>Abschnittsabstand</label>
+            <div className="dt-spacing-row">
+              <input type="range" min="60" max="160" step="10"
+                value={parseInt(settings['branding.sectionSpacing'] || '100', 10)}
+                onChange={e => handleChange('branding.sectionSpacing', `${e.target.value}px`)}
+                className="dt-range"
+              />
+              <span className="dt-range-val">{settings['branding.sectionSpacing'] || '100px'}</span>
+              <button onClick={() => handleSave('branding.sectionSpacing')} className="btn-save" disabled={saving}>OK</button>
+            </div>
           </div>
 
           <div className="form-group">
-            <label>Rundungen</label>
-            <select value={settings['branding.radiusBase'] || '15px'} onChange={(e) => handleChange('branding.radiusBase', e.target.value)}>
-              <option value="8px">Klein</option>
-              <option value="12px">Mittel</option>
-              <option value="15px">Standard</option>
-              <option value="20px">Groß</option>
-            </select>
-            <button onClick={() => handleSave('branding.radiusBase')} className="btn-save" disabled={saving}>Speichern</button>
+            <label>Ecken-Rundung (Border Radius)</label>
+            <div className="dt-radius-options">
+              {[
+                { value: '0px', label: 'Scharf' },
+                { value: '4px', label: 'Klein' },
+                { value: '8px', label: 'Mittel' },
+                { value: '15px', label: 'Standard' },
+                { value: '20px', label: 'Groß' },
+                { value: '50px', label: 'Pill' },
+              ].map(opt => (
+                <button
+                  key={opt.value}
+                  className={`dt-radius-btn ${(settings['branding.radiusBase'] || '15px') === opt.value ? 'active' : ''}`}
+                  onClick={() => { handleChange('branding.radiusBase', opt.value); setTimeout(() => handleSave('branding.radiusBase'), 100); }}
+                  disabled={saving}
+                >
+                  <div className="dt-radius-preview" style={{ borderRadius: opt.value }}></div>
+                  <span>{opt.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="form-group">
             <label>Schattenstärke</label>
-            <select value={settings['branding.shadowStrength'] || 'medium'} onChange={(e) => handleChange('branding.shadowStrength', e.target.value)}>
-              <option value="soft">Soft</option>
-              <option value="medium">Medium</option>
-              <option value="strong">Strong</option>
-            </select>
-            <button onClick={() => handleSave('branding.shadowStrength')} className="btn-save" disabled={saving}>Speichern</button>
+            <div className="dt-shadow-options">
+              {[
+                { value: 'soft', label: 'Sanft', shadow: '0 1px 4px rgba(0,0,0,0.07)' },
+                { value: 'medium', label: 'Mittel', shadow: '0 4px 14px rgba(0,0,0,0.12)' },
+                { value: 'strong', label: 'Stark', shadow: '0 8px 30px rgba(0,0,0,0.18)' },
+              ].map(opt => (
+                <button
+                  key={opt.value}
+                  className={`dt-shadow-btn ${(settings['branding.shadowStrength'] || 'medium') === opt.value ? 'active' : ''}`}
+                  onClick={() => { handleChange('branding.shadowStrength', opt.value); setTimeout(() => handleSave('branding.shadowStrength'), 100); }}
+                  disabled={saving}
+                >
+                  <div className="dt-shadow-preview" style={{ boxShadow: opt.shadow }}></div>
+                  <span>{opt.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         )}

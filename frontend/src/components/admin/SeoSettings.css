@@ -1,0 +1,196 @@
+.seo-page { max-width: 900px; }
+
+.seo-section {
+  background: white;
+  border-radius: 12px;
+  padding: 2rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+
+.seo-section h2 {
+  font-size: 1.2rem;
+  color: #1e293b;
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.seo-section h2 i { color: #6366f1; }
+
+.seo-message {
+  background: #d1fae5;
+  color: #065f46;
+  padding: 0.75rem 1.25rem;
+  border-radius: 8px;
+  margin-bottom: 1.25rem;
+  font-weight: 500;
+  font-size: 0.875rem;
+  border: 1px solid #a7f3d0;
+}
+
+/* ── Google Preview ── */
+.seo-google-preview {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.sgp-url { font-size: 0.8rem; color: #16a34a; margin-bottom: 0.25rem; }
+.sgp-title { font-size: 1.1rem; color: #1a0dab; font-weight: 600; margin-bottom: 0.25rem; text-decoration: underline; cursor: pointer; }
+.sgp-desc { font-size: 0.85rem; color: #4d5156; line-height: 1.5; }
+
+/* ── OG Preview ── */
+.seo-og-preview {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+  max-width: 500px;
+}
+
+.sop-header {}
+
+.sop-image {
+  width: 100%;
+  height: 160px;
+  object-fit: cover;
+  display: block;
+}
+
+.sop-image-placeholder {
+  width: 100%;
+  height: 120px;
+  background: #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #cbd5e1;
+  font-size: 2rem;
+}
+
+.sop-body { padding: 0.75rem 1rem; }
+.sop-domain { font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; margin-bottom: 0.2rem; }
+.sop-title { font-size: 0.95rem; color: #1e293b; font-weight: 600; margin-bottom: 0.2rem; }
+.sop-desc { font-size: 0.82rem; color: #64748b; }
+
+/* ── Fields ── */
+.seo-field { margin-bottom: 1.5rem; }
+
+.seo-field-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.4rem;
+}
+
+.seo-field-label label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.seo-char-count {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.seo-char-count.over { color: #ef4444; }
+
+.seo-input, .seo-textarea {
+  width: 100%;
+  padding: 0.65rem 0.9rem;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  color: #1e293b;
+  outline: none;
+  transition: border-color 0.2s;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.seo-input:focus, .seo-textarea:focus { border-color: #6366f1; }
+.seo-textarea { resize: vertical; line-height: 1.5; }
+.seo-textarea.over-limit { border-color: #f87171; }
+
+.seo-field-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.4rem;
+}
+
+.seo-hint { font-size: 0.75rem; color: #94a3b8; }
+
+.seo-save-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: #6366f1;
+  color: white;
+  border: none;
+  padding: 0.4rem 0.9rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.2s;
+}
+
+.seo-save-btn:hover { background: #4f46e5; }
+.seo-save-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* ── Robots toggle ── */
+.seo-robots {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.seo-robots-info strong { display: block; font-size: 0.9rem; color: #1e293b; margin-bottom: 0.25rem; }
+.seo-robots-info p { font-size: 0.82rem; color: #64748b; margin: 0; }
+.seo-robots-info code { background: #f1f5f9; padding: 1px 4px; border-radius: 3px; font-family: monospace; font-size: 0.78rem; }
+
+.seo-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.seo-toggle input { display: none; }
+
+.seo-toggle-slider {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  background: #cbd5e1;
+  border-radius: 50px;
+  transition: background 0.3s;
+  flex-shrink: 0;
+}
+
+.seo-toggle-slider::after {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  background: white;
+  border-radius: 50%;
+  top: 3px;
+  left: 3px;
+  transition: transform 0.3s;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+
+.seo-toggle input:checked + .seo-toggle-slider { background: #6366f1; }
+.seo-toggle input:checked + .seo-toggle-slider::after { transform: translateX(20px); }
+
+.seo-toggle-label { font-size: 0.875rem; font-weight: 600; color: #334155; }

@@ -169,6 +169,35 @@ const api = {
     return response.json();
   },
 
+  // Admin: Contacts abrufen
+  getAdminContacts: async (token) => {
+    const response = await fetch(`${API_BASE}/admin/contacts`, {
+      headers: { 'Authorization': `Bearer ${token}` },
+    });
+    if (!response.ok) throw new Error('Unauthorized');
+    return response.json();
+  },
+
+  // Admin: Contact als gelesen markieren
+  markContactRead: async (token, id) => {
+    const response = await fetch(`${API_BASE}/admin/contacts/${id}/read`, {
+      method: 'PUT',
+      headers: { 'Authorization': `Bearer ${token}` },
+    });
+    if (!response.ok) throw new Error('Fehler');
+    return response.json();
+  },
+
+  // Admin: Contact löschen
+  deleteContact: async (token, id) => {
+    const response = await fetch(`${API_BASE}/admin/contacts/${id}`, {
+      method: 'DELETE',
+      headers: { 'Authorization': `Bearer ${token}` },
+    });
+    if (!response.ok) throw new Error('Löschen fehlgeschlagen');
+    return response.json();
+  },
+
   // Admin: Auto-translate with DeepL
   autoTranslate: async (token, data) => {
     const response = await fetch(`${API_BASE}/admin/translations/auto-translate`, {
