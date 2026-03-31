@@ -11,6 +11,8 @@ const Header = () => {
   const [isSticky, setIsSticky] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isDark, setIsDark] = useState(false);
+  const [logoBroken, setLogoBroken] = useState(false);
+  const currentLang = (i18n.resolvedLanguage || i18n.language || "de").split("-")[0];
 
   const logo = getLogo();
 
@@ -19,6 +21,10 @@ const Header = () => {
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  useEffect(() => {
+    setLogoBroken(false);
+  }, [logo?.url]);
 
   const scrollTo = (id) => {
     document.querySelector(id)?.scrollIntoView({ behavior: "smooth" });
@@ -35,7 +41,7 @@ const Header = () => {
   };
 
   const toggleLanguage = () => {
-    const newLang = i18n.language === 'de' ? 'en' : 'de';
+    const newLang = currentLang === 'de' ? 'en' : 'de';
     i18n.changeLanguage(newLang);
   };
 
@@ -51,7 +57,16 @@ const Header = () => {
           }}
         >
           {logo && logo.url ? (
-            <img src={logo.url} alt={logo.text} className="logo-image" />
+            !logoBroken ? (
+              <img
+                src={logo.url}
+                alt={logo.text}
+                className="logo-image"
+                onError={() => setLogoBroken(true)}
+              />
+            ) : (
+              <span>{logo?.text || brand}</span>
+            )
           ) : (
             <span>{logo?.text || brand}</span>
           )}
@@ -79,10 +94,15 @@ const Header = () => {
           <button
             className="lang-toggle"
             onClick={toggleLanguage}
-            title={i18n.language === 'de' ? 'Switch to English' : 'Zu Deutsch wechseln'}
+            title={currentLang === 'de' ? 'Switch to English' : 'Zu Deutsch wechseln'}
             data-testid="language-toggle"
           >
-            {i18n.language === 'de' ? '🇬🇧 EN' : '🇩🇪 DE'}
+            <img
+              src={currentLang === 'de' ? '/flags/en.svg' : '/flags/de.svg'}
+              alt={currentLang === 'de' ? 'English' : 'Deutsch'}
+              className="lang-flag"
+            />
+            {currentLang === 'de' ? 'EN' : 'DE'}
           </button>
 
           <button

@@ -33,10 +33,8 @@ export function ThemeProvider({ children }) {
     if (brandingData['branding.primaryColor']) root.style.setProperty('--primary-color', brandingData['branding.primaryColor']);
     if (brandingData['branding.secondaryColor']) root.style.setProperty('--secondary-color', brandingData['branding.secondaryColor']);
     if (brandingData['branding.accentColor']) root.style.setProperty('--accent-color', brandingData['branding.accentColor']);
-    if (brandingData['branding.backgroundColor']) root.style.setProperty('--bg-color', brandingData['branding.backgroundColor']);
-    if (brandingData['branding.surfaceColor']) root.style.setProperty('--card-bg', brandingData['branding.surfaceColor']);
-    if (brandingData['branding.textColor']) root.style.setProperty('--text-color', brandingData['branding.textColor']);
-    if (brandingData['branding.textMutedColor']) root.style.setProperty('--text-muted', brandingData['branding.textMutedColor']);
+    // Dark/Light-Kontrast bleibt vom Theme-Mode gesteuert.
+    // Nur Brand-Farben werden global überschrieben.
 
     // Typografie
     if (brandingData['branding.fontFamily']) {

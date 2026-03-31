@@ -8,7 +8,7 @@ const ContentContext = createContext(defaultContent);
 export function ContentProvider({ children }) {
   const [content, setContent] = useState(defaultContent);
   const { i18n } = useTranslation();
-  const currentLang = i18n.language || 'de';
+  const currentLang = (i18n.resolvedLanguage || i18n.language || 'de').split('-')[0];
 
   useEffect(() => {
     // Content basierend auf aktueller Sprache laden
