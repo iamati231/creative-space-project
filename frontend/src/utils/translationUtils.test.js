@@ -7,7 +7,7 @@ import {
 } from './translationUtils';
 
 describe('translationUtils', () => {
-  test('applyNestedJsonTranslations translates nested JSON array fields', () => {
+  test('applyNestedJsonTranslations translates nested JSON object fields', () => {
     const raw = JSON.stringify([
       { title: 'Titel 1', subtitle: 'Untertitel 1', image: { alt: 'Alt 1' } },
     ]);
@@ -24,16 +24,37 @@ describe('translationUtils', () => {
     expect(parsed[0].image.alt).toBe('Alt EN 1');
   });
 
-  test('collectStringLeaves returns leaf paths including nested arrays', () => {
+  test('applyNestedJsonTranslations translates arrays of strings (e.g. about.paragraphs)', () => {
+    const raw = JSON.stringify([
+      'Wir sind ein kreatives Team.',
+      'Wir bauen digitale Produkte.',
+    ]);
+
+    const translated = applyNestedJsonTranslations(raw, 'content.about.paragraphs', {
+      'content.about.paragraphs.0': 'We are a creative team.',
+      'content.about.paragraphs.1': 'We build digital products.',
+    });
+
+    const parsed = JSON.parse(translated);
+    expect(parsed).toEqual([
+      'We are a creative team.',
+      'We build digital products.',
+    ]);
+  });
+
+  test('collectStringLeaves returns paths for nested objects and string arrays', () => {
     const leaves = collectStringLeaves({
       title: 'A',
       slides: [{ subtitle: 'B' }],
+      paragraphs: ['P1', 'P2'],
     });
 
     expect(leaves).toEqual(
       expect.arrayContaining([
         { path: 'title', value: 'A' },
         { path: 'slides.0.subtitle', value: 'B' },
+        { path: 'paragraphs.0', value: 'P1' },
+        { path: 'paragraphs.1', value: 'P2' },
       ]),
     );
   });

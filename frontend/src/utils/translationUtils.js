@@ -26,6 +26,11 @@ export function normalizeValueForStorage(value) {
 export function collectStringLeaves(node, path = '') {
   const leaves = [];
 
+  if (typeof node === 'string') {
+    if (path) leaves.push({ path, value: node });
+    return leaves;
+  }
+
   if (Array.isArray(node)) {
     node.forEach((item, index) => {
       const nextPath = path ? `${path}.${index}` : `${index}`;
@@ -82,12 +87,21 @@ export function applyNestedJsonTranslations(rawValue, rootKey, translations) {
 }
 
 function applyLeafTranslations(node, rootKey, translations, path) {
+  if (typeof node === 'string') {
+    const translationKey = `${rootKey}.${path}`;
+    if (typeof translations[translationKey] === 'string') {
+      return translations[translationKey];
+    }
+    return node;
+  }
+
   if (Array.isArray(node)) {
     node.forEach((item, index) => {
       const nextPath = path ? `${path}.${index}` : `${index}`;
-      applyLeafTranslations(item, rootKey, translations, nextPath);
+      const result = applyLeafTranslations(item, rootKey, translations, nextPath);
+      if (typeof result === 'string') node[index] = result;
     });
-    return;
+    return node;
   }
 
   if (typeof node === 'object' && node !== null) {
@@ -101,8 +115,13 @@ function applyLeafTranslations(node, rootKey, translations, path) {
           node[key] = translations[translationKey];
         }
       } else {
-        applyLeafTranslations(value, rootKey, translations, nextPath);
+        const result = applyLeafTranslations(value, rootKey, translations, nextPath);
+        if (typeof result === 'string') {
+          node[key] = result;
+        }
       }
     });
   }
+
+  return node;
 }
