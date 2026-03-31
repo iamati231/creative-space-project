@@ -417,37 +417,69 @@ function TokensTab({ settings, onChange, onSave, saving }) {
 }
 
 function ContentTab({ settings, onChange, onSave, saving }) {
-  const fields = [
-    { key: 'content.hero.title', label: 'Hero Titel', rows: 2 },
-    { key: 'content.hero.subtitle', label: 'Hero Untertitel', rows: 3 },
-    { key: 'content.about.heading', label: 'Über uns Überschrift', rows: 1 },
-    { key: 'content.contact.heading', label: 'Kontakt Überschrift', rows: 1 },
-  ];
+  const [query, setQuery] = useState('');
+  const keys = Object.keys(settings)
+    .filter((k) => k.startsWith('content.'))
+    .filter((k) => k.toLowerCase().includes(query.toLowerCase()))
+    .sort();
+
+  const groups = keys.reduce((acc, key) => {
+    const section = key.split('.')[1] || 'misc';
+    if (!acc[section]) acc[section] = [];
+    acc[section].push(key);
+    return acc;
+  }, {});
+
+  const smartRows = (value) => {
+    const str = String(value ?? '');
+    if (str.includes('\n') || str.length > 120 || str.trim().startsWith('{') || str.trim().startsWith('[')) return 4;
+    return 1;
+  };
+
+  const prettyLabel = (key) => key.replace(/^content\./, '').replace(/\./g, ' › ');
+
   return (
     <div className="lp-section">
       <h3 className="lp-section-title"><i className="fas fa-edit"></i> Schnellbearbeitung</h3>
-      <p className="lp-section-desc">Direkt speichern → Vorschau neu laden um zu sehen.</p>
-      {fields.map(f => (
-        <div key={f.key} className="lp-field">
-          <label>{f.label}</label>
-          {f.rows > 1 ? (
-            <textarea
-              rows={f.rows}
-              value={settings[f.key] || ''}
-              onChange={e => onChange(f.key, e.target.value)}
-              className="lp-textarea"
-            />
-          ) : (
-            <input
-              type="text"
-              value={settings[f.key] || ''}
-              onChange={e => onChange(f.key, e.target.value)}
-              className="lp-input"
-            />
-          )}
-          <button className="lp-save-field-btn" onClick={() => onSave(f.key)} disabled={saving}>
-            <i className="fas fa-save"></i> Speichern
-          </button>
+      <p className="lp-section-desc">Alle Content-Keys bearbeiten und pro Feld speichern.</p>
+
+      <input
+        className="lp-input"
+        placeholder="Content-Key suchen… (z.B. hero, footer, contact)"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        style={{ marginBottom: '0.8rem' }}
+      />
+
+      {Object.entries(groups).map(([section, sectionKeys]) => (
+        <div key={section} className="lp-content-group">
+          <h4 className="lp-content-group-title">{section.toUpperCase()}</h4>
+          {sectionKeys.map((key) => {
+            const rows = smartRows(settings[key]);
+            return (
+              <div key={key} className="lp-field">
+                <label>{prettyLabel(key)}</label>
+                {rows > 1 ? (
+                  <textarea
+                    rows={rows}
+                    value={settings[key] || ''}
+                    onChange={e => onChange(key, e.target.value)}
+                    className="lp-textarea"
+                  />
+                ) : (
+                  <input
+                    type="text"
+                    value={settings[key] || ''}
+                    onChange={e => onChange(key, e.target.value)}
+                    className="lp-input"
+                  />
+                )}
+                <button className="lp-save-field-btn" onClick={() => onSave(key)} disabled={saving}>
+                  <i className="fas fa-save"></i> Speichern
+                </button>
+              </div>
+            );
+          })}
         </div>
       ))}
     </div>
