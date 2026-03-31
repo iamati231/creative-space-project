@@ -3,6 +3,8 @@ package de.creativespace.backend.contact;
 import de.creativespace.backend.config.AppProperties;
 import de.creativespace.backend.notification.MailService;
 import de.creativespace.backend.settings.SettingsService;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
@@ -25,6 +27,7 @@ public class ContactService {
     private final AppProperties appProperties;
     private final MailService mailService;
     private final SettingsService settingsService;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public ContactService(ContactRepository contactRepository,
                           AppProperties appProperties,
@@ -64,7 +67,7 @@ public class ContactService {
                     savedPaths.add(filename);
                 }
             }
-            contact.setAttachments(String.join(",", savedPaths));
+            contact.setAttachments(writeAttachments(savedPaths));
         }
 
         Contact saved = contactRepository.save(contact);
@@ -128,11 +131,15 @@ public class ContactService {
     }
 
     public List<Contact> findAll() {
-        return contactRepository.findAll();
+        List<Contact> contacts = contactRepository.findAll();
+        contacts.forEach(this::normalizeAttachmentsForApi);
+        return contacts;
     }
 
     public List<Contact> findAllDesc() {
-        return contactRepository.findAllByOrderByCreatedAtDesc();
+        List<Contact> contacts = contactRepository.findAllByOrderByCreatedAtDesc();
+        contacts.forEach(this::normalizeAttachmentsForApi);
+        return contacts;
     }
 
     public void markAsRead(Long id) {
@@ -210,9 +217,58 @@ public class ContactService {
 
     private List<String> parseAttachments(String rawAttachments) {
         if (rawAttachments == null || rawAttachments.isBlank()) return List.of();
-        return Stream.of(rawAttachments.split(","))
+        String trimmed = rawAttachments.trim();
+
+        // Neues Format: JSON-Array
+        if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+            try {
+                List<String> parsed = objectMapper.readValue(trimmed, new TypeReference<>() {});
+                return parsed.stream().map(String::trim).filter(s -> !s.isBlank()).toList();
+            } catch (Exception ignored) {}
+        }
+
+        // Legacy-Format: komma-separiert (ggf. mit Kommas im Dateinamen)
+        return parseLegacyCommaSeparated(trimmed);
+    }
+
+    private List<String> parseLegacyCommaSeparated(String rawAttachments) {
+        Path root = Paths.get(appProperties.getUploadDir()).toAbsolutePath().normalize();
+        String[] parts = Stream.of(rawAttachments.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isBlank())
-                .toList();
+                .toArray(String[]::new);
+
+        if (parts.length == 0) return List.of();
+        if (parts.length == 1) return List.of(parts[0]);
+
+        List<String> merged = new ArrayList<>();
+        String current = parts[0];
+
+        for (int i = 1; i < parts.length; i++) {
+            String next = parts[i];
+            Path currentPath = root.resolve(current).normalize();
+            if (Files.exists(currentPath)) {
+                merged.add(current);
+                current = next;
+            } else {
+                current = current + "," + next;
+            }
+        }
+        merged.add(current);
+        return merged;
+    }
+
+    private void normalizeAttachmentsForApi(Contact contact) {
+        List<String> parsed = parseAttachments(contact.getAttachments());
+        contact.setAttachments(writeAttachments(parsed));
+    }
+
+    private String writeAttachments(List<String> attachments) {
+        if (attachments == null || attachments.isEmpty()) return "";
+        try {
+            return objectMapper.writeValueAsString(attachments);
+        } catch (Exception e) {
+            return String.join(",", attachments);
+        }
     }
 }

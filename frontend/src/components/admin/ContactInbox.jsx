@@ -69,7 +69,14 @@ function ContactInbox() {
 
   const parseAttachments = (raw) => {
     if (!raw) return [];
-    return raw.split(',').map(v => v.trim()).filter(Boolean);
+    const trimmed = String(raw).trim();
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) return parsed.map(v => String(v).trim()).filter(Boolean);
+      } catch {}
+    }
+    return trimmed.split(',').map(v => v.trim()).filter(Boolean);
   };
 
   const originalFilename = (stored) => stored.split('_').slice(1).join('_') || stored;
