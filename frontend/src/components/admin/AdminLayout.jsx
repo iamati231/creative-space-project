@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
@@ -9,6 +9,27 @@ function AdminLayout({ children }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const navItems = useMemo(() => ([
+    { to: '/admin/dashboard', icon: 'fas fa-home', label: t('admin.dashboard'), testId: 'admin-nav-dashboard' },
+    { to: '/admin/branding', icon: 'fas fa-palette', label: t('admin.branding'), testId: 'admin-nav-branding' },
+    { to: '/admin/content', icon: 'fas fa-file-alt', label: t('admin.content'), testId: 'admin-nav-content' },
+    { to: '/admin/blog', icon: 'fas fa-blog', label: 'Blog', testId: 'admin-nav-blog' },
+    { to: '/admin/settings', icon: 'fas fa-cog', label: t('admin.settings'), testId: 'admin-nav-settings' },
+    { to: '/admin/seo', icon: 'fas fa-search', label: 'SEO', testId: 'admin-nav-seo' },
+    { to: '/admin/contacts', icon: 'fas fa-inbox', label: 'Kontakt Inbox', testId: 'admin-nav-contacts' },
+    { to: '/admin/media', icon: 'fas fa-photo-video', label: 'Media Library', testId: 'admin-nav-media' },
+    { to: '/admin/audit', icon: 'fas fa-clipboard-list', label: 'Audit Log', testId: 'admin-nav-audit' },
+  ]), [t]);
+
+  const editorTools = [
+    { to: '/admin/live-preview', icon: 'fas fa-eye', label: 'Live Preview', testId: 'admin-nav-live-preview' },
+    { to: '/admin/page-builder', icon: 'fas fa-th-large', label: 'Page Builder', testId: 'admin-nav-page-builder' },
+  ];
+
+  const allItems = [...navItems, ...editorTools];
+  const activeItem = allItems.find((item) => location.pathname === item.to);
 
   const handleLogout = () => {
     logout();
@@ -17,116 +38,44 @@ function AdminLayout({ children }) {
 
   const isActive = (path) => location.pathname === path;
 
+  const closeMobileNav = () => setMobileNavOpen(false);
+
   return (
     <div className="admin-layout">
-      <aside className="admin-sidebar">
+      <aside className={`admin-sidebar ${mobileNavOpen ? 'is-open' : ''}`}>
         <div className="sidebar-header">
           <h2>Admin Panel</h2>
           <p>CreativeSpace</p>
         </div>
 
         <nav className="sidebar-nav">
-          <Link 
-            to="/admin/dashboard" 
-            className={isActive('/admin/dashboard') ? 'nav-item active' : 'nav-item'}
-            data-testid="admin-nav-dashboard"
-          >
-            <i className="fas fa-home"></i>
-            <span>{t('admin.dashboard')}</span>
-          </Link>
-          
-          <Link 
-            to="/admin/branding" 
-            className={isActive('/admin/branding') ? 'nav-item active' : 'nav-item'}
-            data-testid="admin-nav-branding"
-          >
-            <i className="fas fa-palette"></i>
-            <span>{t('admin.branding')}</span>
-          </Link>
-
-          <Link 
-            to="/admin/content" 
-            className={isActive('/admin/content') ? 'nav-item active' : 'nav-item'}
-            data-testid="admin-nav-content"
-          >
-            <i className="fas fa-file-alt"></i>
-            <span>{t('admin.content')}</span>
-          </Link>
-
-          <Link 
-            to="/admin/blog"
-            className={isActive('/admin/blog') ? 'nav-item active' : 'nav-item'}
-            data-testid="admin-nav-blog"
-          >
-            <i className="fas fa-blog"></i>
-            <span>Blog</span>
-          </Link>
-
-          <Link
-            to="/admin/settings" 
-            className={isActive('/admin/settings') ? 'nav-item active' : 'nav-item'}
-            data-testid="admin-nav-settings"
-          >
-            <i className="fas fa-cog"></i>
-            <span>{t('admin.settings')}</span>
-          </Link>
-
-          <Link
-            to="/admin/seo"
-            className={isActive('/admin/seo') ? 'nav-item active' : 'nav-item'}
-            data-testid="admin-nav-seo"
-          >
-            <i className="fas fa-search"></i>
-            <span>SEO</span>
-          </Link>
-
-          <Link
-            to="/admin/contacts"
-            className={isActive('/admin/contacts') ? 'nav-item active' : 'nav-item'}
-            data-testid="admin-nav-contacts"
-          >
-            <i className="fas fa-inbox"></i>
-            <span>Kontakt Inbox</span>
-          </Link>
-
-          <Link
-            to="/admin/media"
-            className={isActive('/admin/media') ? 'nav-item active' : 'nav-item'}
-            data-testid="admin-nav-media"
-          >
-            <i className="fas fa-photo-video"></i>
-            <span>Media Library</span>
-          </Link>
-
-          <Link
-            to="/admin/audit"
-            className={isActive('/admin/audit') ? 'nav-item active' : 'nav-item'}
-            data-testid="admin-nav-audit"
-          >
-            <i className="fas fa-clipboard-list"></i>
-            <span>Audit Log</span>
-          </Link>
+          {navItems.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={isActive(item.to) ? 'nav-item active' : 'nav-item'}
+              data-testid={item.testId}
+              onClick={closeMobileNav}
+            >
+              <i className={item.icon}></i>
+              <span>{item.label}</span>
+            </Link>
+          ))}
 
           <div className="nav-section-label">Editor Tools</div>
 
-          <Link
-            to="/admin/live-preview"
-            className={isActive('/admin/live-preview') ? 'nav-item active' : 'nav-item'}
-            data-testid="admin-nav-live-preview"
-          >
-            <i className="fas fa-eye"></i>
-            <span>Live Preview</span>
-          </Link>
-
-          <Link
-            to="/admin/page-builder"
-            className={isActive('/admin/page-builder') ? 'nav-item active' : 'nav-item'}
-            data-testid="admin-nav-page-builder"
-          >
-            <i className="fas fa-th-large"></i>
-            <span>Page Builder</span>
-          </Link>
-
+          {editorTools.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={isActive(item.to) ? 'nav-item active' : 'nav-item'}
+              data-testid={item.testId}
+              onClick={closeMobileNav}
+            >
+              <i className={item.icon}></i>
+              <span>{item.label}</span>
+            </Link>
+          ))}
         </nav>
 
         <div className="sidebar-footer">
@@ -137,7 +86,30 @@ function AdminLayout({ children }) {
         </div>
       </aside>
 
+      {mobileNavOpen && <button className="admin-overlay" onClick={closeMobileNav} aria-label="Navigation schließen" />}
+
       <main className="admin-main">
+        <header className="admin-topbar">
+          <div className="topbar-left">
+            <button
+              className="topbar-menu-btn"
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+              aria-label="Menü umschalten"
+            >
+              <i className="fas fa-bars"></i>
+            </button>
+            <div className="topbar-title-block">
+              <p className="topbar-kicker">Administration</p>
+              <h1>{activeItem?.label || 'Übersicht'}</h1>
+            </div>
+          </div>
+
+          <Link to="/" className="topbar-link" target="_blank" rel="noreferrer">
+            <i className="fas fa-external-link-alt"></i>
+            <span>Website öffnen</span>
+          </Link>
+        </header>
+
         <div className="admin-content">
           {children}
         </div>
