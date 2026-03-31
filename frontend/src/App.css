@@ -58,11 +58,11 @@
 html {
   scroll-behavior: smooth;
   overflow-y: scroll; /* Scrollbar immer reservieren → kein Layout-Shift */
+  font-size: var(--font-size-base);
 }
 
 body {
   font-family: var(--font-family);
-  font-size: var(--font-size-base);
   color: var(--text-color);
   background-color: var(--bg-color);
   line-height: 1.6;

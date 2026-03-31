@@ -24,6 +24,11 @@ function BlogManager() {
   const [drafts, setDrafts] = useState({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [createDraft, setCreateDraft] = useState({
+    de: { ...emptyPost, date: new Date().toISOString().slice(0, 10) },
+    en: { ...emptyPost, date: new Date().toISOString().slice(0, 10) },
+  });
 
   useEffect(() => {
     loadPosts();
@@ -85,17 +90,48 @@ function BlogManager() {
     }));
   };
 
-  const startCreate = () => {
-    const nextDate = new Date().toISOString().slice(0, 10);
-    const index = dePosts.length;
-    setDrafts((prev) => ({
+  const updateCreateDraft = (lang, field, value) => {
+    setCreateDraft((prev) => ({
       ...prev,
-      [index]: {
-        de: { ...emptyPost, date: nextDate },
-        en: { ...emptyPost, date: nextDate },
+      [lang]: {
+        ...prev[lang],
+        [field]: value,
       },
     }));
-    setOpenIndex(index);
+  };
+
+  const openCreateModal = () => {
+    const date = new Date().toISOString().slice(0, 10);
+    setCreateDraft({
+      de: { ...emptyPost, date },
+      en: { ...emptyPost, date },
+    });
+    setCreateModalOpen(true);
+  };
+
+  const createPost = async () => {
+    if (!createDraft.de.title.trim()) {
+      setMessage('❌ Deutscher Titel ist erforderlich');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const nextDePosts = [...dePosts, normalizePost(createDraft.de)];
+      const nextEnPosts = [...enPosts, normalizePost(createDraft.en)];
+      await persistAllPosts(nextDePosts, nextEnPosts);
+
+      const newIndex = nextDePosts.length - 1;
+      setOpenIndex(newIndex);
+      setCreateModalOpen(false);
+      setMessage('✅ Neuer Beitrag erstellt');
+      setTimeout(() => setMessage(''), 2000);
+    } catch (error) {
+      console.error(error);
+      setMessage(`❌ Erstellen fehlgeschlagen: ${error.message}`);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const savePost = async (index) => {
@@ -109,7 +145,6 @@ function BlogManager() {
     try {
       const nextDePosts = [...dePosts];
       const nextEnPosts = [...enPosts];
-
       nextDePosts[index] = normalizePost(draft.de);
       nextEnPosts[index] = normalizePost(draft.en);
 
@@ -117,7 +152,7 @@ function BlogManager() {
       setMessage('✅ Beitrag gespeichert');
       setTimeout(() => setMessage(''), 2000);
     } catch (error) {
-      console.error('Fehler beim Speichern', error);
+      console.error(error);
       setMessage(`❌ Speichern fehlgeschlagen: ${error.message}`);
     } finally {
       setSaving(false);
@@ -134,7 +169,7 @@ function BlogManager() {
       setMessage('✅ Beitrag gelöscht');
       setTimeout(() => setMessage(''), 2000);
     } catch (error) {
-      console.error('Fehler beim Löschen', error);
+      console.error(error);
       setMessage(`❌ Löschen fehlgeschlagen: ${error.message}`);
     } finally {
       setSaving(false);
@@ -146,41 +181,24 @@ function BlogManager() {
     if (!sourceValue.trim()) return false;
 
     const tempKey = `${BLOG_KEY}.draft.${index}.${field}`;
+    await api.saveTranslation(token, { key: tempKey, langCode: sourceLang, value: sourceValue, category: 'CONTENT' });
 
-    await api.saveTranslation(token, {
-      key: tempKey,
-      langCode: sourceLang,
-      value: sourceValue,
-      category: 'CONTENT',
-    });
-
-    const response = await api.autoTranslate(token, {
-      key: tempKey,
-      sourceLang,
-      targetLang,
-      category: 'CONTENT',
-    });
-
-    const translatedValue = response?.data?.value || '';
-    updateDraft(index, targetLang, field, translatedValue);
+    const response = await api.autoTranslate(token, { key: tempKey, sourceLang, targetLang, category: 'CONTENT' });
+    updateDraft(index, targetLang, field, response?.data?.value || '');
     return true;
   };
 
   const translateField = async (index, field, sourceLang, targetLang) => {
     setSaving(true);
-    setMessage(`🔄 ${field}: ${sourceLang.toUpperCase()} → ${targetLang.toUpperCase()}...`);
-
     try {
       const translated = await requestFieldTranslation(index, field, sourceLang, targetLang);
       if (!translated) {
         setMessage(`⚠️ Kein ${sourceLang.toUpperCase()}-Inhalt in ${field}`);
         return;
       }
-
-      setMessage(`✅ ${field} übersetzt (${sourceLang.toUpperCase()} → ${targetLang.toUpperCase()})`);
+      setMessage(`✅ ${field}: ${sourceLang.toUpperCase()} → ${targetLang.toUpperCase()}`);
       setTimeout(() => setMessage(''), 1800);
     } catch (error) {
-      console.error(error);
       setMessage(`❌ Übersetzung fehlgeschlagen: ${error.message}`);
     } finally {
       setSaving(false);
@@ -202,10 +220,9 @@ function BlogManager() {
         return;
       }
 
-      setMessage(`✅ ${translatedCount} Felder übersetzt (${sourceLang.toUpperCase()} → ${targetLang.toUpperCase()})`);
+      setMessage(`✅ ${translatedCount} Felder: ${sourceLang.toUpperCase()} → ${targetLang.toUpperCase()}`);
       setTimeout(() => setMessage(''), 1800);
     } catch (error) {
-      console.error(error);
       setMessage(`❌ Gesamtübersetzung fehlgeschlagen: ${error.message}`);
     } finally {
       setSaving(false);
@@ -214,86 +231,27 @@ function BlogManager() {
 
   const renderTextField = (index, lang, field, label, rows = 1) => {
     const value = drafts[index]?.[lang]?.[field] || '';
-    const multiline = rows > 1;
-
     return (
       <div className="form-group" key={`${lang}-${field}`}>
         <label>{label}</label>
-        {multiline ? (
-          <textarea
-            className="content-textarea"
-            rows={rows}
-            value={value}
-            onChange={(e) => updateDraft(index, lang, field, e.target.value)}
-          />
+        {rows > 1 ? (
+          <textarea className="content-textarea" rows={rows} value={value} onChange={(e) => updateDraft(index, lang, field, e.target.value)} />
         ) : (
-          <input
-            type="text"
-            value={value}
-            onChange={(e) => updateDraft(index, lang, field, e.target.value)}
-          />
+          <input type="text" value={value} onChange={(e) => updateDraft(index, lang, field, e.target.value)} />
         )}
       </div>
     );
   };
 
-  const renderAccordionItem = (post, index) => {
-    const isOpen = openIndex === index;
-    const slug = slugify(post.title || `post-${index}`);
-
+  const renderCreateField = (lang, field, label, rows = 1) => {
+    const value = createDraft[lang][field] || '';
     return (
-      <div key={`${slug}-${index}`} className="blog-accordion-item">
-        <button
-          type="button"
-          className="blog-accordion-header"
-          onClick={() => setOpenIndex((prev) => (prev === index ? null : index))}
-        >
-          <span>{post.title || `Beitrag ${index + 1}`}</span>
-          <span className="blog-accordion-meta">{post.date || 'Kein Datum'} · {post.author || 'Ohne Autor'}</span>
-          <i className={`fas ${isOpen ? 'fa-chevron-up' : 'fa-chevron-down'}`}></i>
-        </button>
-
-        {isOpen && (
-          <div className="blog-accordion-panel split-grid">
-            <div className="lang-column">
-              <h3>Deutsch</h3>
-              {renderTextField(index, 'de', 'title', 'Titel')}
-              <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'title', 'de', 'en')}>DE → EN</button>
-
-              {renderTextField(index, 'de', 'excerpt', 'Kurztext', 3)}
-              <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'excerpt', 'de', 'en')}>DE → EN</button>
-
-              {renderTextField(index, 'de', 'content', 'Inhalt', 8)}
-              <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'content', 'de', 'en')}>DE → EN</button>
-
-              {renderTextField(index, 'de', 'image', 'Bild-URL')}
-              {renderTextField(index, 'de', 'author', 'Autor')}
-              {renderTextField(index, 'de', 'date', 'Datum (YYYY-MM-DD)')}
-            </div>
-
-            <div className="translate-column">
-              <button className="btn-translate" disabled={saving} onClick={() => translatePost(index, 'de', 'en')}>DE → EN (alle Texte)</button>
-              <button className="btn-translate" disabled={saving} onClick={() => translatePost(index, 'en', 'de')}>EN ← DE (alle Texte)</button>
-              <button className="btn-save" disabled={saving} onClick={() => savePost(index)}>Speichern</button>
-              <button className="btn-cancel" disabled={saving} onClick={() => removePost(index)}>Löschen</button>
-            </div>
-
-            <div className="lang-column">
-              <h3>English</h3>
-              {renderTextField(index, 'en', 'title', 'Title')}
-              <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'title', 'en', 'de')}>EN ← DE</button>
-
-              {renderTextField(index, 'en', 'excerpt', 'Excerpt', 3)}
-              <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'excerpt', 'en', 'de')}>EN ← DE</button>
-
-              {renderTextField(index, 'en', 'content', 'Content', 8)}
-              <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'content', 'en', 'de')}>EN ← DE</button>
-
-              {renderTextField(index, 'en', 'image', 'Image URL')}
-              {renderTextField(index, 'en', 'author', 'Author')}
-              {renderTextField(index, 'en', 'date', 'Date (YYYY-MM-DD)')}
-            </div>
-          </div>
+      <div className="form-group" key={`${lang}-${field}`}>
+        <label>{label}</label>
+        {rows > 1 ? (
+          <textarea className="content-textarea" rows={rows} value={value} onChange={(e) => updateCreateDraft(lang, field, e.target.value)} />
+        ) : (
+          <input type="text" value={value} onChange={(e) => updateCreateDraft(lang, field, e.target.value)} />
         )}
       </div>
     );
@@ -303,17 +261,99 @@ function BlogManager() {
     <AdminLayout>
       <div className="content-editor-page">
         <h1>Blog-Verwaltung (Accordion)</h1>
-        <p className="page-subtitle">Jeder Beitrag in einem eigenen Modul – mit stabiler DE/EN Übersetzung ohne Reload.</p>
+        <p className="page-subtitle">Jeder Beitrag in eigenem Bereich, klare Übersetzungsrichtung und stabile Bearbeitung ohne Reload.</p>
         {message && <div className="save-message">{message}</div>}
 
-        <button className="btn-save" disabled={saving} onClick={startCreate}>
+        <button className="btn-save" disabled={saving} onClick={openCreateModal}>
           <i className="fas fa-plus"></i> Neuer Beitrag
         </button>
+
+        {createModalOpen && (
+          <div className="blog-modal-backdrop">
+            <div className="blog-modal">
+              <h2>Neuen Blogeintrag erstellen</h2>
+              <div className="blog-editor-columns">
+                <div className="lang-column">
+                  <h3>Deutsch</h3>
+                  {renderCreateField('de', 'title', 'Titel')}
+                  {renderCreateField('de', 'excerpt', 'Kurztext', 3)}
+                  {renderCreateField('de', 'content', 'Inhalt', 6)}
+                  {renderCreateField('de', 'image', 'Bild-URL')}
+                  {renderCreateField('de', 'author', 'Autor')}
+                  {renderCreateField('de', 'date', 'Datum (YYYY-MM-DD)')}
+                </div>
+                <div className="lang-column">
+                  <h3>English (optional)</h3>
+                  {renderCreateField('en', 'title', 'Title')}
+                  {renderCreateField('en', 'excerpt', 'Excerpt', 3)}
+                  {renderCreateField('en', 'content', 'Content', 6)}
+                </div>
+              </div>
+              <div className="blog-actions-bottom">
+                <button className="btn-save" disabled={saving} onClick={createPost}>Erstellen</button>
+                <button className="btn-cancel" disabled={saving} onClick={() => setCreateModalOpen(false)}>Abbrechen</button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="content-section" style={{ marginTop: '1rem' }}>
           <h2>Beiträge</h2>
           {!hasPosts && <p>Noch keine Beiträge vorhanden.</p>}
-          {dePosts.map((post, index) => renderAccordionItem(post, index))}
+
+          {dePosts.map((post, index) => {
+            const isOpen = openIndex === index;
+            const slug = slugify(post.title || `post-${index}`);
+
+            return (
+              <div key={`${slug}-${index}`} className="blog-accordion-item">
+                <button type="button" className="blog-accordion-header" onClick={() => setOpenIndex((prev) => (prev === index ? null : index))}>
+                  <span>{post.title || `Beitrag ${index + 1}`}</span>
+                  <span className="blog-accordion-meta">{post.date || 'Kein Datum'} · {post.author || 'Ohne Autor'}</span>
+                  <i className={`fas ${isOpen ? 'fa-chevron-up' : 'fa-chevron-down'}`}></i>
+                </button>
+
+                {isOpen && (
+                  <div className="blog-accordion-panel">
+                    <div className="blog-editor-columns">
+                      <div className="lang-column">
+                        <h3>Deutsch</h3>
+                        {renderTextField(index, 'de', 'title', 'Titel')}
+                        <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'title', 'de', 'en')}>DE → EN</button>
+                        {renderTextField(index, 'de', 'excerpt', 'Kurztext', 3)}
+                        <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'excerpt', 'de', 'en')}>DE → EN</button>
+                        {renderTextField(index, 'de', 'content', 'Inhalt', 8)}
+                        <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'content', 'de', 'en')}>DE → EN</button>
+                        {renderTextField(index, 'de', 'image', 'Bild-URL')}
+                        {renderTextField(index, 'de', 'author', 'Autor')}
+                        {renderTextField(index, 'de', 'date', 'Datum (YYYY-MM-DD)')}
+                      </div>
+
+                      <div className="lang-column">
+                        <h3>English</h3>
+                        {renderTextField(index, 'en', 'title', 'Title')}
+                        <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'title', 'en', 'de')}>DE ← EN</button>
+                        {renderTextField(index, 'en', 'excerpt', 'Excerpt', 3)}
+                        <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'excerpt', 'en', 'de')}>DE ← EN</button>
+                        {renderTextField(index, 'en', 'content', 'Content', 8)}
+                        <button className="btn-translate" disabled={saving} onClick={() => translateField(index, 'content', 'en', 'de')}>DE ← EN</button>
+                        {renderTextField(index, 'en', 'image', 'Image URL')}
+                        {renderTextField(index, 'en', 'author', 'Author')}
+                        {renderTextField(index, 'en', 'date', 'Date (YYYY-MM-DD)')}
+                      </div>
+                    </div>
+
+                    <div className="blog-actions-bottom">
+                      <button className="btn-translate" disabled={saving} onClick={() => translatePost(index, 'de', 'en')}>DE → EN (alle Texte)</button>
+                      <button className="btn-translate" disabled={saving} onClick={() => translatePost(index, 'en', 'de')}>DE ← EN (alle Texte)</button>
+                      <button className="btn-save" disabled={saving} onClick={() => savePost(index)}>Speichern</button>
+                      <button className="btn-cancel" disabled={saving} onClick={() => removePost(index)}>Löschen</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </AdminLayout>
@@ -323,14 +363,9 @@ function BlogManager() {
 function createDraftMap(dePosts, enPosts) {
   const length = Math.max(dePosts.length, enPosts.length);
   const map = {};
-
   for (let i = 0; i < length; i += 1) {
-    map[i] = {
-      de: normalizePost(dePosts[i]),
-      en: normalizePost(enPosts[i] || dePosts[i]),
-    };
+    map[i] = { de: normalizePost(dePosts[i]), en: normalizePost(enPosts[i] || dePosts[i]) };
   }
-
   return map;
 }
 
@@ -347,24 +382,16 @@ function safeParsePosts(rawValue) {
 function applyTranslationsToPosts(basePosts, translations) {
   return basePosts.map((post, index) => {
     const translated = { ...post };
-
     TRANSLATABLE_FIELDS.forEach((field) => {
       const key = `${BLOG_KEY}.${index}.${field}`;
-      if (typeof translations[key] === 'string') {
-        translated[field] = translations[key];
-      }
+      if (typeof translations[key] === 'string') translated[field] = translations[key];
     });
-
     return normalizePost(translated);
   });
 }
 
 function normalizePost(post = {}) {
-  return {
-    ...emptyPost,
-    ...post,
-    content: post.content || post.excerpt || '',
-  };
+  return { ...emptyPost, ...post, content: post.content || post.excerpt || '' };
 }
 
 export default BlogManager;

@@ -146,9 +146,16 @@ function ContentEditor() {
 
         const targetValue = JSON.stringify(translated, null, 2);
         if (targetLang === 'de') {
-          await api.updateSetting(token, key, normalizeValueForStorage(targetValue));
-          setBaseSettings((prev) => prev.map((s) => (s.key === key ? { ...s, value: normalizeValueForStorage(targetValue) } : s)));
-          await loadInitialData();
+          const normalizedTarget = normalizeValueForStorage(targetValue);
+          await api.updateSetting(token, key, normalizedTarget);
+          setBaseSettings((prev) => prev.map((s) => (s.key === key ? { ...s, value: normalizedTarget } : s)));
+          setDrafts((prev) => ({
+            ...prev,
+            [key]: {
+              ...prev[key],
+              de: formatJsonIfPossible(normalizedTarget),
+            },
+          }));
         } else {
           await saveLanguageValue(key, targetValue, targetLang);
         }
@@ -170,9 +177,16 @@ function ContentEditor() {
 
         const targetValue = response?.data?.value || '';
         if (targetLang === 'de') {
-          await api.updateSetting(token, key, normalizeValueForStorage(targetValue));
-          setBaseSettings((prev) => prev.map((s) => (s.key === key ? { ...s, value: normalizeValueForStorage(targetValue) } : s)));
-          await loadInitialData();
+          const normalizedTarget = normalizeValueForStorage(targetValue);
+          await api.updateSetting(token, key, normalizedTarget);
+          setBaseSettings((prev) => prev.map((s) => (s.key === key ? { ...s, value: normalizedTarget } : s)));
+          setDrafts((prev) => ({
+            ...prev,
+            [key]: {
+              ...prev[key],
+              de: formatJsonIfPossible(normalizedTarget),
+            },
+          }));
         } else {
           await saveLanguageValue(key, targetValue, targetLang);
         }
@@ -236,7 +250,7 @@ function ContentEditor() {
                   disabled={saving}
                   onClick={() => handleAutoTranslate(setting.key, 'en', 'de')}
                 >
-                  EN → DE
+                  DE ← EN
                 </button>
               </div>
 

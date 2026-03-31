@@ -82,7 +82,7 @@ const Header = () => {
                 onError={() => setLogoBroken(true)}
               />
             )}
-            {showLogoText && <span className="logo-text-label">{logo?.text || brand}</span>}
+            {showLogoText && <span className="logo-text-label">{brand || logo?.text || 'CreativeSpace'}</span>}
           </span>
         </a>
 
