@@ -263,7 +263,7 @@ function ContentEditor() {
                 <button className="btn-save" disabled={saving} onClick={() => handleSave(setting.key, 'de')}>
                   <i className="fas fa-save"></i> DE speichern
                 </button>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <div className="content-inline-actions">
                   <button className="btn-save" disabled={saving} onClick={() => handleSaveDraft(setting.key)}>
                     <i className="fas fa-file-alt"></i> Als Draft
                   </button>

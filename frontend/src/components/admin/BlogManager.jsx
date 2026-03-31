@@ -304,15 +304,17 @@ function BlogManager() {
         <p className="page-subtitle">Jeder Beitrag in eigenem Bereich, klare Übersetzungsrichtung und stabile Bearbeitung ohne Reload.</p>
         {message && <div className="save-message">{message}</div>}
 
-        <button className="btn-save" disabled={saving} onClick={openCreateModal}>
-          <i className="fas fa-plus"></i> Neuer Beitrag
-        </button>
-        <button className="btn-save" disabled={saving} onClick={saveBlogDraft} style={{ marginLeft: '0.5rem' }}>
-          <i className="fas fa-file-alt"></i> Draft speichern
-        </button>
-        <button className="btn-save" disabled={saving} onClick={publishBlogDraft} style={{ marginLeft: '0.5rem' }}>
-          <i className="fas fa-upload"></i> Draft veröffentlichen
-        </button>
+        <div className="blog-top-actions">
+          <button className="btn-save" disabled={saving} onClick={openCreateModal}>
+            <i className="fas fa-plus"></i> Neuer Beitrag
+          </button>
+          <button className="btn-save" disabled={saving} onClick={saveBlogDraft}>
+            <i className="fas fa-file-alt"></i> Draft speichern
+          </button>
+          <button className="btn-save" disabled={saving} onClick={publishBlogDraft}>
+            <i className="fas fa-upload"></i> Draft veröffentlichen
+          </button>
+        </div>
 
         {createModalOpen && (
           <div className="blog-modal-backdrop">
@@ -343,7 +345,7 @@ function BlogManager() {
           </div>
         )}
 
-        <div className="content-section" style={{ marginTop: '1rem' }}>
+        <div className="content-section blog-posts-section">
           <h2>Beiträge</h2>
           {!hasPosts && <p>Noch keine Beiträge vorhanden.</p>}
 
