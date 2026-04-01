@@ -522,6 +522,10 @@ img {
   background: transparent;
 }
 
+.about .section-title {
+  margin-bottom: 2.2rem;
+}
+
 .about-text h3 {
   font-size: 2.1rem;
   color: var(--primary-color);

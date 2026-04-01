@@ -8,10 +8,9 @@ const About: React.FC = () => {
   return (
     <section id="about" className="about">
       <div className="container">
-        <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>
-
         <div className="about-content">
           <div className="about-text" data-aos="fade-right" data-aos-delay="100">
+            <h2 className="section-title">{sectionTitle}</h2>
             <h3>{heading}</h3>
             {paragraphs.map((p: string, i: number) => (
               <p key={i}>{p}</p>
