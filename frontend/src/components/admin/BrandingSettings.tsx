@@ -3,6 +3,7 @@ import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../services/api';
+import { TOP_THEME_TEMPLATES } from '../../config/themeTemplates';
 import './BrandingSettings.css';
 
 type SettingsMap = Record<string, string>;
@@ -53,9 +54,9 @@ function BrandingSettings() {
       const raw = settings['branding.theme.presets'];
       const normalized = typeof raw === 'string' ? raw.replace(/^\s*"+|"+\s*$/g, '').replace(/\\"/g, '"') : raw;
       const parsed = normalized ? (JSON.parse(normalized) as ThemePreset[]) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : TOP_THEME_TEMPLATES;
     } catch {
-      return [];
+      return TOP_THEME_TEMPLATES;
     }
   }, [settings]);
 

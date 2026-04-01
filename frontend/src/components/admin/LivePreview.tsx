@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
+import { TOP_THEME_TEMPLATES } from '../../config/themeTemplates';
 import { byContentFlowOrder, getContentSection } from '../../utils/contentFlow';
 import './LivePreview.css';
 
@@ -74,8 +75,10 @@ function LivePreview() {
       try {
         const raw = map['branding.theme.presets'];
         const parsed = raw ? JSON.parse(raw) : [];
-        setPresets(Array.isArray(parsed) ? parsed : []);
-      } catch {}
+        setPresets(Array.isArray(parsed) && parsed.length > 0 ? parsed : TOP_THEME_TEMPLATES);
+      } catch {
+        setPresets(TOP_THEME_TEMPLATES);
+      }
     } catch (e) {
       console.error(e);
     }
