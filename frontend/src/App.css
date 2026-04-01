@@ -248,21 +248,46 @@
   color: var(--primary-color);
 }
 
-/* Header transparent auf Hero */
-.header:not(.sticky):not(.solid) .nav ul li a { color: white; }
-.header:not(.sticky):not(.solid) .nav ul li a:hover { color: var(--secondary-color); }
-.header:not(.sticky):not(.solid) .mobile-menu-btn { color: white; }
-.header:not(.sticky):not(.solid) .dark-mode-btn { border-color: rgba(255,255,255,0.5); color: white; }
-.header:not(.sticky):not(.solid) .dark-mode-btn:hover { border-color: white; color: white; }
-.header:not(.sticky):not(.solid) .logo { color: white; }
-.header:not(.sticky):not(.solid) .lang-toggle {
+/* Header transparent auf Hero (nur Dark Mode) */
+[data-theme='dark'] .header:not(.sticky):not(.solid) .nav ul li a { color: white; }
+[data-theme='dark'] .header:not(.sticky):not(.solid) .nav ul li a:hover { color: var(--secondary-color); }
+[data-theme='dark'] .header:not(.sticky):not(.solid) .mobile-menu-btn { color: white; }
+[data-theme='dark'] .header:not(.sticky):not(.solid) .dark-mode-btn { border-color: rgba(255,255,255,0.5); color: white; }
+[data-theme='dark'] .header:not(.sticky):not(.solid) .dark-mode-btn:hover { border-color: white; color: white; }
+[data-theme='dark'] .header:not(.sticky):not(.solid) .logo { color: white; }
+[data-theme='dark'] .header:not(.sticky):not(.solid) .lang-toggle {
   color: white;
   border-color: rgba(255,255,255,0.5);
   background: rgba(255,255,255,0.1);
 }
-.header:not(.sticky):not(.solid) .lang-toggle:hover {
+[data-theme='dark'] .header:not(.sticky):not(.solid) .lang-toggle:hover {
   border-color: white;
   background: rgba(255,255,255,0.2);
+}
+
+/* Light Mode: Navigation auch auf Hero jederzeit lesbar */
+[data-theme='light'] .header:not(.sticky):not(.solid) {
+  background-color: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+  backdrop-filter: blur(8px);
+}
+
+[data-theme='light'] .header:not(.sticky):not(.solid) .nav ul li a,
+[data-theme='light'] .header:not(.sticky):not(.solid) .mobile-menu-btn,
+[data-theme='light'] .header:not(.sticky):not(.solid) .logo {
+  color: var(--text-color);
+}
+
+[data-theme='light'] .header:not(.sticky):not(.solid) .lang-toggle {
+  color: var(--text-color);
+  border-color: var(--border-color);
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.App {
+  min-height: 100vh;
+  background: var(--bg-color);
+  color: var(--text-color);
 }
 
 /* ==========================================

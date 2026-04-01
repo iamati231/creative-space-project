@@ -11,12 +11,14 @@ html {
   scroll-behavior: smooth;
   overflow-y: scroll;
   font-size: var(--font-size-base);
+  background-color: var(--bg-color);
 }
 
 body {
   font-family: var(--font-family);
   color: var(--text-color);
   background-color: var(--bg-color);
+  min-height: 100vh;
   line-height: 1.6;
   overflow-x: hidden;
   transition: background-color 0.3s ease, color 0.3s ease;
