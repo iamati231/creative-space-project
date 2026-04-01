@@ -4,7 +4,15 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import './SeoSettings.css';
 
-const SEO_FIELDS = [
+type SeoField = {
+  key: string;
+  label: string;
+  hint: string;
+  rows: number;
+  maxLength?: number;
+};
+
+const SEO_FIELDS: SeoField[] = [
   { key: 'seo.metaTitle', label: 'Meta-Titel', hint: 'Erscheint im Browser-Tab und in Suchergebnissen (50–60 Zeichen)', rows: 1, maxLength: 70 },
   { key: 'seo.metaDescription', label: 'Meta-Beschreibung', hint: 'Kurzbeschreibung in Suchmaschinen (150–160 Zeichen)', rows: 3, maxLength: 170 },
   { key: 'seo.keywords', label: 'Keywords', hint: 'Kommagetrennte Keywords (veraltet, aber einige Tools nutzen es noch)', rows: 1 },
@@ -14,10 +22,10 @@ const SEO_FIELDS = [
   { key: 'seo.canonicalUrl', label: 'Kanonische URL', hint: 'Absolute URL der Seite (vermeidet Duplicate Content)', rows: 1 },
 ];
 
-function SeoSettings() {
-  const { token } = useAuth();
-  const [settings, setSettings] = useState({});
-  const [saving, setSaving] = useState({});
+const SeoSettings: React.FC = () => {
+  const { token } = useAuth() as any;
+  const [settings, setSettings] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [robotsIndex, setRobotsIndex] = useState(true);
@@ -26,22 +34,22 @@ function SeoSettings() {
 
   const loadSettings = async () => {
     try {
-      const res = await api.getSettingsByCategory(token, 'SEO');
-      const map = {};
-      (res?.data || []).forEach(s => { map[s.key] = s.value; });
+      const res = await api.getSettingsByCategory(token, 'SEO') as any;
+      const map: Record<string, string> = {};
+      (res?.data || []).forEach((s: any) => { map[s.key] = s.value; });
       setSettings(map);
       setRobotsIndex((map['seo.robotsIndex'] ?? 'true') === 'true');
-    } catch (e) {
+    } catch {
       setMessage('Fehler beim Laden');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleChange = (key, value) => setSettings(prev => ({ ...prev, [key]: value }));
+  const handleChange = (key: string, value: string) => setSettings((prev) => ({ ...prev, [key]: value }));
 
-  const handleSave = async (key) => {
-    setSaving(prev => ({ ...prev, [key]: true }));
+  const handleSave = async (key: string) => {
+    setSaving((prev) => ({ ...prev, [key]: true }));
     try {
       await api.updateSetting(token, key, settings[key] ?? '');
       setMessage('Gespeichert');
@@ -49,13 +57,13 @@ function SeoSettings() {
     } catch {
       setMessage('Fehler beim Speichern');
     } finally {
-      setSaving(prev => ({ ...prev, [key]: false }));
+      setSaving((prev) => ({ ...prev, [key]: false }));
     }
   };
 
-  const handleRobotsToggle = async (val) => {
+  const handleRobotsToggle = async (val: boolean) => {
     setRobotsIndex(val);
-    setSaving(prev => ({ ...prev, 'seo.robotsIndex': true }));
+    setSaving((prev) => ({ ...prev, 'seo.robotsIndex': true }));
     try {
       await api.updateSetting(token, 'seo.robotsIndex', String(val));
       setMessage('Gespeichert');
@@ -63,13 +71,13 @@ function SeoSettings() {
     } catch {
       setMessage('Fehler');
     } finally {
-      setSaving(prev => ({ ...prev, 'seo.robotsIndex': false }));
+      setSaving((prev) => ({ ...prev, 'seo.robotsIndex': false }));
     }
   };
 
-  const charCount = (key, max) => {
+  const charCount = (key: string, max?: number) => {
     const len = (settings[key] || '').length;
-    return { len, over: max && len > max };
+    return { len, over: Boolean(max && len > max) };
   };
 
   if (loading) return <AdminLayout><div className="seo-page"><p>Laden...</p></div></AdminLayout>;
@@ -82,7 +90,6 @@ function SeoSettings() {
 
         {message && <div className="seo-message" data-testid="seo-message">{message}</div>}
 
-        {/* Preview card */}
         <div className="seo-section">
           <h2><i className="fas fa-search"></i> Google-Vorschau</h2>
           <div className="seo-google-preview">
@@ -107,10 +114,9 @@ function SeoSettings() {
           </div>
         </div>
 
-        {/* Fields */}
         <div className="seo-section">
           <h2><i className="fas fa-code"></i> Meta-Tags</h2>
-          {SEO_FIELDS.map(f => {
+          {SEO_FIELDS.map((f) => {
             const { len, over } = charCount(f.key, f.maxLength);
             return (
               <div key={f.key} className="seo-field" data-testid={`seo-field-${f.key}`}>
@@ -124,7 +130,7 @@ function SeoSettings() {
                   <textarea
                     rows={f.rows}
                     value={settings[f.key] || ''}
-                    onChange={e => handleChange(f.key, e.target.value)}
+                    onChange={(e) => handleChange(f.key, e.target.value)}
                     className={`seo-textarea ${over ? 'over-limit' : ''}`}
                     placeholder={f.hint}
                   />
@@ -132,7 +138,7 @@ function SeoSettings() {
                   <input
                     type="text"
                     value={settings[f.key] || ''}
-                    onChange={e => handleChange(f.key, e.target.value)}
+                    onChange={(e) => handleChange(f.key, e.target.value)}
                     className="seo-input"
                     placeholder={f.hint}
                   />
@@ -153,7 +159,6 @@ function SeoSettings() {
           })}
         </div>
 
-        {/* Robots */}
         <div className="seo-section">
           <h2><i className="fas fa-robot"></i> Suchmaschinen</h2>
           <div className="seo-robots">
@@ -165,7 +170,7 @@ function SeoSettings() {
               <input
                 type="checkbox"
                 checked={robotsIndex}
-                onChange={e => handleRobotsToggle(e.target.checked)}
+                onChange={(e) => handleRobotsToggle(e.target.checked)}
                 data-testid="robots-toggle"
               />
               <span className="seo-toggle-slider"></span>
@@ -176,6 +181,6 @@ function SeoSettings() {
       </div>
     </AdminLayout>
   );
-}
+};
 
 export default SeoSettings;

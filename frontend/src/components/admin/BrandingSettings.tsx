@@ -5,10 +5,18 @@ import { useTheme } from '../../context/ThemeContext';
 import api from '../../services/api';
 import './BrandingSettings.css';
 
+type SettingsMap = Record<string, string>;
+type ThemePreset = {
+  id: string;
+  label: string;
+  description: string;
+  values?: SettingsMap;
+};
+
 function BrandingSettings() {
   const { token } = useAuth();
   const { reload: reloadTheme, resolveAssetUrl } = useTheme();
-  const [settings, setSettings] = useState({});
+  const [settings, setSettings] = useState<SettingsMap>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -44,7 +52,7 @@ function BrandingSettings() {
     try {
       const raw = settings['branding.theme.presets'];
       const normalized = typeof raw === 'string' ? raw.replace(/^\s*"+|"+\s*$/g, '').replace(/\\"/g, '"') : raw;
-      const parsed = normalized ? JSON.parse(normalized) : [];
+      const parsed = normalized ? (JSON.parse(normalized) as ThemePreset[]) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
@@ -77,11 +85,11 @@ function BrandingSettings() {
     }
   };
 
-  const handleChange = (key, value) => {
+  const handleChange = (key: string, value: string) => {
     setSettings(prev => ({ ...prev, [key]: value }));
   };
 
-  const handleSave = async (key, explicitValue) => {
+  const handleSave = async (key: string, explicitValue?: string) => {
     setSaving(true);
     setMessage('');
     
@@ -103,7 +111,7 @@ function BrandingSettings() {
     }
   };
 
-  const handleFileUpload = async (file, type) => {
+  const handleFileUpload = async (file: File, type: 'logo' | 'favicon') => {
     const maxSize = 2 * 1024 * 1024;
     if (file.size > maxSize) {
       setMessage('❌ Datei ist zu groß (max. 2 MB)');
@@ -136,7 +144,7 @@ function BrandingSettings() {
     }
   };
 
-  const handleRemoveAsset = async (type) => {
+  const handleRemoveAsset = async (type: 'logo' | 'favicon') => {
     const key = type === 'logo' ? 'branding.logoUrl' : 'branding.faviconUrl';
     try {
       await api.deleteAssetByType(token, type);
@@ -153,7 +161,7 @@ function BrandingSettings() {
 
 
 
-  const setThemeMode = async (mode) => {
+  const setThemeMode = async (mode: 'preset' | 'custom') => {
     setSaving(true);
     setMessage('');
     try {
@@ -169,7 +177,7 @@ function BrandingSettings() {
     }
   };
 
-  const applyThemePreset = async (preset) => {
+  const applyThemePreset = async (preset: ThemePreset) => {
     if (!preset?.values) return;
 
     setSaving(true);

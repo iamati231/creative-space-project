@@ -6,12 +6,19 @@ import { useSettings } from '../../context/SettingsContext';
 import { useTheme } from '../../context/ThemeContext';
 import './AdminDashboard.css';
 
-function AdminDashboard() {
+type StatusCard = {
+  label: string;
+  status: 'ok' | 'warning';
+  details: string;
+  icon: string;
+};
+
+const AdminDashboard: React.FC = () => {
   const { t } = useTranslation();
   const { getFeatureEnabled, getContactNumber, getSetting } = useSettings();
-  const { branding } = useTheme();
+  const { branding } = useTheme() as any;
 
-  const statuses = [
+  const statuses: StatusCard[] = [
     {
       label: 'System',
       status: getSetting('site.name', '').length > 0 ? 'ok' : 'warning',
@@ -105,6 +112,6 @@ function AdminDashboard() {
       </div>
     </AdminLayout>
   );
-}
+};
 
 export default AdminDashboard;

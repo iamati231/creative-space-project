@@ -4,28 +4,28 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import './AdminLogin.css';
 
-function AdminLogin() {
+const AdminLogin: React.FC = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const { login } = useAuth() as any;
   const navigate = useNavigate();
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError('');
     setLoading(true);
 
     try {
-      const response = await api.login(username, password);
+      const response = await api.login(username, password) as any;
       if (response.success && response.data && response.data.token) {
         login(response.data.token);
         navigate('/admin/dashboard');
       } else {
         setError('Login fehlgeschlagen');
       }
-    } catch (err) {
+    } catch (err: any) {
       setError(err.message || 'Login fehlgeschlagen');
     } finally {
       setLoading(false);
@@ -68,9 +68,9 @@ function AdminLogin() {
               />
             </div>
 
-            <button 
-              type="submit" 
-              className="btn-primary" 
+            <button
+              type="submit"
+              className="btn-primary"
               disabled={loading}
               data-testid="admin-login-submit"
             >
@@ -81,6 +81,6 @@ function AdminLogin() {
       </div>
     </div>
   );
-}
+};
 
 export default AdminLogin;
