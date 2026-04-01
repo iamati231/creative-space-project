@@ -50,11 +50,29 @@ function BrandingSettings() {
   const fontSizes = ['14px', '15px', '16px', '17px', '18px', '20px'];
 
   const themePresets = useMemo(() => {
+    const mergeWithTopTemplates = (presets: ThemePreset[]) => {
+      const byId = new Map<string, ThemePreset>();
+
+      TOP_THEME_TEMPLATES.forEach((tpl) => {
+        byId.set(String(tpl.id).trim(), tpl);
+      });
+
+      presets.forEach((preset) => {
+        const id = String(preset?.id || '').trim();
+        if (!id) return;
+        byId.set(id, preset);
+      });
+
+      return Array.from(byId.values());
+    };
+
     try {
       const raw = settings['branding.theme.presets'];
       const normalized = typeof raw === 'string' ? raw.replace(/^\s*"+|"+\s*$/g, '').replace(/\\"/g, '"') : raw;
       const parsed = normalized ? (JSON.parse(normalized) as ThemePreset[]) : [];
-      return Array.isArray(parsed) && parsed.length > 0 ? parsed : TOP_THEME_TEMPLATES;
+      return Array.isArray(parsed) && parsed.length > 0
+        ? mergeWithTopTemplates(parsed)
+        : TOP_THEME_TEMPLATES;
     } catch {
       return TOP_THEME_TEMPLATES;
     }
