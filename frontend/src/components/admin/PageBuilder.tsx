@@ -224,7 +224,7 @@ function PageBuilder() {
     const nextTitle = prompt('Neuer Titel für die Sektion', source.title);
     if (!nextTitle || !nextTitle.trim()) return;
 
-    const nextCustomSections = customSections.map((s) => s.id === id ? { ...s, title: nextTitle.trim(), heading: s.heading || nextTitle.trim() } : s);
+    const nextCustomSections = customSections.map((s) => s.id === id ? { ...s, title: nextTitle.trim() } : s);
     const href = `#${id}`;
     const nextHeaderLinks = headerNavLinks.map((link) => link.href === href ? { ...link, label: nextTitle.trim() } : link);
     const nextFooterLinks = footerNavLinks.map((link) => link.href === href ? { ...link, label: nextTitle.trim() } : link);
@@ -534,7 +534,7 @@ function PageBuilder() {
                       className="setting-input"
                       value={editingSection.heading || ''}
                       onChange={(e) => updateSectionDraft(editingSection.id, { heading: e.target.value })}
-                      placeholder="Überschrift"
+                      placeholder="Überschrift (optional)"
                     />
                     <textarea
                       className="setting-textarea"

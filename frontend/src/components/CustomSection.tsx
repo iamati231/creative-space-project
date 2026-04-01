@@ -14,7 +14,7 @@ const CustomSection: React.FC<{ section: CustomSectionData }> = ({ section }) =>
   if (!section) return null;
 
   const template = section.template || 'text';
-  const heading = section.heading || section.title;
+  const heading = typeof section.heading === 'string' ? section.heading.trim() : '';
 
   return (
     <section id={section.id} className="custom-section">
@@ -23,7 +23,7 @@ const CustomSection: React.FC<{ section: CustomSectionData }> = ({ section }) =>
         <div className="custom-section-body">
           {template === 'cards' ? (
             <>
-              <h3>{heading}</h3>
+              {heading && <h3>{heading}</h3>}
               <div className="custom-cards-grid">
                 {(section.cards || []).map((card, idx) => (
                   <div className="custom-card" key={`${section.id}-card-${idx}`}>
@@ -36,7 +36,7 @@ const CustomSection: React.FC<{ section: CustomSectionData }> = ({ section }) =>
             </>
           ) : (
             <>
-              <h3>{heading}</h3>
+              {heading && <h3>{heading}</h3>}
               <p>{section.text || 'Diese Sektion kann im Page Builder bearbeitet werden.'}</p>
               {section.button?.label && (
                 <a href={section.button.href || '#contact'} className="btn btn-primary">
