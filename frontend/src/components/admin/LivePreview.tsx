@@ -38,6 +38,11 @@ const SHADOW_MAP = {
   medium: '0 10px 30px rgba(0,0,0,0.1)',
   strong: '0 20px 40px rgba(0,0,0,0.18)',
 };
+const LAYOUT_TOKEN_MAP = {
+  compact: { sectionSpacing: '80px', containerMaxWidth: '1080px', contentGap: '1.5rem', cardPadding: '2rem' },
+  comfortable: { sectionSpacing: '100px', containerMaxWidth: '1200px', contentGap: '2rem', cardPadding: '2.5rem' },
+  spacious: { sectionSpacing: '130px', containerMaxWidth: '1320px', contentGap: '2.75rem', cardPadding: '3rem' },
+};
 
 const FONT_OPTIONS = [
   { label: 'Inter', value: 'Inter, system-ui, sans-serif' },
@@ -180,6 +185,14 @@ function LivePreview() {
     applyToIframe('--brand-text-dark', textDark);
   }, [applyToIframe]);
 
+  const applyLayoutTokens = useCallback((layout) => {
+    const tokens = LAYOUT_TOKEN_MAP[layout] || LAYOUT_TOKEN_MAP.comfortable;
+    applyToIframe('--section-spacing', tokens.sectionSpacing);
+    applyToIframe('--container-max-width', tokens.containerMaxWidth);
+    applyToIframe('--content-gap', tokens.contentGap);
+    applyToIframe('--card-padding', tokens.cardPadding);
+  }, [applyToIframe]);
+
   const handleChange = (key, value) => {
     const nextSettings = { ...settings, [key]: value };
     setSettings(nextSettings);
@@ -196,6 +209,7 @@ function LivePreview() {
           iframe.contentDocument.documentElement.setAttribute('data-layout', value);
         }
       } catch {}
+      applyLayoutTokens(value);
     }
     if (key === 'branding.shadowStrength') {
       applyToIframe('--card-shadow', SHADOW_MAP[value] || SHADOW_MAP.medium);
@@ -216,6 +230,7 @@ function LivePreview() {
         applyToIframe('--card-shadow', SHADOW_MAP[value as keyof typeof SHADOW_MAP] || SHADOW_MAP.medium);
       }
     });
+    applyLayoutTokens(settings['branding.layoutVariant'] || 'comfortable');
   };
 
   const handleSave = async (key) => {
@@ -268,6 +283,7 @@ function LivePreview() {
         }
         if (key === 'branding.layoutVariant') {
           try { iframeRef.current?.contentDocument?.documentElement?.setAttribute('data-layout', value); } catch {}
+          applyLayoutTokens(value);
         }
         if (key === 'branding.shadowStrength') {
           applyToIframe('--card-shadow', SHADOW_MAP[value as keyof typeof SHADOW_MAP] || SHADOW_MAP.medium);
