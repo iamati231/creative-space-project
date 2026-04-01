@@ -459,6 +459,12 @@ function PageBuilder() {
 
                 {editingSection.template === 'cards' ? (
                   <>
+                    <input
+                      className="setting-input"
+                      value={editingSection.heading || ''}
+                      onChange={(e) => updateSectionDraft(editingSection.id, { heading: e.target.value })}
+                      placeholder="Überschrift (optional)"
+                    />
                     {(editingSection.cards || []).map((card, idx) => (
                       <div
                         key={`${editingSection.id}-${idx}`}
