@@ -114,6 +114,7 @@ function PageBuilder() {
     setSaving(true);
     try {
       await api.updateSetting(token, 'content.page.blockOrder', JSON.stringify(newBlocks));
+      await syncNavOrder(newBlocks);
       setMessage('Reihenfolge gespeichert!');
       setTimeout(() => setMessage(''), 2500);
     } catch (e) {
@@ -136,6 +137,21 @@ function PageBuilder() {
     setFooterNavLinks(footerLinks);
   };
 
+  const syncNavOrder = async (orderedBlocks) => {
+    const blockHrefs = orderedBlocks.map((b) => `#${b.id}`);
+    const reorder = (links) => {
+      const byHref = new Map(links.map((l) => [l.href, l]));
+      const ordered = blockHrefs
+        .map((href) => byHref.get(href))
+        .filter(Boolean);
+      const leftovers = links.filter((l) => !blockHrefs.includes(l.href));
+      return [...ordered, ...leftovers];
+    };
+    const nextHeader = reorder(headerNavLinks);
+    const nextFooter = reorder(footerNavLinks);
+    await saveNavLinks(nextHeader, nextFooter);
+  };
+
   const slugify = (value) => String(value || '').toLowerCase().trim().replace(/[^a-z0-9äöüß\s-]/g, '').replace(/\s+/g, '-');
 
   const addCustomSection = async () => {
@@ -148,9 +164,9 @@ function PageBuilder() {
           template: 'cards',
           heading: newSectionTitle.trim(),
           cards: [
-            { title: 'Karte 1', text: 'Beschreibung für Karte 1.' },
-            { title: 'Karte 2', text: 'Beschreibung für Karte 2.' },
-            { title: 'Karte 3', text: 'Beschreibung für Karte 3.' },
+            { title: 'Karte 1', text: 'Beschreibung für Karte 1.', image: '' },
+            { title: 'Karte 2', text: 'Beschreibung für Karte 2.', image: '' },
+            { title: 'Karte 3', text: 'Beschreibung für Karte 3.', image: '' },
           ],
         }
       : {
@@ -237,13 +253,15 @@ function PageBuilder() {
   };
 
   const updateCustomSection = async (id, updater) => {
-    const nextCustomSections = customSections.map((section) => {
-      if (section.id !== id) return section;
-      const patch = typeof updater === 'function' ? updater(section) : updater;
-      return { ...section, ...patch };
+    setCustomSections((prev) => {
+      const next = prev.map((section) => {
+        if (section.id !== id) return section;
+        const patch = typeof updater === 'function' ? updater(section) : updater;
+        return { ...section, ...patch };
+      });
+      saveCustomSections(next);
+      return next;
     });
-    setCustomSections(nextCustomSections);
-    await saveCustomSections(nextCustomSections);
   };
 
   const editingSection = customSections.find((s) => s.id === editingSectionId);
@@ -438,6 +456,16 @@ function PageBuilder() {
                           }}
                           placeholder="Kartentext"
                         />
+                        <input
+                          className="setting-input"
+                          value={card.image || ''}
+                          onChange={(e) => {
+                            const nextCards = [...(editingSection.cards || [])];
+                            nextCards[idx] = { ...nextCards[idx], image: e.target.value };
+                            updateCustomSection(editingSection.id, { cards: nextCards });
+                          }}
+                          placeholder="Bild-URL (/api/public/assets/...)"
+                        />
                         <button
                           className="pb-mini-btn danger"
                           onClick={async () => {
@@ -452,7 +480,7 @@ function PageBuilder() {
                     <button
                       className="pb-toggle-btn on"
                       onClick={async () => {
-                        const nextCards = [...(editingSection.cards || []), { title: `Karte ${(editingSection.cards || []).length + 1}`, text: 'Neue Kartenbeschreibung' }];
+                        const nextCards = [...(editingSection.cards || []), { title: `Karte ${(editingSection.cards || []).length + 1}`, text: 'Neue Kartenbeschreibung', image: '' }];
                         await updateCustomSection(editingSection.id, { cards: nextCards });
                       }}
                     >

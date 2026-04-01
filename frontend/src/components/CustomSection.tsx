@@ -6,7 +6,7 @@ type CustomSectionData = {
   template?: 'text' | 'cards';
   heading?: string;
   text?: string;
-  cards?: Array<{ title: string; text: string }>;
+  cards?: Array<{ title: string; text: string; image?: string }>;
   button?: { label: string; href: string };
 };
 
@@ -27,6 +27,7 @@ const CustomSection: React.FC<{ section: CustomSectionData }> = ({ section }) =>
               <div className="custom-cards-grid">
                 {(section.cards || []).map((card, idx) => (
                   <div className="custom-card" key={`${section.id}-card-${idx}`}>
+                    {card.image && <img src={card.image} alt={card.title || `Karte ${idx + 1}`} className="custom-card-image" />}
                     <h4>{card.title}</h4>
                     <p>{card.text}</p>
                   </div>
