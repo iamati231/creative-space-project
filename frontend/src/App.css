@@ -409,7 +409,7 @@
    6. ABOUT SECTION
 =========================================== */
 .about {
-  padding: 100px 0;
+  padding: var(--section-spacing) 0;
   background: var(--bg-color);
 }
 
@@ -449,7 +449,7 @@
   gap: 1.5rem;
   margin: 2rem 0;
   padding: 1.5rem;
-  border-radius: 20px;
+  border-radius: var(--radius-base);
   border: 1px solid var(--border-color);
 }
 
@@ -502,9 +502,9 @@
   height: auto;
   min-height: 640px;
   object-fit: cover;
-  border-radius: 24px;
+  border-radius: var(--radius-base);
   display: block;
-  box-shadow: 0 16px 30px rgba(15, 23, 42, 0.1);
+  box-shadow: var(--card-shadow);
   transition: transform 0.5s ease;
 }
 
@@ -519,11 +519,11 @@
   background: linear-gradient(135deg, var(--primary-color), #4ecdc4);
   color: white;
   padding: 1.6rem 2.2rem;
-  border-radius: 18px;
+  border-radius: var(--radius-base);
   display: flex;
   align-items: center;
   gap: 0.8rem;
-  box-shadow: 0 16px 30px rgba(74, 108, 247, 0.28);
+  box-shadow: var(--card-shadow);
   z-index: 2;
   font-weight: 600;
   font-size: 1rem;
@@ -557,7 +557,7 @@
    8. SERVICES SECTION
 =========================================== */
 .services {
-  padding: 100px 0;
+  padding: var(--section-spacing) 0;
   background: var(--card-bg);
 }
 
@@ -575,8 +575,8 @@
 .service-card {
   background: var(--bg-color);
   padding: 2.5rem;
-  border-radius: 15px;
-  box-shadow: var(--shadow-sm);
+  border-radius: var(--radius-base);
+  box-shadow: var(--card-shadow);
   transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
   border: 1px solid var(--border-color);
 }
@@ -587,7 +587,7 @@
 
 .service-card:hover {
   transform: translateY(-10px);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--card-shadow);
   border-color: var(--primary-color);
 }
 
@@ -619,7 +619,7 @@
    9. PORTFOLIO SECTION
 =========================================== */
 .portfolio {
-  padding: 100px 0;
+  padding: var(--section-spacing) 0;
   background: var(--bg-color);
 }
 
@@ -631,9 +631,9 @@
 
 .slider {
   position: relative;
-  border-radius: 15px;
+  border-radius: var(--radius-base);
   overflow: hidden;
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--card-shadow);
   height: 500px;
 }
 
@@ -760,7 +760,7 @@
    10. BLOG SECTION
 =========================================== */
 .blog {
-  padding: 100px 0;
+  padding: var(--section-spacing) 0;
   background: var(--card-bg);
 }
 
@@ -776,9 +776,9 @@
 
 .blog-card {
   background: var(--bg-color);
-  border-radius: 15px;
+  border-radius: var(--radius-base);
   overflow: hidden;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--card-shadow);
   border: 1px solid var(--border-color);
   transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
 }
@@ -789,7 +789,7 @@
 
 .blog-card:hover {
   transform: translateY(-8px);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--card-shadow);
   border-color: var(--primary-color);
 }
 
@@ -1017,7 +1017,7 @@
    11. CONTACT SECTION
 =========================================== */
 .contact {
-  padding: 100px 0;
+  padding: var(--section-spacing) 0;
   background: var(--bg-color);
 }
 
@@ -1104,8 +1104,8 @@
 .contact-form {
   background: var(--card-bg);
   padding: 2.5rem;
-  border-radius: 15px;
-  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-base);
+  box-shadow: var(--card-shadow);
   border: 1px solid var(--border-color);
   overflow: hidden;
   min-width: 0;
