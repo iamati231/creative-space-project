@@ -29,6 +29,8 @@ function PageBuilder() {
   const [newSectionTemplate, setNewSectionTemplate] = useState('text');
   const [headerNavLinks, setHeaderNavLinks] = useState([]);
   const [footerNavLinks, setFooterNavLinks] = useState([]);
+  const [editingSectionId, setEditingSectionId] = useState(null);
+  const [draggedCardIdx, setDraggedCardIdx] = useState(null);
 
   useEffect(() => {
     loadBlockOrder();
@@ -231,7 +233,20 @@ function PageBuilder() {
     await saveCustomSections(nextCustomSections);
     await saveBlockOrder(nextBlocks);
     await saveNavLinks(nextHeaderLinks, nextFooterLinks);
+    if (editingSectionId === id) setEditingSectionId(null);
   };
+
+  const updateCustomSection = async (id, updater) => {
+    const nextCustomSections = customSections.map((section) => {
+      if (section.id !== id) return section;
+      const patch = typeof updater === 'function' ? updater(section) : updater;
+      return { ...section, ...patch };
+    });
+    setCustomSections(nextCustomSections);
+    await saveCustomSections(nextCustomSections);
+  };
+
+  const editingSection = customSections.find((s) => s.id === editingSectionId);
 
   const toggleBlock = async (id) => {
     const current = blocks.find(b => b.id === id);
@@ -366,12 +381,115 @@ function PageBuilder() {
                   <div className="pb-custom-manage-item" key={section.id}>
                     <span>{section.title}</span>
                     <div>
+                      <button className="pb-mini-btn" onClick={() => setEditingSectionId(section.id)}>Bearbeiten</button>
                       <button className="pb-mini-btn" onClick={() => renameCustomSection(section.id)}>Umbenennen</button>
                       <button className="pb-mini-btn" onClick={() => duplicateCustomSection(section.id)}>Duplizieren</button>
                       <button className="pb-mini-btn danger" onClick={() => deleteCustomSection(section.id)}>Löschen</button>
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {editingSection && (
+              <div className="pb-custom-editor">
+                <div className="pb-custom-editor-head">
+                  <strong>Baukasten: {editingSection.title}</strong>
+                  <button className="pb-mini-btn" onClick={() => setEditingSectionId(null)}>Schließen</button>
+                </div>
+
+                {editingSection.template === 'cards' ? (
+                  <>
+                    {(editingSection.cards || []).map((card, idx) => (
+                      <div
+                        key={`${editingSection.id}-${idx}`}
+                        className="pb-card-editor-item"
+                        draggable
+                        onDragStart={() => setDraggedCardIdx(idx)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={async () => {
+                          if (draggedCardIdx === null || draggedCardIdx === idx) return;
+                          const nextCards = [...(editingSection.cards || [])];
+                          const [moved] = nextCards.splice(draggedCardIdx, 1);
+                          nextCards.splice(idx, 0, moved);
+                          setDraggedCardIdx(null);
+                          await updateCustomSection(editingSection.id, { cards: nextCards });
+                        }}
+                        onDragEnd={() => setDraggedCardIdx(null)}
+                      >
+                        <input
+                          className="setting-input"
+                          value={card.title || ''}
+                          onChange={(e) => {
+                            const nextCards = [...(editingSection.cards || [])];
+                            nextCards[idx] = { ...nextCards[idx], title: e.target.value };
+                            updateCustomSection(editingSection.id, { cards: nextCards });
+                          }}
+                          placeholder="Kartentitel"
+                        />
+                        <textarea
+                          className="setting-textarea"
+                          rows={2}
+                          value={card.text || ''}
+                          onChange={(e) => {
+                            const nextCards = [...(editingSection.cards || [])];
+                            nextCards[idx] = { ...nextCards[idx], text: e.target.value };
+                            updateCustomSection(editingSection.id, { cards: nextCards });
+                          }}
+                          placeholder="Kartentext"
+                        />
+                        <button
+                          className="pb-mini-btn danger"
+                          onClick={async () => {
+                            const nextCards = (editingSection.cards || []).filter((_, i) => i !== idx);
+                            await updateCustomSection(editingSection.id, { cards: nextCards });
+                          }}
+                        >
+                          Karte löschen
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      className="pb-toggle-btn on"
+                      onClick={async () => {
+                        const nextCards = [...(editingSection.cards || []), { title: `Karte ${(editingSection.cards || []).length + 1}`, text: 'Neue Kartenbeschreibung' }];
+                        await updateCustomSection(editingSection.id, { cards: nextCards });
+                      }}
+                    >
+                      <i className="fas fa-plus"></i> Karte hinzufügen
+                    </button>
+                  </>
+                ) : (
+                  <div className="pb-card-editor-item">
+                    <input
+                      className="setting-input"
+                      value={editingSection.heading || ''}
+                      onChange={(e) => updateCustomSection(editingSection.id, { heading: e.target.value })}
+                      placeholder="Überschrift"
+                    />
+                    <textarea
+                      className="setting-textarea"
+                      rows={4}
+                      value={editingSection.text || ''}
+                      onChange={(e) => updateCustomSection(editingSection.id, { text: e.target.value })}
+                      placeholder="Textinhalt"
+                    />
+                    <div className="pb-create-section">
+                      <input
+                        className="setting-input"
+                        value={editingSection.button?.label || ''}
+                        onChange={(e) => updateCustomSection(editingSection.id, { button: { ...(editingSection.button || {}), label: e.target.value } })}
+                        placeholder="Button Label"
+                      />
+                      <input
+                        className="setting-input"
+                        value={editingSection.button?.href || '#contact'}
+                        onChange={(e) => updateCustomSection(editingSection.id, { button: { ...(editingSection.button || {}), href: e.target.value } })}
+                        placeholder="#contact"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
