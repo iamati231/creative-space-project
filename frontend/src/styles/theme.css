@@ -40,10 +40,10 @@
 }
 
 [data-theme='light'] {
-  --bg-color: #ffffff;
-  --card-bg: #ffffff;
-  --text-color: #1e293b;
-  --text-muted: #475569;
+  --bg-color: var(--brand-bg-light);
+  --card-bg: var(--brand-surface-light);
+  --text-color: var(--brand-text-light);
+  --text-muted: color-mix(in srgb, var(--brand-text-light) 70%, #94a3b8);
   --border-color: #e2e8f0;
   color-scheme: light;
 }

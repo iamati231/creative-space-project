@@ -16,9 +16,6 @@ const CSS_VARS = {
   'branding.primaryColor': '--primary-color',
   'branding.secondaryColor': '--secondary-color',
   'branding.accentColor': '--accent-color',
-  'branding.backgroundColor': '--brand-bg-light',
-  'branding.surfaceColor': '--brand-surface-light',
-  'branding.textColor': '--brand-text-light',
   'branding.fontFamily': '--font-family',
   'branding.fontHeading': '--font-heading',
   'branding.fontSizeBase': '--font-size-base',
@@ -34,6 +31,7 @@ const CSS_VARS = {
   'branding.contentGap': '--content-gap',
   'branding.cardPadding': '--card-padding',
 };
+const COLOR_KEYS = new Set(['branding.backgroundColor', 'branding.surfaceColor', 'branding.textColor']);
 
 const SHADOW_MAP = {
   soft: '0 2px 8px rgba(0,0,0,0.06)',
@@ -109,10 +107,86 @@ function LivePreview() {
     } catch (e) {}
   }, []);
 
+  const normalizeHex = (value, fallback) => {
+    const raw = String(value || '').trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(raw)) return raw.toLowerCase();
+    if (/^#[0-9a-fA-F]{3}$/.test(raw)) {
+      return `#${raw[1]}${raw[1]}${raw[2]}${raw[2]}${raw[3]}${raw[3]}`.toLowerCase();
+    }
+    return fallback;
+  };
+
+  const hexToRgb = (hex) => {
+    const normalized = normalizeHex(hex, '#000000');
+    const num = parseInt(normalized.slice(1), 16);
+    return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+  };
+
+  const rgbToHex = ({ r, g, b }) => {
+    const toHex = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+  };
+
+  const mixHex = (hexA, hexB, ratio) => {
+    const a = hexToRgb(hexA);
+    const b = hexToRgb(hexB);
+    const t = Math.max(0, Math.min(1, ratio));
+    return rgbToHex({
+      r: a.r + (b.r - a.r) * t,
+      g: a.g + (b.g - a.g) * t,
+      b: a.b + (b.b - a.b) * t,
+    });
+  };
+
+  const luminance = (hex) => {
+    const { r, g, b } = hexToRgb(hex);
+    const lin = [r, g, b].map((c) => {
+      const v = c / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  };
+
+  const contrast = (a, b) => {
+    const la = luminance(a);
+    const lb = luminance(b);
+    const hi = Math.max(la, lb);
+    const lo = Math.min(la, lb);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+
+  const ensureReadableText = (bg, preferred) => {
+    const pref = normalizeHex(preferred, '#0f172a');
+    if (contrast(bg, pref) >= 4.5) return pref;
+    const white = '#f8fafc';
+    const dark = '#0f172a';
+    return contrast(bg, white) >= contrast(bg, dark) ? white : dark;
+  };
+
+  const applyThemeColorSet = useCallback((nextSettings) => {
+    const bgLight = normalizeHex(nextSettings['branding.backgroundColor'], '#f8fafc');
+    const bgDark = mixHex(bgLight, '#020617', 0.2);
+    const surfaceLight = normalizeHex(nextSettings['branding.surfaceColor'], '#ffffff');
+    const surfaceDark = mixHex(surfaceLight, '#0f172a', 0.22);
+    const textPreferred = normalizeHex(nextSettings['branding.textColor'], '#0f172a');
+    const textLight = ensureReadableText(bgLight, textPreferred);
+    const textDark = ensureReadableText(bgDark, textPreferred);
+
+    applyToIframe('--brand-bg-light', bgLight);
+    applyToIframe('--brand-bg-dark', bgDark);
+    applyToIframe('--brand-surface-light', surfaceLight);
+    applyToIframe('--brand-surface-dark', surfaceDark);
+    applyToIframe('--brand-text-light', textLight);
+    applyToIframe('--brand-text-dark', textDark);
+  }, [applyToIframe]);
+
   const handleChange = (key, value) => {
-    setSettings(prev => ({ ...prev, [key]: value }));
+    const nextSettings = { ...settings, [key]: value };
+    setSettings(nextSettings);
     pendingRef.current[key] = value;
-    if (CSS_VARS[key]) {
+    if (COLOR_KEYS.has(key)) {
+      applyThemeColorSet(nextSettings);
+    } else if (CSS_VARS[key]) {
       applyToIframe(CSS_VARS[key], value);
     }
     if (key === 'branding.layoutVariant') {
@@ -130,8 +204,10 @@ function LivePreview() {
 
   const handleIframeLoad = () => {
     setIframeLoaded(true);
+    applyThemeColorSet(settings);
     // Apply all current settings to iframe
     Object.entries(settings).forEach(([key, value]) => {
+      if (COLOR_KEYS.has(key)) return;
       if (CSS_VARS[key]) applyToIframe(CSS_VARS[key], value);
       if (key === 'branding.layoutVariant') {
         try { iframeRef.current?.contentDocument?.documentElement?.setAttribute('data-layout', value); } catch {}
@@ -185,7 +261,11 @@ function LivePreview() {
       setSettings(prev => ({ ...prev, ...updates }));
       Object.entries(updates).forEach(([key, value]) => {
         pendingRef.current[key] = value;
-        if (CSS_VARS[key]) applyToIframe(CSS_VARS[key], value);
+        if (COLOR_KEYS.has(key)) {
+          applyThemeColorSet({ ...settings, ...updates });
+        } else if (CSS_VARS[key]) {
+          applyToIframe(CSS_VARS[key], value);
+        }
         if (key === 'branding.layoutVariant') {
           try { iframeRef.current?.contentDocument?.documentElement?.setAttribute('data-layout', value); } catch {}
         }
