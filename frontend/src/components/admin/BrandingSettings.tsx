@@ -50,11 +50,29 @@ function BrandingSettings() {
   const fontSizes = ['14px', '15px', '16px', '17px', '18px', '20px'];
 
   const themePresets = useMemo(() => {
+    const mergeWithTopTemplates = (presets: ThemePreset[]) => {
+      const byId = new Map<string, ThemePreset>();
+
+      TOP_THEME_TEMPLATES.forEach((tpl) => {
+        byId.set(String(tpl.id).trim(), tpl);
+      });
+
+      presets.forEach((preset) => {
+        const id = String(preset?.id || '').trim();
+        if (!id) return;
+        byId.set(id, preset);
+      });
+
+      return Array.from(byId.values());
+    };
+
     try {
       const raw = settings['branding.theme.presets'];
       const normalized = typeof raw === 'string' ? raw.replace(/^\s*"+|"+\s*$/g, '').replace(/\\"/g, '"') : raw;
       const parsed = normalized ? (JSON.parse(normalized) as ThemePreset[]) : [];
-      return Array.isArray(parsed) && parsed.length > 0 ? parsed : TOP_THEME_TEMPLATES;
+      return Array.isArray(parsed) && parsed.length > 0
+        ? mergeWithTopTemplates(parsed)
+        : TOP_THEME_TEMPLATES;
     } catch {
       return TOP_THEME_TEMPLATES;
     }
@@ -218,17 +236,17 @@ function BrandingSettings() {
   }
 
   const isCustomMode = (settings['branding.theme.mode'] || 'preset') === 'custom';
+  const mediaOnlyMode = true;
 
   return (
     <AdminLayout>
       <div className="branding-page">
         <h1>Branding</h1>
-        <p className="page-subtitle">Logo, Farben und Design-Einstellungen</p>
+        <p className="page-subtitle">Logo- und Favicon-Einstellungen</p>
 
         {message && <div className="save-message">{message}</div>}
-
-
-
+        {!mediaOnlyMode && (
+        <>
         <div className="settings-section">
           <h2><i className="fas fa-adjust"></i> Theme-Modus</h2>
           <div className="theme-mode-switch">
@@ -334,6 +352,51 @@ function BrandingSettings() {
           </div>
 
           <div className="form-group">
+            <label>Container-Breite</label>
+            <div className="field-with-action">
+              <select
+                value={settings['branding.containerMaxWidth'] || '1200px'}
+                onChange={(e) => handleChange('branding.containerMaxWidth', e.target.value)}
+              >
+                {['960px', '1080px', '1200px', '1280px', '1440px'].map(v => (
+                  <option key={v} value={v}>{v}</option>
+                ))}
+              </select>
+              <button onClick={() => handleSave('branding.containerMaxWidth')} className="btn-save field-save-btn" disabled={saving}>Speichern</button>
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label>Content-Abstand</label>
+            <div className="field-with-action">
+              <select
+                value={settings['branding.contentGap'] || '2rem'}
+                onChange={(e) => handleChange('branding.contentGap', e.target.value)}
+              >
+                {['1rem', '1.5rem', '2rem', '2.5rem', '3rem'].map(v => (
+                  <option key={v} value={v}>{v}</option>
+                ))}
+              </select>
+              <button onClick={() => handleSave('branding.contentGap')} className="btn-save field-save-btn" disabled={saving}>Speichern</button>
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label>Card-Padding</label>
+            <div className="field-with-action">
+              <select
+                value={settings['branding.cardPadding'] || '2.5rem'}
+                onChange={(e) => handleChange('branding.cardPadding', e.target.value)}
+              >
+                {['1.5rem', '2rem', '2.5rem', '3rem'].map(v => (
+                  <option key={v} value={v}>{v}</option>
+                ))}
+              </select>
+              <button onClick={() => handleSave('branding.cardPadding')} className="btn-save field-save-btn" disabled={saving}>Speichern</button>
+            </div>
+          </div>
+
+          <div className="form-group">
             <label>Ecken-Rundung (Border Radius)</label>
             <div className="dt-radius-options">
               {[
@@ -378,6 +441,8 @@ function BrandingSettings() {
             </div>
           </div>
         </div>
+        )}
+        </>
         )}
 
         {/* Logo Upload */}
@@ -532,7 +597,7 @@ function BrandingSettings() {
           </div>
         </div>
 
-        {isCustomMode && (<>
+        {!mediaOnlyMode && isCustomMode && (<>
         {/* Farben */}
         <div className="settings-section">
           <h2><i className="fas fa-palette"></i> Farben</h2>

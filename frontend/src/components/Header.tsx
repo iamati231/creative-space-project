@@ -13,8 +13,13 @@ const Header: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { brand, navLinks = [] } = content.header || {};
+  const blockVisibility = Array.isArray(content.blockOrder)
+    ? Object.fromEntries(content.blockOrder.map((b: any) => [b.id, b.enabled !== false]))
+    : {};
 
   const visibleNavLinks = navLinks.filter((link: any) => {
+    const sectionId = String(link.href || '').replace('#', '');
+    if (sectionId && blockVisibility[sectionId] === false) return false;
     if (link.href === '#blog') return getFeatureEnabled('feature.blog.enabled', true);
     if (link.href === '#portfolio') return getFeatureEnabled('feature.portfolio.enabled', true);
     return true;

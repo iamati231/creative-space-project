@@ -187,6 +187,7 @@ const content = {
     ],
     copyright: `© ${new Date().getFullYear()} CreativeSpace. Alle Rechte vorbehalten.`,
   },
+  customSections: [],
 };
 
 export default content;

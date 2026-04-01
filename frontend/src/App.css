@@ -8,13 +8,12 @@
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Montserrat:wght@400;500;600;700&display=swap');
 @import './styles/theme.css';
 @import './styles/base.css';
-@import './styles/sections/about.css';
 
 /* ==========================================
    3. HEADER + NAVIGATION
 =========================================== */
 .header {
-  padding: 1.2rem 0;
+  padding: var(--spacing-header) 0;
   position: fixed;
   width: 100%;
   top: 0;
@@ -249,21 +248,46 @@
   color: var(--primary-color);
 }
 
-/* Header transparent auf Hero */
-.header:not(.sticky):not(.solid) .nav ul li a { color: white; }
-.header:not(.sticky):not(.solid) .nav ul li a:hover { color: var(--secondary-color); }
-.header:not(.sticky):not(.solid) .mobile-menu-btn { color: white; }
-.header:not(.sticky):not(.solid) .dark-mode-btn { border-color: rgba(255,255,255,0.5); color: white; }
-.header:not(.sticky):not(.solid) .dark-mode-btn:hover { border-color: white; color: white; }
-.header:not(.sticky):not(.solid) .logo { color: white; }
-.header:not(.sticky):not(.solid) .lang-toggle {
+/* Header transparent auf Hero (nur Dark Mode) */
+[data-theme='dark'] .header:not(.sticky):not(.solid) .nav ul li a { color: white; }
+[data-theme='dark'] .header:not(.sticky):not(.solid) .nav ul li a:hover { color: var(--secondary-color); }
+[data-theme='dark'] .header:not(.sticky):not(.solid) .mobile-menu-btn { color: white; }
+[data-theme='dark'] .header:not(.sticky):not(.solid) .dark-mode-btn { border-color: rgba(255,255,255,0.5); color: white; }
+[data-theme='dark'] .header:not(.sticky):not(.solid) .dark-mode-btn:hover { border-color: white; color: white; }
+[data-theme='dark'] .header:not(.sticky):not(.solid) .logo { color: white; }
+[data-theme='dark'] .header:not(.sticky):not(.solid) .lang-toggle {
   color: white;
   border-color: rgba(255,255,255,0.5);
   background: rgba(255,255,255,0.1);
 }
-.header:not(.sticky):not(.solid) .lang-toggle:hover {
+[data-theme='dark'] .header:not(.sticky):not(.solid) .lang-toggle:hover {
   border-color: white;
   background: rgba(255,255,255,0.2);
+}
+
+/* Light Mode: Navigation auch auf Hero jederzeit lesbar */
+[data-theme='light'] .header:not(.sticky):not(.solid) {
+  background-color: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+  backdrop-filter: blur(8px);
+}
+
+[data-theme='light'] .header:not(.sticky):not(.solid) .nav ul li a,
+[data-theme='light'] .header:not(.sticky):not(.solid) .mobile-menu-btn,
+[data-theme='light'] .header:not(.sticky):not(.solid) .logo {
+  color: var(--text-color);
+}
+
+[data-theme='light'] .header:not(.sticky):not(.solid) .lang-toggle {
+  color: var(--text-color);
+  border-color: var(--border-color);
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.App {
+  min-height: 100vh;
+  background: var(--bg-color);
+  color: var(--text-color);
 }
 
 /* ==========================================
@@ -382,10 +406,158 @@
 }
 
 /* ==========================================
+   6. ABOUT SECTION
+=========================================== */
+.about {
+  padding: var(--spacing-about) 0;
+  background: var(--bg-color);
+}
+
+.about-content {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--content-gap) * 1.5);
+  align-items: center;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.about .section-title {
+  margin-bottom: 2.2rem;
+}
+
+.about-text h3 {
+  font-size: 2.1rem;
+  color: var(--primary-color);
+  margin-bottom: 1.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.about-text p {
+  color: var(--text-muted);
+  margin-bottom: 2rem;
+  line-height: 1.6;
+  font-size: 1.05rem;
+  max-width: 95%;
+}
+
+.about-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin: 2rem 0;
+  padding: 1.5rem;
+  border-radius: var(--radius-base);
+  border: 1px solid var(--border-color);
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: auto;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+}
+
+.about-text .btn {
+  display: inline-flex;
+  width: auto;
+  min-width: 260px;
+  padding: 1.25rem 2rem;
+  border-radius: 999px;
+  justify-content: center;
+}
+
+.stat-value,
+.stat-number {
+  font-size: 2rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1;
+  margin-bottom: 0.3rem;
+}
+
+.stat-label {
+  font-size: 1rem;
+  color: var(--text-muted);
+  text-align: center;
+  font-weight: 500;
+}
+
+.about-image {
+  position: relative;
+}
+
+.about-image img,
+.about-image-main {
+  width: 100%;
+  height: auto;
+  min-height: 640px;
+  object-fit: cover;
+  border-radius: var(--radius-base);
+  display: block;
+  box-shadow: var(--card-shadow);
+  transition: transform 0.5s ease;
+}
+
+.about-image:hover img {
+  transform: scale(1.02);
+}
+
+.about-badge {
+  position: absolute;
+  bottom: -24px;
+  right: -24px;
+  background: linear-gradient(135deg, var(--primary-color), #4ecdc4);
+  color: white;
+  padding: 1.6rem 2.2rem;
+  border-radius: var(--radius-base);
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  box-shadow: var(--card-shadow);
+  z-index: 2;
+  font-weight: 600;
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.badge-number {
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1;
+  color: white;
+}
+
+.badge-text {
+  font-size: 0.75rem;
+  text-align: center;
+  line-height: 1.3;
+  margin-top: 0.3rem;
+  color: white;
+}
+
+.about-text,
+.about-image,
+.about-image-main {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* ==========================================
    8. SERVICES SECTION
 =========================================== */
 .services {
-  padding: 100px 0;
+  padding: var(--spacing-services) 0;
   background: var(--card-bg);
 }
 
@@ -397,14 +569,14 @@
 .services-container {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 2rem;
+  gap: var(--content-gap);
 }
 
 .service-card {
   background: var(--bg-color);
-  padding: 2.5rem;
-  border-radius: 15px;
-  box-shadow: var(--shadow-sm);
+  padding: var(--card-padding);
+  border-radius: var(--radius-base);
+  box-shadow: var(--card-shadow);
   transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
   border: 1px solid var(--border-color);
 }
@@ -415,7 +587,7 @@
 
 .service-card:hover {
   transform: translateY(-10px);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--card-shadow);
   border-color: var(--primary-color);
 }
 
@@ -447,7 +619,7 @@
    9. PORTFOLIO SECTION
 =========================================== */
 .portfolio {
-  padding: 100px 0;
+  padding: var(--spacing-portfolio) 0;
   background: var(--bg-color);
 }
 
@@ -459,9 +631,9 @@
 
 .slider {
   position: relative;
-  border-radius: 15px;
+  border-radius: var(--radius-base);
   overflow: hidden;
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--card-shadow);
   height: 500px;
 }
 
@@ -588,7 +760,7 @@
    10. BLOG SECTION
 =========================================== */
 .blog {
-  padding: 100px 0;
+  padding: var(--spacing-blog) 0;
   background: var(--card-bg);
 }
 
@@ -599,14 +771,14 @@
 .blog-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 2.5rem;
+  gap: var(--content-gap);
 }
 
 .blog-card {
   background: var(--bg-color);
-  border-radius: 15px;
+  border-radius: var(--radius-base);
   overflow: hidden;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--card-shadow);
   border: 1px solid var(--border-color);
   transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
 }
@@ -617,7 +789,7 @@
 
 .blog-card:hover {
   transform: translateY(-8px);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--card-shadow);
   border-color: var(--primary-color);
 }
 
@@ -845,14 +1017,38 @@
    11. CONTACT SECTION
 =========================================== */
 .contact {
-  padding: 100px 0;
+  padding: var(--spacing-contact) 0;
   background: var(--bg-color);
+}
+
+.custom-section {
+  padding: var(--section-spacing) 0;
+  background: var(--card-bg);
+}
+
+.custom-section-body h3 {
+  margin-bottom: 1rem;
+  color: var(--primary-color);
+}
+
+.custom-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--content-gap);
+}
+
+.custom-card {
+  background: var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-base);
+  box-shadow: var(--card-shadow);
+  padding: var(--card-padding);
 }
 
 .contact-content {
   display: grid;
   grid-template-columns: 1fr 1.2fr;
-  gap: 4rem;
+  gap: calc(var(--content-gap) * 2);
   align-items: start;
 }
 
@@ -931,9 +1127,9 @@
 
 .contact-form {
   background: var(--card-bg);
-  padding: 2.5rem;
-  border-radius: 15px;
-  box-shadow: var(--shadow-md);
+  padding: var(--card-padding);
+  border-radius: var(--radius-base);
+  box-shadow: var(--card-shadow);
   border: 1px solid var(--border-color);
   overflow: hidden;
   min-width: 0;
@@ -1506,5 +1702,5 @@ footer {
   font-size: 1.8rem;
   font-weight: 700;
   line-height: 1;
-  color: inherit;
+  color: var(--primary-color);
 }

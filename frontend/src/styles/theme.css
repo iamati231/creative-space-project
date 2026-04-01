@@ -1,5 +1,5 @@
 :root {
-  --brand-bg-light: #f8fafc;
+  --brand-bg-light: #ffffff;
   --brand-bg-dark: #0f172a;
   --brand-surface-light: #ffffff;
   --brand-surface-dark: #1e293b;
@@ -12,6 +12,15 @@
   --font-heading: 'Montserrat', sans-serif;
   --font-size-base: 16px;
   --section-spacing: 100px;
+  --spacing-header: 1.2rem;
+  --spacing-about: var(--section-spacing);
+  --spacing-services: var(--section-spacing);
+  --spacing-portfolio: var(--section-spacing);
+  --spacing-blog: var(--section-spacing);
+  --spacing-contact: var(--section-spacing);
+  --container-max-width: 1200px;
+  --content-gap: 2rem;
+  --card-padding: 2.5rem;
   --radius-base: 15px;
   --card-shadow: 0 10px 30px rgba(0,0,0,0.1);
   --dark-color: #1e293b;
@@ -28,6 +37,15 @@
   --shadow-md: 0 10px 30px rgba(0,0,0,0.1);
   --shadow-lg: 0 20px 40px rgba(0,0,0,0.12);
   --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+[data-theme='light'] {
+  --bg-color: #ffffff;
+  --card-bg: #ffffff;
+  --text-color: #1e293b;
+  --text-muted: #475569;
+  --border-color: #e2e8f0;
+  color-scheme: light;
 }
 
 [data-theme='dark'] {
@@ -112,8 +130,21 @@
 
 :root[data-layout='compact'] {
   --section-spacing: 80px;
+  --container-max-width: 1080px;
+  --content-gap: 1.5rem;
+  --card-padding: 2rem;
+}
+
+:root[data-layout='comfortable'] {
+  --section-spacing: 100px;
+  --container-max-width: 1200px;
+  --content-gap: 2rem;
+  --card-padding: 2.5rem;
 }
 
 :root[data-layout='spacious'] {
   --section-spacing: 130px;
+  --container-max-width: 1320px;
+  --content-gap: 2.75rem;
+  --card-padding: 3rem;
 }
