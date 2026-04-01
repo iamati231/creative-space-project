@@ -5,10 +5,10 @@ const SettingsContext = createContext({
   settings: {},
   uiSettings: {},
   loading: true,
-  getSetting: () => '',
-  getUiSetting: () => '',
-  getFeatureEnabled: () => false,
-  getContactNumber: (_, fallback = 0) => fallback,
+  getSetting: (_key, fallback = '') => fallback,
+  getUiSetting: (_category, _key, fallback = '') => fallback,
+  getFeatureEnabled: (_key, fallback = false) => fallback,
+  getContactNumber: (_key, fallback = 0) => fallback,
   reload: async () => {},
 });
 
