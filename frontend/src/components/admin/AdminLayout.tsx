@@ -32,6 +32,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
     { to: '/admin/contacts', icon: 'fas fa-inbox', label: 'Kontakt Inbox', testId: 'admin-nav-contacts' },
     { to: '/admin/media', icon: 'fas fa-photo-video', label: 'Media Library', testId: 'admin-nav-media' },
     { to: '/admin/audit', icon: 'fas fa-clipboard-list', label: 'Audit Log', testId: 'admin-nav-audit' },
+    { to: '/admin/users', icon: 'fas fa-users', label: 'Benutzer', testId: 'admin-nav-users' },
   ]), [t]);
 
   const editorTools: NavItem[] = [

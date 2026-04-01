@@ -272,6 +272,51 @@ const api = {
     return { blob, filename };
   },
 
+  // ── User Management API ───────────────────────────────────────────────────
+
+  getUsers: async (token) => {
+    const response = await fetch(`${API_BASE}/admin/users`, {
+      headers: authHeaders(token),
+    });
+    if (!response.ok) throw new Error('Benutzer laden fehlgeschlagen');
+    return response.json();
+  },
+
+  createUser: async (token, data) => {
+    const response = await fetch(`${API_BASE}/admin/users`, {
+      method: 'POST',
+      headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return response.json();
+  },
+
+  updateUser: async (token, id, data) => {
+    const response = await fetch(`${API_BASE}/admin/users/${id}`, {
+      method: 'PUT',
+      headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return response.json();
+  },
+
+  changeUserPassword: async (token, id, newPassword) => {
+    const response = await fetch(`${API_BASE}/admin/users/${id}/password`, {
+      method: 'PUT',
+      headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ newPassword }),
+    });
+    return response.json();
+  },
+
+  deleteUser: async (token, id) => {
+    const response = await fetch(`${API_BASE}/admin/users/${id}`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+    });
+    return response.json();
+  },
+
   // Admin: Auto-translate with DeepL
   autoTranslate: async (token, data) => {
     const response = await fetch(`${API_BASE}/admin/translations/auto-translate`, {
