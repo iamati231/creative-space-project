@@ -95,10 +95,10 @@ public class SettingsSeeder implements CommandLineRunner {
         init("branding.primaryColor",     "#6366f1", "BRANDING", "Primärfarbe (Buttons, Links, Highlights)");
         init("branding.secondaryColor",   "#8b5cf6", "BRANDING", "Sekundärfarbe (Akzente, Hover-Effekte)");
         init("branding.accentColor",      "#ec4899", "BRANDING", "Akzentfarbe (CTAs, besondere Elemente)");
-        init("branding.backgroundColor",  "#0f172a", "BRANDING", "Hintergrundfarbe (dunkel)");
-        init("branding.surfaceColor",     "#1e293b", "BRANDING", "Oberflächen-Farbe (Cards, Panels)");
-        init("branding.textColor",        "#f1f5f9", "BRANDING", "Textfarbe (hell)");
-        init("branding.textMutedColor",   "#94a3b8", "BRANDING", "Gedämpfte Textfarbe (Sekundärtext)");
+        init("branding.backgroundColor",  "#F8FAFC", "BRANDING", "Hintergrundfarbe");
+        init("branding.surfaceColor",     "#FFFFFF", "BRANDING", "Oberflächen-Farbe (Cards, Panels)");
+        init("branding.textColor",        "#0F172A", "BRANDING", "Textfarbe");
+        init("branding.textMutedColor",   "#475569", "BRANDING", "Gedämpfte Textfarbe (Sekundärtext)");
 
         // Typografie
         init("branding.fontFamily",       "Inter, system-ui, sans-serif", "BRANDING", "Haupt-Schriftart");
@@ -108,11 +108,11 @@ public class SettingsSeeder implements CommandLineRunner {
         init("branding.layoutVariant", "comfortable", "BRANDING", "Layout-Variante: comfortable | compact | spacious");
         init("branding.sectionSpacing", "100px", "BRANDING", "Vertikaler Abschnittsabstand");
         init("branding.headerSpacing", "1.2rem", "BRANDING", "Header Padding oben/unten");
-        init("branding.aboutSpacing", "100px", "BRANDING", "Abschnittsabstand für About");
-        init("branding.servicesSpacing", "100px", "BRANDING", "Abschnittsabstand für Services");
-        init("branding.portfolioSpacing", "100px", "BRANDING", "Abschnittsabstand für Portfolio");
-        init("branding.blogSpacing", "100px", "BRANDING", "Abschnittsabstand für Blog");
-        init("branding.contactSpacing", "100px", "BRANDING", "Abschnittsabstand für Kontakt");
+        init("branding.aboutSpacing", "var(--section-spacing)", "BRANDING", "Abschnittsabstand für About");
+        init("branding.servicesSpacing", "var(--section-spacing)", "BRANDING", "Abschnittsabstand für Services");
+        init("branding.portfolioSpacing", "var(--section-spacing)", "BRANDING", "Abschnittsabstand für Portfolio");
+        init("branding.blogSpacing", "var(--section-spacing)", "BRANDING", "Abschnittsabstand für Blog");
+        init("branding.contactSpacing", "var(--section-spacing)", "BRANDING", "Abschnittsabstand für Kontakt");
         init("branding.containerMaxWidth", "1200px", "BRANDING", "Maximale Container-Breite");
         init("branding.contentGap", "2rem", "BRANDING", "Abstand zwischen Content-Elementen");
         init("branding.cardPadding", "2.5rem", "BRANDING", "Standard Innenabstand für Cards");

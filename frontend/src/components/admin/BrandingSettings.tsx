@@ -236,17 +236,17 @@ function BrandingSettings() {
   }
 
   const isCustomMode = (settings['branding.theme.mode'] || 'preset') === 'custom';
+  const mediaOnlyMode = true;
 
   return (
     <AdminLayout>
       <div className="branding-page">
         <h1>Branding</h1>
-        <p className="page-subtitle">Logo, Farben und Design-Einstellungen</p>
+        <p className="page-subtitle">Logo- und Favicon-Einstellungen</p>
 
         {message && <div className="save-message">{message}</div>}
-
-
-
+        {!mediaOnlyMode && (
+        <>
         <div className="settings-section">
           <h2><i className="fas fa-adjust"></i> Theme-Modus</h2>
           <div className="theme-mode-switch">
@@ -442,6 +442,8 @@ function BrandingSettings() {
           </div>
         </div>
         )}
+        </>
+        )}
 
         {/* Logo Upload */}
         <div className="settings-section">
@@ -595,7 +597,7 @@ function BrandingSettings() {
           </div>
         </div>
 
-        {isCustomMode && (<>
+        {!mediaOnlyMode && isCustomMode && (<>
         {/* Farben */}
         <div className="settings-section">
           <h2><i className="fas fa-palette"></i> Farben</h2>

@@ -34,82 +34,83 @@ export function ThemeProvider({ children }) {
 
   const applyTheme = (brandingData) => {
     const root = document.documentElement;
+    const themed = { ...brandingData, ...resolveActivePresetValues(brandingData) };
 
-    if (brandingData['branding.primaryColor']) root.style.setProperty('--primary-color', brandingData['branding.primaryColor']);
-    if (brandingData['branding.secondaryColor']) root.style.setProperty('--secondary-color', brandingData['branding.secondaryColor']);
-    if (brandingData['branding.accentColor']) root.style.setProperty('--accent-color', brandingData['branding.accentColor']);
-    if (brandingData['branding.backgroundColor']) {
-      root.style.setProperty('--brand-bg-light', brandingData['branding.backgroundColor']);
-      root.style.setProperty('--brand-bg-dark', `color-mix(in srgb, ${brandingData['branding.backgroundColor']} 20%, #020617)`);
+    if (themed['branding.primaryColor']) root.style.setProperty('--primary-color', themed['branding.primaryColor']);
+    if (themed['branding.secondaryColor']) root.style.setProperty('--secondary-color', themed['branding.secondaryColor']);
+    if (themed['branding.accentColor']) root.style.setProperty('--accent-color', themed['branding.accentColor']);
+    if (themed['branding.backgroundColor']) {
+      root.style.setProperty('--brand-bg-light', themed['branding.backgroundColor']);
+      root.style.setProperty('--brand-bg-dark', `color-mix(in srgb, ${themed['branding.backgroundColor']} 20%, #020617)`);
     }
-    if (brandingData['branding.surfaceColor']) {
-      root.style.setProperty('--brand-surface-light', brandingData['branding.surfaceColor']);
-      root.style.setProperty('--brand-surface-dark', `color-mix(in srgb, ${brandingData['branding.surfaceColor']} 22%, #0f172a)`);
+    if (themed['branding.surfaceColor']) {
+      root.style.setProperty('--brand-surface-light', themed['branding.surfaceColor']);
+      root.style.setProperty('--brand-surface-dark', `color-mix(in srgb, ${themed['branding.surfaceColor']} 22%, #0f172a)`);
     }
-    if (brandingData['branding.textColor']) {
-      root.style.setProperty('--brand-text-light', brandingData['branding.textColor']);
-      root.style.setProperty('--brand-text-dark', `color-mix(in srgb, ${brandingData['branding.textColor']} 15%, #f8fafc)`);
-    }
-
-    if (brandingData['branding.fontFamily']) {
-      ensureGoogleFontLoaded(brandingData['branding.fontFamily']);
-      root.style.setProperty('--font-family', brandingData['branding.fontFamily']);
-    }
-    if (brandingData['branding.fontHeading']) {
-      ensureGoogleFontLoaded(brandingData['branding.fontHeading']);
-      root.style.setProperty('--font-heading', brandingData['branding.fontHeading']);
-    }
-    if (brandingData['branding.fontSizeBase']) {
-      root.style.setProperty('--font-size-base', brandingData['branding.fontSizeBase']);
+    if (themed['branding.textColor']) {
+      root.style.setProperty('--brand-text-light', themed['branding.textColor']);
+      root.style.setProperty('--brand-text-dark', `color-mix(in srgb, ${themed['branding.textColor']} 15%, #f8fafc)`);
     }
 
-    if (brandingData['branding.layoutVariant']) {
-      root.setAttribute('data-layout', brandingData['branding.layoutVariant']);
+    if (themed['branding.fontFamily']) {
+      ensureGoogleFontLoaded(themed['branding.fontFamily']);
+      root.style.setProperty('--font-family', themed['branding.fontFamily']);
+    }
+    if (themed['branding.fontHeading']) {
+      ensureGoogleFontLoaded(themed['branding.fontHeading']);
+      root.style.setProperty('--font-heading', themed['branding.fontHeading']);
+    }
+    if (themed['branding.fontSizeBase']) {
+      root.style.setProperty('--font-size-base', themed['branding.fontSizeBase']);
     }
 
-    if (brandingData['branding.sectionSpacing']) {
-      root.style.setProperty('--section-spacing', brandingData['branding.sectionSpacing']);
-    }
-    if (brandingData['branding.headerSpacing']) {
-      root.style.setProperty('--spacing-header', brandingData['branding.headerSpacing']);
-    }
-    if (brandingData['branding.aboutSpacing']) {
-      root.style.setProperty('--spacing-about', brandingData['branding.aboutSpacing']);
-    }
-    if (brandingData['branding.servicesSpacing']) {
-      root.style.setProperty('--spacing-services', brandingData['branding.servicesSpacing']);
-    }
-    if (brandingData['branding.portfolioSpacing']) {
-      root.style.setProperty('--spacing-portfolio', brandingData['branding.portfolioSpacing']);
-    }
-    if (brandingData['branding.blogSpacing']) {
-      root.style.setProperty('--spacing-blog', brandingData['branding.blogSpacing']);
-    }
-    if (brandingData['branding.contactSpacing']) {
-      root.style.setProperty('--spacing-contact', brandingData['branding.contactSpacing']);
-    }
-    if (brandingData['branding.containerMaxWidth']) {
-      root.style.setProperty('--container-max-width', brandingData['branding.containerMaxWidth']);
-    }
-    if (brandingData['branding.contentGap']) {
-      root.style.setProperty('--content-gap', brandingData['branding.contentGap']);
-    }
-    if (brandingData['branding.cardPadding']) {
-      root.style.setProperty('--card-padding', brandingData['branding.cardPadding']);
+    if (themed['branding.layoutVariant']) {
+      root.setAttribute('data-layout', themed['branding.layoutVariant']);
     }
 
-    if (brandingData['branding.radiusBase']) {
-      root.style.setProperty('--radius-base', brandingData['branding.radiusBase']);
+    if (themed['branding.sectionSpacing']) {
+      root.style.setProperty('--section-spacing', themed['branding.sectionSpacing']);
+    }
+    if (themed['branding.headerSpacing']) {
+      root.style.setProperty('--spacing-header', themed['branding.headerSpacing']);
+    }
+    if (themed['branding.aboutSpacing']) {
+      root.style.setProperty('--spacing-about', normalizeSectionSpacing(themed['branding.aboutSpacing']));
+    }
+    if (themed['branding.servicesSpacing']) {
+      root.style.setProperty('--spacing-services', normalizeSectionSpacing(themed['branding.servicesSpacing']));
+    }
+    if (themed['branding.portfolioSpacing']) {
+      root.style.setProperty('--spacing-portfolio', normalizeSectionSpacing(themed['branding.portfolioSpacing']));
+    }
+    if (themed['branding.blogSpacing']) {
+      root.style.setProperty('--spacing-blog', normalizeSectionSpacing(themed['branding.blogSpacing']));
+    }
+    if (themed['branding.contactSpacing']) {
+      root.style.setProperty('--spacing-contact', normalizeSectionSpacing(themed['branding.contactSpacing']));
+    }
+    if (themed['branding.containerMaxWidth']) {
+      root.style.setProperty('--container-max-width', themed['branding.containerMaxWidth']);
+    }
+    if (themed['branding.contentGap']) {
+      root.style.setProperty('--content-gap', themed['branding.contentGap']);
+    }
+    if (themed['branding.cardPadding']) {
+      root.style.setProperty('--card-padding', themed['branding.cardPadding']);
     }
 
-    const shadowStrength = brandingData['branding.shadowStrength'] || 'medium';
+    if (themed['branding.radiusBase']) {
+      root.style.setProperty('--radius-base', themed['branding.radiusBase']);
+    }
+
+    const shadowStrength = themed['branding.shadowStrength'] || 'medium';
     const shadowMap = {
       soft: '0 2px 8px rgba(0,0,0,0.06)',
       medium: '0 10px 30px rgba(0,0,0,0.1)',
       strong: '0 20px 40px rgba(0,0,0,0.18)',
     };
     root.style.setProperty('--card-shadow', shadowMap[shadowStrength] || shadowMap.medium);
-    root.setAttribute('data-theme-style', resolveThemeStyle(brandingData));
+    root.setAttribute('data-theme-style', resolveThemeStyle(themed));
 
     if (brandingData['branding.faviconUrl']) {
       setFavicon(resolveAssetUrl(brandingData['branding.faviconUrl'], true));
@@ -162,6 +163,43 @@ function resolveThemeStyle(brandingData) {
   if (candidate.includes('vibrant') || candidate.includes('neon') || candidate.includes('bold')) return 'vibrant';
 
   return 'default';
+}
+
+function normalizeSectionSpacing(value) {
+  const normalized = String(value || '').trim();
+  if (!normalized || normalized === '100px') return 'var(--section-spacing)';
+  return normalized;
+}
+
+function resolveActivePresetValues(brandingData) {
+  const fallbackClassic = {
+    'branding.primaryColor': '#6366F1',
+    'branding.secondaryColor': '#8B5CF6',
+    'branding.accentColor': '#EC4899',
+    'branding.backgroundColor': '#F8FAFC',
+    'branding.surfaceColor': '#FFFFFF',
+    'branding.textColor': '#0F172A',
+    'branding.fontFamily': 'Inter, system-ui, sans-serif',
+    'branding.fontHeading': 'Poppins, sans-serif',
+    'branding.fontSizeBase': '16px',
+    'branding.layoutVariant': 'comfortable',
+    'branding.shadowStrength': 'medium',
+  };
+
+  const active = String(brandingData?.['branding.theme.active'] || 'classic').trim();
+  const rawPresets = String(brandingData?.['branding.theme.presets'] || '').trim();
+  if (!rawPresets) {
+    return active === 'classic' ? fallbackClassic : {};
+  }
+
+  try {
+    const parsed = JSON.parse(rawPresets);
+    if (!Array.isArray(parsed)) return active === 'classic' ? fallbackClassic : {};
+    const preset = parsed.find((p) => String(p?.id || '').trim() === active);
+    if (preset?.values && typeof preset.values === 'object') return preset.values;
+  } catch {}
+
+  return active === 'classic' ? fallbackClassic : {};
 }
 
 export function useTheme() {
