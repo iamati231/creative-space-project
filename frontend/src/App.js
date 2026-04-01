@@ -15,6 +15,7 @@ import Portfolio from './components/Portfolio';
 import Blog from './components/Blog';
 import Contact from './components/Contact';
 import Footer from './components/Footer';
+import CustomSection from './components/CustomSection';
 import { useSettings } from './context/SettingsContext';
 import AdminLogin from './components/admin/AdminLogin';
 import AdminDashboard from './components/admin/AdminDashboard';
@@ -62,16 +63,25 @@ function MainSite() {
     contact: <Contact uploadsEnabled={uploadEnabled} />,
   };
 
+  const customSections = Array.isArray(content.customSections) ? content.customSections : [];
+  const customSectionMap = customSections.reduce((acc, section) => {
+    if (!section?.id) return acc;
+    acc[section.id] = <CustomSection section={section} />;
+    return acc;
+  }, {});
+
   return (
     <>
       <Header />
       {blockOrder
-        .filter(b => b.enabled && sectionMap[b.id] !== null)
-        .map(b => sectionMap[b.id]
-          ? <React.Fragment key={b.id}>{sectionMap[b.id]}</React.Fragment>
-          : null
-        )
-      }
+        .filter(b => b.enabled)
+        .map((b) => {
+          const builtIn = sectionMap[b.id];
+          const custom = customSectionMap[b.id];
+          if (builtIn === null) return null;
+          const rendered = builtIn || custom;
+          return rendered ? <React.Fragment key={b.id}>{rendered}</React.Fragment> : null;
+        })}
       <Footer />
     </>
   );

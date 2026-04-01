@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
@@ -23,7 +23,12 @@ function PageBuilder() {
   const [message, setMessage] = useState('');
   const [draggedIdx, setDraggedIdx] = useState(null);
   const [dragOverIdx, setDragOverIdx] = useState(null);
-  const savedRef = useRef(false);
+  const [featureFlags, setFeatureFlags] = useState({ blog: true, portfolio: true });
+  const [customSections, setCustomSections] = useState([]);
+  const [newSectionTitle, setNewSectionTitle] = useState('');
+  const [newSectionTemplate, setNewSectionTemplate] = useState('text');
+  const [headerNavLinks, setHeaderNavLinks] = useState([]);
+  const [footerNavLinks, setFooterNavLinks] = useState([]);
 
   useEffect(() => {
     loadBlockOrder();
@@ -31,8 +36,31 @@ function PageBuilder() {
 
   const loadBlockOrder = async () => {
     try {
-      const res = await api.getSettingsByCategory(token, 'CONTENT');
-      const setting = res?.data?.find(s => s.key === 'content.page.blockOrder');
+      const [contentRes, featureRes] = await Promise.all([
+        api.getSettingsByCategory(token, 'CONTENT'),
+        api.getSettingsByCategory(token, 'FEATURE'),
+      ]);
+
+      const blogOn = (featureRes?.data?.find(s => s.key === 'feature.blog.enabled')?.value ?? 'true') === 'true';
+      const portfolioOn = (featureRes?.data?.find(s => s.key === 'feature.portfolio.enabled')?.value ?? 'true') === 'true';
+      setFeatureFlags({ blog: blogOn, portfolio: portfolioOn });
+
+      const setting = contentRes?.data?.find(s => s.key === 'content.page.blockOrder');
+      const customSetting = contentRes?.data?.find(s => s.key === 'content.page.customSections');
+      const headerNavSetting = contentRes?.data?.find(s => s.key === 'content.header.navLinks');
+      const footerNavSetting = contentRes?.data?.find(s => s.key === 'content.footer.navLinks');
+      let parsedCustom = [];
+      if (customSetting?.value) {
+        try {
+          const parsed = JSON.parse(customSetting.value);
+          if (Array.isArray(parsed)) parsedCustom = parsed;
+        } catch {}
+      }
+      setCustomSections(parsedCustom);
+      try { setHeaderNavLinks(headerNavSetting?.value ? JSON.parse(headerNavSetting.value) : []); } catch { setHeaderNavLinks([]); }
+      try { setFooterNavLinks(footerNavSetting?.value ? JSON.parse(footerNavSetting.value) : []); } catch { setFooterNavLinks([]); }
+      const customIds = parsedCustom.map((s) => s.id);
+
       if (setting?.value) {
         const parsed = JSON.parse(setting.value);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -40,17 +68,39 @@ function PageBuilder() {
           const orderedIds = parsed.map(b => b.id);
           const merged = parsed.map(b => {
             const def = BLOCK_DEFS.find(d => d.id === b.id);
-            return def ? { ...b } : null;
+            const isCustom = customIds.includes(b.id);
+            if (!def && !isCustom) return null;
+            if (b.id === 'blog') return { ...b, enabled: b.enabled && blogOn };
+            if (b.id === 'portfolio') return { ...b, enabled: b.enabled && portfolioOn };
+            return { ...b };
           }).filter(Boolean);
           // Add new blocks from BLOCK_DEFS not in saved order
           BLOCK_DEFS.forEach(def => {
             if (!orderedIds.includes(def.id)) {
-              merged.push({ id: def.id, enabled: true });
+              const enabledByFeature = def.id === 'blog'
+                ? blogOn
+                : def.id === 'portfolio'
+                  ? portfolioOn
+                  : true;
+              merged.push({ id: def.id, enabled: enabledByFeature });
+            }
+          });
+          parsedCustom.forEach((section) => {
+            if (!orderedIds.includes(section.id)) {
+              merged.push({ id: section.id, enabled: true });
             }
           });
           setBlocks(merged);
+          return;
         }
       }
+
+      const fallback = DEFAULT_BLOCKS.map((b) => {
+        if (b.id === 'blog') return { ...b, enabled: blogOn };
+        if (b.id === 'portfolio') return { ...b, enabled: portfolioOn };
+        return b;
+      });
+      setBlocks([...fallback, ...parsedCustom.map((section) => ({ id: section.id, enabled: true }))]);
     } catch (e) {
       console.error(e);
     } finally {
@@ -71,10 +121,136 @@ function PageBuilder() {
     }
   };
 
-  const toggleBlock = (id) => {
-    const updated = blocks.map(b => b.id === id ? { ...b, enabled: !b.enabled } : b);
+  const saveCustomSections = async (sections) => {
+    await api.updateSetting(token, 'content.page.customSections', JSON.stringify(sections));
+  };
+
+  const saveNavLinks = async (headerLinks, footerLinks) => {
+    await Promise.all([
+      api.updateSetting(token, 'content.header.navLinks', JSON.stringify(headerLinks)),
+      api.updateSetting(token, 'content.footer.navLinks', JSON.stringify(footerLinks)),
+    ]);
+    setHeaderNavLinks(headerLinks);
+    setFooterNavLinks(footerLinks);
+  };
+
+  const slugify = (value) => String(value || '').toLowerCase().trim().replace(/[^a-z0-9äöüß\s-]/g, '').replace(/\s+/g, '-');
+
+  const addCustomSection = async () => {
+    if (!newSectionTitle.trim()) return;
+    const id = `custom-${slugify(newSectionTitle)}-${Date.now().toString().slice(-4)}`;
+    const section = newSectionTemplate === 'cards'
+      ? {
+          id,
+          title: newSectionTitle.trim(),
+          template: 'cards',
+          heading: newSectionTitle.trim(),
+          cards: [
+            { title: 'Karte 1', text: 'Beschreibung für Karte 1.' },
+            { title: 'Karte 2', text: 'Beschreibung für Karte 2.' },
+            { title: 'Karte 3', text: 'Beschreibung für Karte 3.' },
+          ],
+        }
+      : {
+          id,
+          title: newSectionTitle.trim(),
+          template: 'text',
+          heading: newSectionTitle.trim(),
+          text: 'Bearbeite diese Sektion im Content-Editor.',
+          button: { label: 'Mehr erfahren', href: '#contact' },
+        };
+
+    const nextCustomSections = [...customSections, section];
+    const nextBlocks = [...blocks, { id, enabled: true }];
+
+    try {
+      setCustomSections(nextCustomSections);
+      setBlocks(nextBlocks);
+      await saveCustomSections(nextCustomSections);
+      await saveBlockOrder(nextBlocks);
+      const href = `#${id}`;
+      const nextHeaderLinks = [...headerNavLinks, { label: newSectionTitle.trim(), href }];
+      const nextFooterLinks = [...footerNavLinks, { label: newSectionTitle.trim(), href }];
+      await saveNavLinks(nextHeaderLinks, nextFooterLinks);
+      setNewSectionTitle('');
+      setMessage('Neue Sektion erstellt!');
+      setTimeout(() => setMessage(''), 2500);
+    } catch (e) {
+      setMessage('Sektion konnte nicht erstellt werden');
+      setTimeout(() => setMessage(''), 2500);
+    }
+  };
+
+  const duplicateCustomSection = async (id) => {
+    const source = customSections.find((s) => s.id === id);
+    if (!source) return;
+    const duplicateId = `custom-${slugify(source.title)}-${Date.now().toString().slice(-4)}`;
+    const duplicate = { ...source, id: duplicateId, title: `${source.title} (Kopie)` };
+    const nextCustomSections = [...customSections, duplicate];
+    const nextBlocks = [...blocks, { id: duplicateId, enabled: true }];
+    const href = `#${duplicateId}`;
+    const nextHeaderLinks = [...headerNavLinks, { label: duplicate.title, href }];
+    const nextFooterLinks = [...footerNavLinks, { label: duplicate.title, href }];
+
+    setCustomSections(nextCustomSections);
+    setBlocks(nextBlocks);
+    await saveCustomSections(nextCustomSections);
+    await saveBlockOrder(nextBlocks);
+    await saveNavLinks(nextHeaderLinks, nextFooterLinks);
+  };
+
+  const renameCustomSection = async (id) => {
+    const source = customSections.find((s) => s.id === id);
+    if (!source) return;
+    const nextTitle = prompt('Neuer Titel für die Sektion', source.title);
+    if (!nextTitle || !nextTitle.trim()) return;
+
+    const nextCustomSections = customSections.map((s) => s.id === id ? { ...s, title: nextTitle.trim(), heading: s.heading || nextTitle.trim() } : s);
+    const href = `#${id}`;
+    const nextHeaderLinks = headerNavLinks.map((link) => link.href === href ? { ...link, label: nextTitle.trim() } : link);
+    const nextFooterLinks = footerNavLinks.map((link) => link.href === href ? { ...link, label: nextTitle.trim() } : link);
+
+    setCustomSections(nextCustomSections);
+    await saveCustomSections(nextCustomSections);
+    await saveNavLinks(nextHeaderLinks, nextFooterLinks);
+  };
+
+  const deleteCustomSection = async (id) => {
+    const target = customSections.find((s) => s.id === id);
+    if (!target) return;
+    if (!window.confirm(`Sektion "${target.title}" wirklich löschen?`)) return;
+
+    const nextCustomSections = customSections.filter((s) => s.id !== id);
+    const nextBlocks = blocks.filter((b) => b.id !== id);
+    const href = `#${id}`;
+    const nextHeaderLinks = headerNavLinks.filter((link) => link.href !== href);
+    const nextFooterLinks = footerNavLinks.filter((link) => link.href !== href);
+
+    setCustomSections(nextCustomSections);
+    setBlocks(nextBlocks);
+    await saveCustomSections(nextCustomSections);
+    await saveBlockOrder(nextBlocks);
+    await saveNavLinks(nextHeaderLinks, nextFooterLinks);
+  };
+
+  const toggleBlock = async (id) => {
+    const current = blocks.find(b => b.id === id);
+    if (!current) return;
+    const nextEnabled = !current.enabled;
+    const updated = blocks.map(b => b.id === id ? { ...b, enabled: nextEnabled } : b);
     setBlocks(updated);
-    saveBlockOrder(updated);
+    await saveBlockOrder(updated);
+
+    if (id === 'blog' || id === 'portfolio') {
+      const featureKey = id === 'blog' ? 'feature.blog.enabled' : 'feature.portfolio.enabled';
+      try {
+        await api.updateSetting(token, featureKey, String(nextEnabled));
+        setFeatureFlags(prev => ({ ...prev, [id]: nextEnabled }));
+      } catch (e) {
+        setMessage('Feature-Flag konnte nicht synchronisiert werden');
+        setTimeout(() => setMessage(''), 2500);
+      }
+    }
   };
 
   // ── Drag & Drop ──────────────────────────────────────────────────────────────
@@ -114,7 +290,14 @@ function PageBuilder() {
     setDragOverIdx(null);
   };
 
-  const getBlockDef = (id) => BLOCK_DEFS.find(d => d.id === id) || { label: id, icon: 'fa-cube', desc: '' };
+  const getBlockDef = (id) => {
+    const builtIn = BLOCK_DEFS.find(d => d.id === id);
+    if (builtIn) return builtIn;
+    const custom = customSections.find((s) => s.id === id);
+    if (custom) return { label: custom.title, icon: custom.template === 'cards' ? 'fa-th-large' : 'fa-align-left', desc: 'Kundenspezifische Sektion' };
+    return { label: id, icon: 'fa-cube', desc: '' };
+  };
+  const isFeatureLocked = (id) => (id === 'blog' && !featureFlags.blog) || (id === 'portfolio' && !featureFlags.portfolio);
 
   const enabledCount = blocks.filter(b => b.enabled).length;
 
@@ -156,6 +339,42 @@ function PageBuilder() {
               <span className="pb-hint">Ziehen zum Sortieren</span>
             </div>
 
+            <div className="pb-create-section">
+              <input
+                type="text"
+                className="setting-input"
+                placeholder="Neue Sektion (z. B. Testimonials)"
+                value={newSectionTitle}
+                onChange={(e) => setNewSectionTitle(e.target.value)}
+              />
+              <select
+                className="setting-select"
+                value={newSectionTemplate}
+                onChange={(e) => setNewSectionTemplate(e.target.value)}
+              >
+                <option value="text">Text-Sektion</option>
+                <option value="cards">Karten-Sektion</option>
+              </select>
+              <button className="pb-toggle-btn on" onClick={addCustomSection} disabled={saving || !newSectionTitle.trim()}>
+                <i className="fas fa-plus"></i> Sektion hinzufügen
+              </button>
+            </div>
+
+            {customSections.length > 0 && (
+              <div className="pb-custom-manage">
+                {customSections.map((section) => (
+                  <div className="pb-custom-manage-item" key={section.id}>
+                    <span>{section.title}</span>
+                    <div>
+                      <button className="pb-mini-btn" onClick={() => renameCustomSection(section.id)}>Umbenennen</button>
+                      <button className="pb-mini-btn" onClick={() => duplicateCustomSection(section.id)}>Duplizieren</button>
+                      <button className="pb-mini-btn danger" onClick={() => deleteCustomSection(section.id)}>Löschen</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="pb-block-list" data-testid="page-builder-list">
               {blocks.map((block, idx) => {
                 const def = getBlockDef(block.id);
@@ -195,12 +414,12 @@ function PageBuilder() {
                       <button
                         className={`pb-toggle-btn ${block.enabled ? 'on' : 'off'}`}
                         onClick={() => toggleBlock(block.id)}
-                        disabled={saving}
-                        title={block.enabled ? 'Ausblenden' : 'Einblenden'}
+                        disabled={saving || isFeatureLocked(block.id)}
+                        title={isFeatureLocked(block.id) ? 'In Einstellungen > Features deaktiviert' : block.enabled ? 'Ausblenden' : 'Einblenden'}
                         data-testid={`pb-toggle-${block.id}`}
                       >
                         <i className={`fas ${block.enabled ? 'fa-eye' : 'fa-eye-slash'}`}></i>
-                        {block.enabled ? 'Sichtbar' : 'Versteckt'}
+                        {isFeatureLocked(block.id) ? 'Feature aus' : block.enabled ? 'Sichtbar' : 'Versteckt'}
                       </button>
                     </div>
                   </div>

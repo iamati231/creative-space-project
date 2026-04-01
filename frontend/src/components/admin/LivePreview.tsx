@@ -21,6 +21,15 @@ const CSS_VARS = {
   'branding.fontSizeBase': '--font-size-base',
   'branding.radiusBase': '--radius-base',
   'branding.sectionSpacing': '--section-spacing',
+  'branding.headerSpacing': '--spacing-header',
+  'branding.aboutSpacing': '--spacing-about',
+  'branding.servicesSpacing': '--spacing-services',
+  'branding.portfolioSpacing': '--spacing-portfolio',
+  'branding.blogSpacing': '--spacing-blog',
+  'branding.contactSpacing': '--spacing-contact',
+  'branding.containerMaxWidth': '--container-max-width',
+  'branding.contentGap': '--content-gap',
+  'branding.cardPadding': '--card-padding',
 };
 
 const SHADOW_MAP = {
@@ -75,9 +84,13 @@ function LivePreview() {
       try {
         const raw = map['branding.theme.presets'];
         const parsed = raw ? JSON.parse(raw) : [];
-        setPresets(Array.isArray(parsed) && parsed.length > 0 ? parsed : TOP_THEME_TEMPLATES);
+        setPresets(mergeAndOrderPresets(Array.isArray(parsed) ? parsed : []));
       } catch {
-        setPresets(TOP_THEME_TEMPLATES);
+        setPresets(mergeAndOrderPresets([]));
+      }
+
+      if (!map['branding.theme.active']) {
+        setSettings(prev => ({ ...prev, 'branding.theme.active': 'classic' }));
       }
     } catch (e) {
       console.error(e);
@@ -170,6 +183,12 @@ function LivePreview() {
       Object.entries(updates).forEach(([key, value]) => {
         pendingRef.current[key] = value;
         if (CSS_VARS[key]) applyToIframe(CSS_VARS[key], value);
+        if (key === 'branding.layoutVariant') {
+          try { iframeRef.current?.contentDocument?.documentElement?.setAttribute('data-layout', value); } catch {}
+        }
+        if (key === 'branding.shadowStrength') {
+          applyToIframe('--card-shadow', SHADOW_MAP[value as keyof typeof SHADOW_MAP] || SHADOW_MAP.medium);
+        }
       });
       await Promise.all(Object.entries(updates).map(([key, value]) => api.updateSetting(token, key, value)));
       pendingRef.current = {};
@@ -314,7 +333,7 @@ function LivePreview() {
 }
 
 function ThemeTab({ presets, settings, onApplyPreset, saving }) {
-  const activeId = settings['branding.theme.active'];
+  const activeId = settings['branding.theme.active'] || 'classic';
   return (
     <div className="lp-section">
       <h3 className="lp-section-title"><i className="fas fa-swatchbook"></i> Theme Presets</h3>
@@ -388,20 +407,33 @@ function ColorsTab({ settings, onChange, onSave, saving }) {
 }
 
 function TokensTab({ settings, onChange, onSave, saving }) {
-  const tokenFields = [
+  const generalFields = [
     { key: 'branding.layoutVariant', label: 'Layout', options: ['compact', 'comfortable', 'spacious'] },
+    { key: 'branding.containerMaxWidth', label: 'Container-Breite', options: ['960px', '1080px', '1200px', '1280px', '1440px'] },
+    { key: 'branding.contentGap', label: 'Content-Abstand', options: ['1rem', '1.5rem', '2rem', '2.5rem', '3rem'] },
+    { key: 'branding.cardPadding', label: 'Card-Padding', options: ['1.5rem', '2rem', '2.5rem', '3rem'] },
+    { key: 'branding.sectionSpacing', label: 'Abschnittsabstand', options: ['60px', '80px', '100px', '120px', '140px', '160px'] },
     { key: 'branding.radiusBase', label: 'Ecken-Rundung', options: ['0px', '4px', '8px', '15px', '20px', '50px'] },
     { key: 'branding.shadowStrength', label: 'Schatten', options: ['soft', 'medium', 'strong'] },
     { key: 'branding.fontFamily', label: 'Hauptschrift', type: 'font' },
     { key: 'branding.fontHeading', label: 'Überschrift-Schrift', type: 'font' },
     { key: 'branding.fontSizeBase', label: 'Schriftgröße', options: ['14px', '15px', '16px', '17px', '18px', '20px'] },
-    { key: 'branding.sectionSpacing', label: 'Abschnittsabstand', options: ['60px', '80px', '100px', '120px', '140px', '160px'] },
+  ];
+
+  const sectionFields = [
+    { key: 'branding.headerSpacing', label: 'Header Abstand', options: ['0.8rem', '1rem', '1.2rem', '1.5rem', '1.8rem'] },
+    { key: 'branding.aboutSpacing', label: 'About Abstand', options: ['60px', '80px', '100px', '120px', '140px', '160px'] },
+    { key: 'branding.servicesSpacing', label: 'Services Abstand', options: ['60px', '80px', '100px', '120px', '140px', '160px'] },
+    { key: 'branding.portfolioSpacing', label: 'Portfolio Abstand', options: ['60px', '80px', '100px', '120px', '140px', '160px'] },
+    { key: 'branding.blogSpacing', label: 'Blog Abstand', options: ['60px', '80px', '100px', '120px', '140px', '160px'] },
+    { key: 'branding.contactSpacing', label: 'Kontakt Abstand', options: ['60px', '80px', '100px', '120px', '140px', '160px'] },
   ];
 
   return (
     <div className="lp-section">
       <h3 className="lp-section-title"><i className="fas fa-sliders-h"></i> Design Tokens</h3>
-      {tokenFields.map(f => (
+      <p className="lp-section-desc">Allgemeine Tokens</p>
+      {generalFields.map(f => (
         <div key={f.key} className="lp-field">
           <label>{f.label}</label>
           <div className="lp-row">
@@ -414,6 +446,21 @@ function TokensTab({ settings, onChange, onSave, saving }) {
                 {(f.options || []).map(v => <option key={v} value={v}>{v}</option>)}
               </select>
             )}
+            <button className="lp-mini-save" onClick={() => onSave(f.key)} disabled={saving}>
+              <i className="fas fa-check"></i>
+            </button>
+          </div>
+        </div>
+      ))}
+
+      <p className="lp-section-desc" style={{ marginTop: '1rem' }}>Section-basierte Tokens</p>
+      {sectionFields.map(f => (
+        <div key={f.key} className="lp-field">
+          <label>{f.label}</label>
+          <div className="lp-row">
+            <select value={settings[f.key] || ''} onChange={e => onChange(f.key, e.target.value)} className="lp-select">
+              {(f.options || []).map(v => <option key={v} value={v}>{v}</option>)}
+            </select>
             <button className="lp-mini-save" onClick={() => onSave(f.key)} disabled={saving}>
               <i className="fas fa-check"></i>
             </button>
@@ -499,3 +546,21 @@ function ContentTab({ settings, onChange, onSave, saving }) {
 }
 
 export default LivePreview;
+
+function mergeAndOrderPresets(storedPresets: any[]) {
+  const byId = new Map<string, any>();
+  TOP_THEME_TEMPLATES.forEach((preset) => byId.set(String(preset.id).trim(), preset));
+  storedPresets.forEach((preset) => {
+    const id = String(preset?.id || '').trim();
+    if (!id) return;
+    byId.set(id, preset);
+  });
+
+  const merged = Array.from(byId.values());
+  merged.sort((a, b) => {
+    if (a.id === 'classic') return -1;
+    if (b.id === 'classic') return 1;
+    return String(a.label || '').localeCompare(String(b.label || ''));
+  });
+  return merged;
+}
