@@ -144,5 +144,6 @@ function buildContent(flat) {
       { id: 'blog', enabled: true },
       { id: 'contact', enabled: true },
     ]),
+    customSections: parse(flat, 'content.page.customSections', []),
   };
 }

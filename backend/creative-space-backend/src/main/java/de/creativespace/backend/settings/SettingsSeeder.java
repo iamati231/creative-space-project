@@ -261,6 +261,9 @@ public class SettingsSeeder implements CommandLineRunner {
                 {"id":"services","enabled":true},{"id":"portfolio","enabled":true},\
                 {"id":"blog","enabled":true},{"id":"contact","enabled":true}]""",
                 "CONTENT", "Seiten-Block-Reihenfolge (Page Builder)");
+        init("content.page.customSections",
+                "[]",
+                "CONTENT", "Kundenspezifische Sektionen für Baukasten-Page-Builder");
 
         // SEO
         init("seo.metaTitle",       "CreativeSpace – Webdesign & Entwicklung",  "SEO", "Meta-Titel (Browser-Tab + Suchmaschine)");
