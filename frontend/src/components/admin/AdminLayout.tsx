@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import './AdminLayout.css';
+import './admin-shared.css';
 
 type NavItem = {
   to: string;
