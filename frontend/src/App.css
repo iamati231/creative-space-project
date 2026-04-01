@@ -1045,6 +1045,14 @@
   padding: var(--card-padding);
 }
 
+.custom-card-image {
+  width: 100%;
+  height: 170px;
+  object-fit: cover;
+  border-radius: calc(var(--radius-base) - 4px);
+  margin-bottom: 0.75rem;
+}
+
 .contact-content {
   display: grid;
   grid-template-columns: 1fr 1.2fr;
