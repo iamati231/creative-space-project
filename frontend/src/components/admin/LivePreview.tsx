@@ -16,6 +16,9 @@ const CSS_VARS = {
   'branding.primaryColor': '--primary-color',
   'branding.secondaryColor': '--secondary-color',
   'branding.accentColor': '--accent-color',
+  'branding.backgroundColor': '--brand-bg-light',
+  'branding.surfaceColor': '--brand-surface-light',
+  'branding.textColor': '--brand-text-light',
   'branding.fontFamily': '--font-family',
   'branding.fontHeading': '--font-heading',
   'branding.fontSizeBase': '--font-size-base',
@@ -368,10 +371,21 @@ function ThemeTab({ presets, settings, onApplyPreset, saving }) {
 }
 
 function ColorsTab({ settings, onChange, onSave, saving }) {
+  const colorDefaults: Record<string, string> = {
+    'branding.primaryColor': '#6366f1',
+    'branding.secondaryColor': '#8b5cf6',
+    'branding.accentColor': '#ec4899',
+    'branding.backgroundColor': '#f8fafc',
+    'branding.surfaceColor': '#ffffff',
+    'branding.textColor': '#0f172a',
+  };
   const colorFields = [
     { key: 'branding.primaryColor', label: 'Primärfarbe' },
     { key: 'branding.secondaryColor', label: 'Sekundärfarbe' },
     { key: 'branding.accentColor', label: 'Akzentfarbe' },
+    { key: 'branding.backgroundColor', label: 'Hintergrundfarbe' },
+    { key: 'branding.surfaceColor', label: 'Surface-Farbe' },
+    { key: 'branding.textColor', label: 'Textfarbe' },
   ];
 
   return (
@@ -384,7 +398,7 @@ function ColorsTab({ settings, onChange, onSave, saving }) {
             <div className="lp-color-row">
               <input
                 type="color"
-                value={settings[f.key] || '#6366f1'}
+                value={settings[f.key] || colorDefaults[f.key] || '#6366f1'}
                 onChange={e => onChange(f.key, e.target.value)}
                 className="lp-color-picker"
               />
@@ -393,7 +407,7 @@ function ColorsTab({ settings, onChange, onSave, saving }) {
                 value={settings[f.key] || ''}
                 onChange={e => onChange(f.key, e.target.value)}
                 className="lp-color-text"
-                placeholder="#6366f1"
+                placeholder={colorDefaults[f.key] || '#6366f1'}
               />
               <button className="lp-mini-save" onClick={() => onSave(f.key)} disabled={saving}>
                 <i className="fas fa-check"></i>
