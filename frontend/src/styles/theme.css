@@ -68,7 +68,7 @@
 }
 
 [data-theme-style='minimal'] .btn-primary {
-  background: var(--primary-color);
+  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
   box-shadow: none;
 }
 
