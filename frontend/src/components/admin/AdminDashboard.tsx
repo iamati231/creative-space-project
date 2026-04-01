@@ -15,7 +15,7 @@ type StatusCard = {
 
 const AdminDashboard: React.FC = () => {
   const { t } = useTranslation();
-  const { getFeatureEnabled, getContactNumber, getSetting } = useSettings();
+  const { getFeatureEnabled, getContactNumber, getSetting } = useSettings() as any;
   const { branding } = useTheme() as any;
 
   const statuses: StatusCard[] = [
