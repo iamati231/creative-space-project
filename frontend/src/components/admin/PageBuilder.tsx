@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
@@ -23,7 +23,7 @@ function PageBuilder() {
   const [message, setMessage] = useState('');
   const [draggedIdx, setDraggedIdx] = useState(null);
   const [dragOverIdx, setDragOverIdx] = useState(null);
-  const savedRef = useRef(false);
+  const [featureFlags, setFeatureFlags] = useState({ blog: true, portfolio: true });
 
   useEffect(() => {
     loadBlockOrder();
@@ -31,8 +31,16 @@ function PageBuilder() {
 
   const loadBlockOrder = async () => {
     try {
-      const res = await api.getSettingsByCategory(token, 'CONTENT');
-      const setting = res?.data?.find(s => s.key === 'content.page.blockOrder');
+      const [contentRes, featureRes] = await Promise.all([
+        api.getSettingsByCategory(token, 'CONTENT'),
+        api.getSettingsByCategory(token, 'FEATURE'),
+      ]);
+
+      const blogOn = (featureRes?.data?.find(s => s.key === 'feature.blog.enabled')?.value ?? 'true') === 'true';
+      const portfolioOn = (featureRes?.data?.find(s => s.key === 'feature.portfolio.enabled')?.value ?? 'true') === 'true';
+      setFeatureFlags({ blog: blogOn, portfolio: portfolioOn });
+
+      const setting = contentRes?.data?.find(s => s.key === 'content.page.blockOrder');
       if (setting?.value) {
         const parsed = JSON.parse(setting.value);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -40,17 +48,33 @@ function PageBuilder() {
           const orderedIds = parsed.map(b => b.id);
           const merged = parsed.map(b => {
             const def = BLOCK_DEFS.find(d => d.id === b.id);
-            return def ? { ...b } : null;
+            if (!def) return null;
+            if (b.id === 'blog') return { ...b, enabled: b.enabled && blogOn };
+            if (b.id === 'portfolio') return { ...b, enabled: b.enabled && portfolioOn };
+            return { ...b };
           }).filter(Boolean);
           // Add new blocks from BLOCK_DEFS not in saved order
           BLOCK_DEFS.forEach(def => {
             if (!orderedIds.includes(def.id)) {
-              merged.push({ id: def.id, enabled: true });
+              const enabledByFeature = def.id === 'blog'
+                ? blogOn
+                : def.id === 'portfolio'
+                  ? portfolioOn
+                  : true;
+              merged.push({ id: def.id, enabled: enabledByFeature });
             }
           });
           setBlocks(merged);
+          return;
         }
       }
+
+      const fallback = DEFAULT_BLOCKS.map((b) => {
+        if (b.id === 'blog') return { ...b, enabled: blogOn };
+        if (b.id === 'portfolio') return { ...b, enabled: portfolioOn };
+        return b;
+      });
+      setBlocks(fallback);
     } catch (e) {
       console.error(e);
     } finally {
@@ -71,10 +95,24 @@ function PageBuilder() {
     }
   };
 
-  const toggleBlock = (id) => {
-    const updated = blocks.map(b => b.id === id ? { ...b, enabled: !b.enabled } : b);
+  const toggleBlock = async (id) => {
+    const current = blocks.find(b => b.id === id);
+    if (!current) return;
+    const nextEnabled = !current.enabled;
+    const updated = blocks.map(b => b.id === id ? { ...b, enabled: nextEnabled } : b);
     setBlocks(updated);
-    saveBlockOrder(updated);
+    await saveBlockOrder(updated);
+
+    if (id === 'blog' || id === 'portfolio') {
+      const featureKey = id === 'blog' ? 'feature.blog.enabled' : 'feature.portfolio.enabled';
+      try {
+        await api.updateSetting(token, featureKey, String(nextEnabled));
+        setFeatureFlags(prev => ({ ...prev, [id]: nextEnabled }));
+      } catch (e) {
+        setMessage('Feature-Flag konnte nicht synchronisiert werden');
+        setTimeout(() => setMessage(''), 2500);
+      }
+    }
   };
 
   // ── Drag & Drop ──────────────────────────────────────────────────────────────
@@ -115,6 +153,7 @@ function PageBuilder() {
   };
 
   const getBlockDef = (id) => BLOCK_DEFS.find(d => d.id === id) || { label: id, icon: 'fa-cube', desc: '' };
+  const isFeatureLocked = (id) => (id === 'blog' && !featureFlags.blog) || (id === 'portfolio' && !featureFlags.portfolio);
 
   const enabledCount = blocks.filter(b => b.enabled).length;
 
@@ -195,12 +234,12 @@ function PageBuilder() {
                       <button
                         className={`pb-toggle-btn ${block.enabled ? 'on' : 'off'}`}
                         onClick={() => toggleBlock(block.id)}
-                        disabled={saving}
-                        title={block.enabled ? 'Ausblenden' : 'Einblenden'}
+                        disabled={saving || isFeatureLocked(block.id)}
+                        title={isFeatureLocked(block.id) ? 'In Einstellungen > Features deaktiviert' : block.enabled ? 'Ausblenden' : 'Einblenden'}
                         data-testid={`pb-toggle-${block.id}`}
                       >
                         <i className={`fas ${block.enabled ? 'fa-eye' : 'fa-eye-slash'}`}></i>
-                        {block.enabled ? 'Sichtbar' : 'Versteckt'}
+                        {isFeatureLocked(block.id) ? 'Feature aus' : block.enabled ? 'Sichtbar' : 'Versteckt'}
                       </button>
                     </div>
                   </div>

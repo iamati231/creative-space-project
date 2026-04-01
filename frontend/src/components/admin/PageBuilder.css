@@ -342,7 +342,7 @@
 }
 
 .pb-tips ul li::before {
-  content: '•';
+  content: '\2022';
   position: absolute;
   left: 0;
   color: #6366f1;
