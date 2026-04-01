@@ -1,6 +1,12 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
-const AuthContext = createContext({});
+const AuthContext = createContext({
+  token: null,
+  login: () => {},
+  logout: () => {},
+  isAuthenticated: () => false,
+  loading: true,
+});
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
