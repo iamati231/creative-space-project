@@ -148,7 +148,7 @@
   border: none;
   padding: 0.75rem 0.5rem;
   cursor: pointer;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 600;
   color: #64748b;
   display: flex;
@@ -287,6 +287,10 @@
 /* ── Form Fields ── */
 .lp-field {
   margin-bottom: 1rem;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.7rem;
 }
 
 .lp-field label {
@@ -374,9 +378,9 @@
 
 .lp-input {
   width: 100%;
-  padding: 0.45rem 0.7rem;
+  padding: 0.5rem 0.75rem;
   border: 1.5px solid #e2e8f0;
-  border-radius: 6px;
+  border-radius: 8px;
   font-size: 0.82rem;
   color: #1e293b;
   outline: none;
@@ -390,9 +394,9 @@
 
 .lp-textarea {
   width: 100%;
-  padding: 0.45rem 0.7rem;
+  padding: 0.5rem 0.75rem;
   border: 1.5px solid #e2e8f0;
-  border-radius: 6px;
+  border-radius: 8px;
   font-size: 0.82rem;
   color: #1e293b;
   outline: none;
@@ -414,8 +418,8 @@
   background: #6366f1;
   color: white;
   border: none;
-  padding: 0.35rem 0.8rem;
-  border-radius: 6px;
+  padding: 0.42rem 0.84rem;
+  border-radius: 8px;
   font-size: 0.75rem;
   cursor: pointer;
   margin-top: 0.4rem;
@@ -425,6 +429,22 @@
 
 .lp-save-field-btn:hover {
   background: #4f46e5;
+}
+
+.lp-content-group {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0.8rem;
+  margin-bottom: 0.85rem;
+  background: linear-gradient(180deg, #ffffff, #f8fafc);
+}
+
+.lp-content-group-title {
+  margin: 0 0 0.65rem;
+  font-size: 0.72rem;
+  color: #6366f1;
+  letter-spacing: 0.08em;
+  font-weight: 700;
 }
 
 /* ── Preview Area ── */

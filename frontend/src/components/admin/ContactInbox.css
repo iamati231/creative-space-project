@@ -283,6 +283,17 @@
   font-size: 0.78rem;
   color: #475569;
   margin: 0.2rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.inbox-attachment:hover:not(:disabled) {
+  background: #e2e8f0;
+}
+
+.inbox-attachment:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }
 
 .inbox-detail-empty, .inbox-empty, .inbox-loading {

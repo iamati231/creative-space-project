@@ -1,8 +1,14 @@
 package de.creativespace.backend.contact;
 
 import de.creativespace.backend.common.ApiResponse;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -31,5 +37,25 @@ public class AdminContactController {
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         contactService.deleteById(id);
         return ResponseEntity.ok(ApiResponse.ok("Gelöscht", null));
+    }
+
+    @GetMapping("/{id}/attachments/download")
+    public ResponseEntity<Resource> downloadAttachment(@PathVariable Long id, @RequestParam("file") String filename) {
+        try {
+            Resource resource = contactService.loadAttachmentForContact(id, filename);
+            boolean clean = contactService.isAttachmentClean(resource);
+            if (!clean) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Datei wurde vom Virenscanner blockiert");
+            }
+
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(filename).build().toString())
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .body(resource);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
+        } catch (IllegalStateException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+        }
     }
 }

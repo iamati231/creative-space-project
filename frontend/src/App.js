@@ -24,6 +24,10 @@ import SettingsEditor from './components/admin/SettingsEditor';
 import BlogManager from './components/admin/BlogManager';
 import LivePreview from './components/admin/LivePreview';
 import PageBuilder from './components/admin/PageBuilder';
+import ContactInbox from './components/admin/ContactInbox';
+import SeoSettings from './components/admin/SeoSettings';
+import MediaLibrary from './components/admin/MediaLibrary';
+import AuditLogViewer from './components/admin/AuditLogViewer';
 import BlogDetailPage from './components/BlogDetailPage';
 import ProtectedRoute from './components/admin/ProtectedRoute';
 import './App.css';
@@ -102,6 +106,10 @@ function App() {
                     <Route path="/admin/branding" element={<BrandingSettings />} />
                     <Route path="/admin/content" element={<ContentEditor />} />
                     <Route path="/admin/settings" element={<SettingsEditor />} />
+                    <Route path="/admin/seo" element={<SeoSettings />} />
+                    <Route path="/admin/contacts" element={<ContactInbox />} />
+                    <Route path="/admin/media" element={<MediaLibrary />} />
+                    <Route path="/admin/audit" element={<AuditLogViewer />} />
                     <Route path="/admin/blog" element={<BlogManager />} />
                     <Route path="/admin/live-preview" element={<LivePreview />} />
                     <Route path="/admin/page-builder" element={<PageBuilder />} />

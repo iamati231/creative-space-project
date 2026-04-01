@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
+import { byContentFlowOrder, getContentSection } from '../../utils/contentFlow';
 import './LivePreview.css';
 
 const DEVICES = [
@@ -19,6 +20,12 @@ const CSS_VARS = {
   'branding.fontSizeBase': '--font-size-base',
   'branding.radiusBase': '--radius-base',
   'branding.sectionSpacing': '--section-spacing',
+};
+
+const SHADOW_MAP = {
+  soft: '0 2px 8px rgba(0,0,0,0.06)',
+  medium: '0 10px 30px rgba(0,0,0,0.1)',
+  strong: '0 20px 40px rgba(0,0,0,0.18)',
 };
 
 const FONT_OPTIONS = [
@@ -41,13 +48,13 @@ function LivePreview() {
   const iframeRef = useRef(null);
   const [activeDevice, setActiveDevice] = useState('desktop');
   const [activeTab, setActiveTab] = useState('theme');
-  const [settings, setSettings] = useState({});
-  const [presets, setPresets] = useState([]);
+  const [settings, setSettings] = useState<Record<string, string>>({});
+  const [presets, setPresets] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [iframeKey, setIframeKey] = useState(0);
-  const pendingRef = useRef({});
+  const pendingRef = useRef<Record<string, string>>({});
 
   useEffect(() => {
     loadSettings();
@@ -89,6 +96,17 @@ function LivePreview() {
     if (CSS_VARS[key]) {
       applyToIframe(CSS_VARS[key], value);
     }
+    if (key === 'branding.layoutVariant') {
+      try {
+        const iframe = iframeRef.current;
+        if (iframe?.contentDocument) {
+          iframe.contentDocument.documentElement.setAttribute('data-layout', value);
+        }
+      } catch {}
+    }
+    if (key === 'branding.shadowStrength') {
+      applyToIframe('--card-shadow', SHADOW_MAP[value] || SHADOW_MAP.medium);
+    }
   };
 
   const handleIframeLoad = () => {
@@ -96,6 +114,12 @@ function LivePreview() {
     // Apply all current settings to iframe
     Object.entries(settings).forEach(([key, value]) => {
       if (CSS_VARS[key]) applyToIframe(CSS_VARS[key], value);
+      if (key === 'branding.layoutVariant') {
+        try { iframeRef.current?.contentDocument?.documentElement?.setAttribute('data-layout', value); } catch {}
+      }
+      if (key === 'branding.shadowStrength') {
+        applyToIframe('--card-shadow', SHADOW_MAP[value as keyof typeof SHADOW_MAP] || SHADOW_MAP.medium);
+      }
     });
   };
 
@@ -134,7 +158,11 @@ function LivePreview() {
     if (!preset?.values) return;
     setSaving(true);
     try {
-      const updates = { ...preset.values, 'branding.theme.active': preset.id, 'branding.theme.mode': 'preset' };
+      const updates: Record<string, string> = {
+        ...(preset.values || {}),
+        'branding.theme.active': String(preset.id),
+        'branding.theme.mode': 'preset',
+      };
       setSettings(prev => ({ ...prev, ...updates }));
       Object.entries(updates).forEach(([key, value]) => {
         pendingRef.current[key] = value;
@@ -205,6 +233,13 @@ function LivePreview() {
               <i className="fas fa-palette"></i> Theme
             </button>
             <button
+              className={`lp-tab ${activeTab === 'tokens' ? 'active' : ''}`}
+              onClick={() => setActiveTab('tokens')}
+              data-testid="lp-tab-tokens"
+            >
+              <i className="fas fa-sliders-h"></i> Tokens
+            </button>
+            <button
               className={`lp-tab ${activeTab === 'colors' ? 'active' : ''}`}
               onClick={() => setActiveTab('colors')}
               data-testid="lp-tab-colors"
@@ -226,6 +261,9 @@ function LivePreview() {
             )}
             {activeTab === 'colors' && (
               <ColorsTab settings={settings} onChange={handleChange} onSave={handleSave} saving={saving} />
+            )}
+            {activeTab === 'tokens' && (
+              <TokensTab settings={settings} onChange={handleChange} onSave={handleSave} saving={saving} />
             )}
             {activeTab === 'content' && (
               <ContentTab settings={settings} onChange={handleChange} onSave={handleSave} saving={saving} />
@@ -313,21 +351,6 @@ function ColorsTab({ settings, onChange, onSave, saving }) {
     { key: 'branding.secondaryColor', label: 'Sekundärfarbe' },
     { key: 'branding.accentColor', label: 'Akzentfarbe' },
   ];
-  const layoutFields = [
-    { key: 'branding.radiusBase', label: 'Ecken-Rundung', type: 'select', options: [
-      { label: 'Scharf (0px)', value: '0px' },
-      { label: 'Klein (4px)', value: '4px' },
-      { label: 'Mittel (8px)', value: '8px' },
-      { label: 'Standard (15px)', value: '15px' },
-      { label: 'Groß (20px)', value: '20px' },
-      { label: 'Pill (50px)', value: '50px' },
-    ]},
-    { key: 'branding.fontFamily', label: 'Hauptschrift', type: 'font' },
-    { key: 'branding.fontHeading', label: 'Überschrift-Schrift', type: 'font' },
-    { key: 'branding.fontSizeBase', label: 'Schriftgröße', type: 'select', options: [
-      '14px','15px','16px','17px','18px','20px'
-    ].map(s => ({ label: s, value: s })) },
-  ];
 
   return (
     <div>
@@ -357,72 +380,115 @@ function ColorsTab({ settings, onChange, onSave, saving }) {
           </div>
         ))}
       </div>
-      <div className="lp-section">
-        <h3 className="lp-section-title"><i className="fas fa-sliders-h"></i> Design</h3>
-        {layoutFields.map(f => (
-          <div key={f.key} className="lp-field">
-            <label>{f.label}</label>
-            <div className="lp-row">
-              {f.type === 'font' ? (
-                <select
-                  value={settings[f.key] || ''}
-                  onChange={e => onChange(f.key, e.target.value)}
-                  className="lp-select"
-                >
-                  {FONT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-              ) : (
-                <select
-                  value={settings[f.key] || ''}
-                  onChange={e => onChange(f.key, e.target.value)}
-                  className="lp-select"
-                >
-                  {(f.options || []).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-              )}
-              <button className="lp-mini-save" onClick={() => onSave(f.key)} disabled={saving}>
-                <i className="fas fa-check"></i>
-              </button>
-            </div>
+    </div>
+  );
+}
+
+function TokensTab({ settings, onChange, onSave, saving }) {
+  const tokenFields = [
+    { key: 'branding.layoutVariant', label: 'Layout', options: ['compact', 'comfortable', 'spacious'] },
+    { key: 'branding.radiusBase', label: 'Ecken-Rundung', options: ['0px', '4px', '8px', '15px', '20px', '50px'] },
+    { key: 'branding.shadowStrength', label: 'Schatten', options: ['soft', 'medium', 'strong'] },
+    { key: 'branding.fontFamily', label: 'Hauptschrift', type: 'font' },
+    { key: 'branding.fontHeading', label: 'Überschrift-Schrift', type: 'font' },
+    { key: 'branding.fontSizeBase', label: 'Schriftgröße', options: ['14px', '15px', '16px', '17px', '18px', '20px'] },
+    { key: 'branding.sectionSpacing', label: 'Abschnittsabstand', options: ['60px', '80px', '100px', '120px', '140px', '160px'] },
+  ];
+
+  return (
+    <div className="lp-section">
+      <h3 className="lp-section-title"><i className="fas fa-sliders-h"></i> Design Tokens</h3>
+      {tokenFields.map(f => (
+        <div key={f.key} className="lp-field">
+          <label>{f.label}</label>
+          <div className="lp-row">
+            {f.type === 'font' ? (
+              <select value={settings[f.key] || ''} onChange={e => onChange(f.key, e.target.value)} className="lp-select">
+                {FONT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            ) : (
+              <select value={settings[f.key] || ''} onChange={e => onChange(f.key, e.target.value)} className="lp-select">
+                {(f.options || []).map(v => <option key={v} value={v}>{v}</option>)}
+              </select>
+            )}
+            <button className="lp-mini-save" onClick={() => onSave(f.key)} disabled={saving}>
+              <i className="fas fa-check"></i>
+            </button>
           </div>
-        ))}
-      </div>
+        </div>
+      ))}
     </div>
   );
 }
 
 function ContentTab({ settings, onChange, onSave, saving }) {
-  const fields = [
-    { key: 'content.hero.title', label: 'Hero Titel', rows: 2 },
-    { key: 'content.hero.subtitle', label: 'Hero Untertitel', rows: 3 },
-    { key: 'content.about.heading', label: 'Über uns Überschrift', rows: 1 },
-    { key: 'content.contact.heading', label: 'Kontakt Überschrift', rows: 1 },
-  ];
+  const [query, setQuery] = useState('');
+  const keys = Object.keys(settings)
+    .filter((k) => k.startsWith('content.'))
+    .filter((k) => k.toLowerCase().includes(query.toLowerCase()))
+    .sort(byContentFlowOrder);
+
+  const groups = keys.reduce<Record<string, string[]>>((acc, key) => {
+    const section = getContentSection(key);
+    if (!acc[section]) acc[section] = [];
+    acc[section].push(key);
+    return acc;
+  }, {});
+
+  const orderedGroups = Object.entries(groups).sort(([sectionA], [sectionB]) =>
+    byContentFlowOrder(`content.${sectionA}`, `content.${sectionB}`)
+  );
+
+  const smartRows = (value) => {
+    const str = String(value ?? '');
+    if (str.includes('\n') || str.length > 120 || str.trim().startsWith('{') || str.trim().startsWith('[')) return 4;
+    return 1;
+  };
+
+  const prettyLabel = (key) => key.replace(/^content\./, '').replace(/\./g, ' › ');
+
   return (
     <div className="lp-section">
       <h3 className="lp-section-title"><i className="fas fa-edit"></i> Schnellbearbeitung</h3>
-      <p className="lp-section-desc">Direkt speichern → Vorschau neu laden um zu sehen.</p>
-      {fields.map(f => (
-        <div key={f.key} className="lp-field">
-          <label>{f.label}</label>
-          {f.rows > 1 ? (
-            <textarea
-              rows={f.rows}
-              value={settings[f.key] || ''}
-              onChange={e => onChange(f.key, e.target.value)}
-              className="lp-textarea"
-            />
-          ) : (
-            <input
-              type="text"
-              value={settings[f.key] || ''}
-              onChange={e => onChange(f.key, e.target.value)}
-              className="lp-input"
-            />
-          )}
-          <button className="lp-save-field-btn" onClick={() => onSave(f.key)} disabled={saving}>
-            <i className="fas fa-save"></i> Speichern
-          </button>
+      <p className="lp-section-desc">Alle Content-Keys bearbeiten und pro Feld speichern.</p>
+
+      <input
+        className="lp-input"
+        placeholder="Content-Key suchen… (z.B. hero, footer, contact)"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        style={{ marginBottom: '0.8rem' }}
+      />
+
+      {orderedGroups.map(([section, sectionKeys]) => (
+        <div key={section} className="lp-content-group">
+          <h4 className="lp-content-group-title">{section.toUpperCase()}</h4>
+          {sectionKeys.map((key) => {
+            const rows = smartRows(settings[key]);
+            return (
+              <div key={key} className="lp-field">
+                <label>{prettyLabel(key)}</label>
+                {rows > 1 ? (
+                  <textarea
+                    rows={rows}
+                    value={settings[key] || ''}
+                    onChange={e => onChange(key, e.target.value)}
+                    className="lp-textarea"
+                  />
+                ) : (
+                  <input
+                    type="text"
+                    value={settings[key] || ''}
+                    onChange={e => onChange(key, e.target.value)}
+                    className="lp-input"
+                  />
+                )}
+                <button className="lp-save-field-btn" onClick={() => onSave(key)} disabled={saving}>
+                  <i className="fas fa-save"></i> Speichern
+                </button>
+              </div>
+            );
+          })}
         </div>
       ))}
     </div>

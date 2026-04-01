@@ -5,10 +5,12 @@ import { useSettings } from '../context/SettingsContext';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-const Contact = ({ uploadsEnabled = true }) => {
-  const content = useContent();
+type ContactProps = { uploadsEnabled?: boolean };
+
+const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
+  const content = useContent() as any;
   const { getContactNumber, getUiSetting } = useSettings();
-  const { sectionTitle, heading, subtext, info, socials, form } = content.contact;
+  const { sectionTitle, heading, subtext, info, socials = [], form } = content.contact || {};
 
   const maxFiles = getContactNumber('contact.max.files', 5);
   const maxFileSizeMb = getContactNumber('contact.max.file.size.mb', 10);
@@ -17,35 +19,24 @@ const Contact = ({ uploadsEnabled = true }) => {
     .map((t) => t.trim().toLowerCase())
     .filter(Boolean);
 
-  const [formData, setFormData] = useState({
-    name: '', email: '', subject: '', message: '',
-  });
-  const [files, setFiles] = useState([]);
+  const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '' });
+  const [files, setFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [status, setStatus] = useState({ loading: false, success: false, error: '' });
-  const [errors, setErrors] = useState({});
-  const fileInputRef = useRef(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const handleChange = (e) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     setErrors((prev) => ({ ...prev, [name]: '' }));
   };
 
-  const handleDragEnter = useCallback((e) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); }, []);
-  const handleDragLeave = useCallback((e) => { e.preventDefault(); e.stopPropagation(); setIsDragging(false); }, []);
-  const handleDragOver = useCallback((e) => { e.preventDefault(); e.stopPropagation(); }, []);
+  const handleDragEnter = useCallback((e: React.DragEvent<HTMLDivElement>) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); }, []);
+  const handleDragLeave = useCallback((e: React.DragEvent<HTMLDivElement>) => { e.preventDefault(); e.stopPropagation(); setIsDragging(false); }, []);
+  const handleDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => { e.preventDefault(); e.stopPropagation(); }, []);
 
-  const handleDrop = useCallback((e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-    if (uploadsEnabled) {
-      addFiles(Array.from(e.dataTransfer.files));
-    }
-  }, [uploadsEnabled, files, maxFiles, maxFileSizeMb, allowedTypes]);
-
-  const addFiles = (newFiles) => {
+  const addFiles = (newFiles: File[]) => {
     if (!uploadsEnabled) {
       setStatus({ loading: false, success: false, error: 'Datei-Upload ist aktuell deaktiviert.' });
       return;
@@ -57,20 +48,16 @@ const Contact = ({ uploadsEnabled = true }) => {
     }
 
     const maxSize = maxFileSizeMb * 1024 * 1024;
-    const valid = [];
+    const valid: File[] = [];
 
     for (const file of newFiles) {
-      const ext = file.name.split('.').pop().toLowerCase();
+      const ext = file.name.split('.').pop()?.toLowerCase() || '';
       if (!allowedTypes.includes(ext)) {
         setStatus({ loading: false, success: false, error: `Dateityp .${ext} ist nicht erlaubt.` });
         continue;
       }
       if (file.size > maxSize) {
-        setStatus({
-          loading: false,
-          success: false,
-          error: `Datei "${file.name}" überschreitet das Limit von ${maxFileSizeMb} MB.`,
-        });
+        setStatus({ loading: false, success: false, error: `Datei "${file.name}" überschreitet das Limit von ${maxFileSizeMb} MB.` });
         continue;
       }
       valid.push(file);
@@ -79,42 +66,26 @@ const Contact = ({ uploadsEnabled = true }) => {
     setFiles((prev) => [...prev, ...valid].slice(0, maxFiles));
   };
 
-  const removeFile = (index) => setFiles((prev) => prev.filter((_, i) => i !== index));
+  const handleDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    if (uploadsEnabled) addFiles(Array.from(e.dataTransfer.files));
+  }, [uploadsEnabled, files, maxFiles, maxFileSizeMb, allowedTypes]);
 
-  const formatSize = (bytes) => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  };
-
-  const getFileIcon = (filename) => {
-    const icons = {
-      pdf: 'fas fa-file-pdf',
-      doc: 'fas fa-file-word', docx: 'fas fa-file-word',
-      png: 'fas fa-file-image', jpg: 'fas fa-file-image', jpeg: 'fas fa-file-image',
-      zip: 'fas fa-file-archive',
-    };
-    return icons[filename.split('.').pop().toLowerCase()] || 'fas fa-file';
-  };
+  const removeFile = (index: number) => setFiles((prev) => prev.filter((_, i) => i !== index));
 
   const validateForm = () => {
-    const nextErrors = {};
-
+    const nextErrors: Record<string, string> = {};
     if (!formData.name.trim()) nextErrors.name = 'Bitte geben Sie einen Namen ein.';
-
-    if (!formData.email.trim()) {
-      nextErrors.email = 'Bitte geben Sie eine E-Mail-Adresse ein.';
-    } else if (!EMAIL_REGEX.test(formData.email.trim())) {
-      nextErrors.email = 'Bitte geben Sie eine gültige E-Mail-Adresse ein (z. B. name@domain.de).';
-    }
-
+    if (!formData.email.trim()) nextErrors.email = 'Bitte geben Sie eine E-Mail-Adresse ein.';
+    else if (!EMAIL_REGEX.test(formData.email.trim())) nextErrors.email = 'Bitte geben Sie eine gültige E-Mail-Adresse ein (z. B. name@domain.de).';
     if (!formData.message.trim()) nextErrors.message = 'Bitte geben Sie eine Nachricht ein.';
-
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!validateForm()) {
@@ -132,13 +103,12 @@ const Contact = ({ uploadsEnabled = true }) => {
       files.forEach((file) => data.append('files', file));
 
       await api.submitContact(data);
-
       setStatus({ loading: false, success: true, error: '' });
       setFormData({ name: '', email: '', subject: '', message: '' });
       setErrors({});
       setFiles([]);
       setTimeout(() => setStatus({ loading: false, success: false, error: '' }), 4000);
-    } catch (error) {
+    } catch (error: any) {
       setStatus({ loading: false, success: false, error: error.message });
     }
   };
@@ -163,7 +133,7 @@ const Contact = ({ uploadsEnabled = true }) => {
             </div>
 
             <div className="social-links">
-              {socials.map((s, i) => (
+              {socials.map((s: any, i: number) => (
                 <a key={i} href={s.href} className="social-link"><i className={s.icon}></i></a>
               ))}
             </div>
@@ -193,7 +163,7 @@ const Contact = ({ uploadsEnabled = true }) => {
 
               <div className="form-group">
                 <label>{form.messagePlaceholder}</label>
-                <textarea name="message" rows="4" value={formData.message} onChange={handleChange} aria-invalid={Boolean(errors.message)} />
+                <textarea name="message" rows={4} value={formData.message} onChange={handleChange} aria-invalid={Boolean(errors.message)} />
                 {errors.message && <div className="field-error">{errors.message}</div>}
               </div>
 
@@ -213,7 +183,7 @@ const Contact = ({ uploadsEnabled = true }) => {
                       type="file"
                       multiple
                       accept={allowedTypes.map((ext) => `.${ext}`).join(',')}
-                      onChange={(e) => addFiles(Array.from(e.target.files))}
+                      onChange={(e) => addFiles(Array.from(e.target.files || []))}
                       style={{ display: 'none' }}
                       disabled={uploadBlocked}
                     />
@@ -254,8 +224,27 @@ const Contact = ({ uploadsEnabled = true }) => {
   );
 };
 
+const formatSize = (bytes: number) => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
 
-function buildUploadHint(template, allowedTypes, maxFileSizeMb, maxFiles) {
+const getFileIcon = (filename: string) => {
+  const ext = filename.split('.').pop()?.toLowerCase() || '';
+  const icons: Record<string, string> = {
+    pdf: 'fas fa-file-pdf',
+    doc: 'fas fa-file-word',
+    docx: 'fas fa-file-word',
+    png: 'fas fa-file-image',
+    jpg: 'fas fa-file-image',
+    jpeg: 'fas fa-file-image',
+    zip: 'fas fa-file-archive',
+  };
+  return icons[ext] || 'fas fa-file';
+};
+
+function buildUploadHint(template: string, allowedTypes: string[], maxFileSizeMb: number, maxFiles: number) {
   const fallback = `Allowed: ${allowedTypes.join(', ')} • max. ${maxFileSizeMb}MB • up to ${maxFiles} files`;
   if (!template || typeof template !== 'string') return fallback;
 

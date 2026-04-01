@@ -3,6 +3,10 @@ package de.creativespace.backend.contact;
 import de.creativespace.backend.config.AppProperties;
 import de.creativespace.backend.notification.MailService;
 import de.creativespace.backend.settings.SettingsService;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -14,6 +18,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 public class ContactService {
@@ -22,6 +27,7 @@ public class ContactService {
     private final AppProperties appProperties;
     private final MailService mailService;
     private final SettingsService settingsService;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public ContactService(ContactRepository contactRepository,
                           AppProperties appProperties,
@@ -61,7 +67,7 @@ public class ContactService {
                     savedPaths.add(filename);
                 }
             }
-            contact.setAttachments(String.join(",", savedPaths));
+            contact.setAttachments(writeAttachments(savedPaths));
         }
 
         Contact saved = contactRepository.save(contact);
@@ -125,11 +131,15 @@ public class ContactService {
     }
 
     public List<Contact> findAll() {
-        return contactRepository.findAll();
+        List<Contact> contacts = contactRepository.findAll();
+        contacts.forEach(this::normalizeAttachmentsForApi);
+        return contacts;
     }
 
     public List<Contact> findAllDesc() {
-        return contactRepository.findAllByOrderByCreatedAtDesc();
+        List<Contact> contacts = contactRepository.findAllByOrderByCreatedAtDesc();
+        contacts.forEach(this::normalizeAttachmentsForApi);
+        return contacts;
     }
 
     public void markAsRead(Long id) {
@@ -141,5 +151,124 @@ public class ContactService {
 
     public void deleteById(Long id) {
         contactRepository.deleteById(id);
+    }
+
+    public Resource loadAttachmentForContact(Long contactId, String filename) {
+        Contact contact = contactRepository.findById(contactId)
+                .orElseThrow(() -> new IllegalArgumentException("Kontakt nicht gefunden"));
+
+        List<String> attachments = parseAttachments(contact.getAttachments());
+        if (!attachments.contains(filename)) {
+            throw new IllegalArgumentException("Anhang gehört nicht zu diesem Kontakt");
+        }
+
+        try {
+            Path root = Paths.get(appProperties.getUploadDir()).toAbsolutePath().normalize();
+            Path filePath = root.resolve(filename).normalize();
+            if (!filePath.startsWith(root)) {
+                throw new IllegalArgumentException("Ungültiger Dateiname");
+            }
+
+            Resource resource = new UrlResource(filePath.toUri());
+            if (!resource.exists() || !resource.isReadable()) {
+                throw new IllegalArgumentException("Datei nicht gefunden");
+            }
+            return resource;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Datei nicht gefunden");
+        }
+    }
+
+    public boolean isAttachmentClean(Resource resource) {
+        Path filePath;
+        try {
+            filePath = Paths.get(resource.getURI());
+        } catch (Exception e) {
+            throw new IllegalStateException("Datei konnte nicht geprüft werden");
+        }
+
+        if (!isCommandAvailable("clamscan")) {
+            return true; // Fallback: keine Scanner-Engine verfügbar
+        }
+
+        ProcessBuilder pb = new ProcessBuilder("clamscan", "--no-summary", filePath.toString());
+        pb.redirectErrorStream(true);
+        try {
+            Process process = pb.start();
+            int exit = process.waitFor();
+            if (exit == 0) return true;  // clean
+            if (exit == 1) return false; // infected
+            throw new IllegalStateException("Virenscanner konnte Datei nicht prüfen");
+        } catch (Exception e) {
+            throw new IllegalStateException("Virenscanner-Fehler");
+        }
+    }
+
+    private boolean isCommandAvailable(String command) {
+        String checker = System.getProperty("os.name", "").toLowerCase().contains("win") ? "where" : "which";
+        ProcessBuilder pb = new ProcessBuilder(checker, command);
+        try {
+            Process process = pb.start();
+            return process.waitFor() == 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private List<String> parseAttachments(String rawAttachments) {
+        if (rawAttachments == null || rawAttachments.isBlank()) return List.of();
+        String trimmed = rawAttachments.trim();
+
+        // Neues Format: JSON-Array
+        if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+            try {
+                List<String> parsed = objectMapper.readValue(trimmed, new TypeReference<>() {});
+                return parsed.stream().map(String::trim).filter(s -> !s.isBlank()).toList();
+            } catch (Exception ignored) {}
+        }
+
+        // Legacy-Format: komma-separiert (ggf. mit Kommas im Dateinamen)
+        return parseLegacyCommaSeparated(trimmed);
+    }
+
+    private List<String> parseLegacyCommaSeparated(String rawAttachments) {
+        Path root = Paths.get(appProperties.getUploadDir()).toAbsolutePath().normalize();
+        String[] parts = Stream.of(rawAttachments.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isBlank())
+                .toArray(String[]::new);
+
+        if (parts.length == 0) return List.of();
+        if (parts.length == 1) return List.of(parts[0]);
+
+        List<String> merged = new ArrayList<>();
+        String current = parts[0];
+
+        for (int i = 1; i < parts.length; i++) {
+            String next = parts[i];
+            Path currentPath = root.resolve(current).normalize();
+            if (Files.exists(currentPath)) {
+                merged.add(current);
+                current = next;
+            } else {
+                current = current + "," + next;
+            }
+        }
+        merged.add(current);
+        return merged;
+    }
+
+    private void normalizeAttachmentsForApi(Contact contact) {
+        List<String> parsed = parseAttachments(contact.getAttachments());
+        contact.setAttachments(writeAttachments(parsed));
+    }
+
+    private String writeAttachments(List<String> attachments) {
+        if (attachments == null || attachments.isEmpty()) return "";
+        try {
+            return objectMapper.writeValueAsString(attachments);
+        } catch (Exception e) {
+            return String.join(",", attachments);
+        }
     }
 }

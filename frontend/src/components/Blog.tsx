@@ -3,20 +3,27 @@ import { Link } from 'react-router-dom';
 import { useContent } from '../context/ContentContext';
 import { slugify } from '../utils/slug';
 
-const BlogListPage = () => {
-  const content = useContent();
-  const { sectionTitle, posts, readMoreLabel } = content.blog;
+const Blog: React.FC = () => {
+  const content = useContent() as any;
+  const { sectionTitle, posts = [], readMoreLabel } = content.blog || {};
 
   return (
-    <section className="blog" style={{ paddingTop: '120px' }}>
+    <section id="blog" className="blog">
       <div className="container">
-        <h1 className="section-title">{sectionTitle}</h1>
+        <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>
+
         <div className="blog-grid">
-          {posts.map((post, index) => {
+          {posts.map((post: any, index: number) => {
             const slug = slugify(post.title || `post-${index}`);
             return (
-              <article key={slug} className="blog-card">
+              <div
+                key={slug}
+                className="blog-card"
+                data-aos="fade-up"
+                data-aos-delay={index * 100}
+              >
                 <img src={post.image} alt={post.title} />
+
                 <div className="blog-content">
                   <div className="blog-meta">
                     <span className="blog-date">{post.date}</span>
@@ -27,7 +34,7 @@ const BlogListPage = () => {
                   <p>{post.excerpt}</p>
                   <Link to={`/blog/${slug}`} className="blog-link">{readMoreLabel}</Link>
                 </div>
-              </article>
+              </div>
             );
           })}
         </div>
@@ -36,4 +43,4 @@ const BlogListPage = () => {
   );
 };
 
-export default BlogListPage;
+export default Blog;

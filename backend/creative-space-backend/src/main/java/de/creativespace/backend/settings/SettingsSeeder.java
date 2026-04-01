@@ -26,6 +26,7 @@ public class SettingsSeeder implements CommandLineRunner {
         seedContact();
         seedFeatures();
         seedBranding();
+        seedSeo();
         seedContent();
     }
 
@@ -108,6 +109,19 @@ public class SettingsSeeder implements CommandLineRunner {
         init("branding.sectionSpacing", "100px", "BRANDING", "Vertikaler Abschnittsabstand");
         init("branding.radiusBase", "15px", "BRANDING", "Standard Border-Radius");
         init("branding.shadowStrength", "medium", "BRANDING", "Schattenstärke: soft | medium | strong");
+    }
+
+    // ── SEO ──────────────────────────────────────────────────────────────────────
+
+    private void seedSeo() {
+        init("seo.metaTitle", "CreativeSpace – Kreativität trifft Innovation", "SEO", "Meta Title für die Startseite");
+        init("seo.metaDescription", "CreativeSpace entwickelt moderne Webauftritte, Branding und digitale Erlebnisse für Unternehmen.", "SEO", "Meta Description für Suchmaschinen");
+        init("seo.keywords", "webdesign,branding,agentur,seo,creative", "SEO", "Kommagetrennte Keywords");
+        init("seo.ogTitle", "CreativeSpace – Kreative Digitalagentur", "SEO", "OpenGraph Titel");
+        init("seo.ogDescription", "Wir gestalten digitale Erlebnisse, die begeistern.", "SEO", "OpenGraph Beschreibung");
+        init("seo.ogImage", "", "SEO", "OpenGraph Bild-URL");
+        init("seo.canonicalUrl", "http://localhost", "SEO", "Kanonische URL der Seite");
+        init("seo.robotsIndex", "true", "SEO", "Suchmaschinen dürfen indexieren (true/false)");
     }
 
     // ── CONTENT (UI-Texte – pro Kunde anpassbar) ─────────────────────────────────

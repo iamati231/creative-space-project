@@ -84,6 +84,11 @@ function str(flat, key, fallback) {
 
 function buildContent(flat) {
   const d = defaultContent;
+  const blogPosts = parse(flat, 'content.blog.posts', d.blog.posts);
+  const visiblePosts = Array.isArray(blogPosts)
+    ? blogPosts.filter((post) => post?.published !== false)
+    : d.blog.posts;
+
   return {
     header: {
       brand: str(flat, 'content.header.brand', d.header.brand),
@@ -114,7 +119,7 @@ function buildContent(flat) {
     blog: {
       sectionTitle: str(flat, 'content.blog.sectionTitle', d.blog.sectionTitle),
       readMoreLabel: str(flat, 'content.blog.readMoreLabel', d.blog.readMoreLabel),
-      posts: parse(flat, 'content.blog.posts', d.blog.posts),
+      posts: visiblePosts,
     },
     contact: {
       sectionTitle: str(flat, 'content.contact.sectionTitle', d.contact.sectionTitle),

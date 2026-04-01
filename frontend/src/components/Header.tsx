@@ -1,20 +1,25 @@
-import React, { useState, useEffect } from "react";
-import { useContent } from "../context/ContentContext";
-import { useTheme } from "../context/ThemeContext";
+import React, { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useContent } from '../context/ContentContext';
+import { useTheme } from '../context/ThemeContext';
 import { useTranslation } from 'react-i18next';
 import { useSettings } from '../context/SettingsContext';
 
-const Header = () => {
-  const content = useContent();
+const Header: React.FC = () => {
+  const content = useContent() as any;
   const { getLogo } = useTheme();
   const { i18n } = useTranslation();
   const { getFeatureEnabled } = useSettings();
-  const { brand, navLinks } = content.header;
-  const visibleNavLinks = navLinks.filter((link) => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { brand, navLinks = [] } = content.header || {};
+
+  const visibleNavLinks = navLinks.filter((link: any) => {
     if (link.href === '#blog') return getFeatureEnabled('feature.blog.enabled', true);
     if (link.href === '#portfolio') return getFeatureEnabled('feature.portfolio.enabled', true);
     return true;
   });
+
   const [isSticky, setIsSticky] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isDark, setIsDark] = useState(() => {
@@ -23,9 +28,10 @@ const Header = () => {
     return document.documentElement.getAttribute('data-theme') === 'dark';
   });
   const [logoBroken, setLogoBroken] = useState(false);
-  const currentLang = (i18n.resolvedLanguage || i18n.language || "de").split("-")[0];
+  const currentLang = (i18n.resolvedLanguage || i18n.language || 'de').split('-')[0];
+  const isHomePage = location.pathname === '/';
 
-  const logo = getLogo();
+  const logo = getLogo() as any;
   const logoDisplay = logo?.display || 'both';
   const logoPosition = logo?.position || 'left';
   const logoSize = Number.isFinite(logo?.size) ? logo.size : 42;
@@ -39,21 +45,23 @@ const Header = () => {
 
   useEffect(() => {
     const handleScroll = () => setIsSticky(window.scrollY > 100);
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
   useEffect(() => {
     setLogoBroken(false);
   }, [logo?.url]);
 
-  const scrollTo = (id) => {
-    document.querySelector(id)?.scrollIntoView({ behavior: "smooth" });
-    setIsMobileOpen(false);
-  };
+  const scrollTo = (id: string) => {
+    if (!isHomePage) {
+      navigate(`/${id}`);
+      setIsMobileOpen(false);
+      return;
+    }
 
-  const toggleDark = () => {
-    setIsDark((prev) => !prev);
+    document.querySelector(id)?.scrollIntoView({ behavior: 'smooth' });
+    setIsMobileOpen(false);
   };
 
   const toggleLanguage = () => {
@@ -62,14 +70,14 @@ const Header = () => {
   };
 
   return (
-    <header className={`header ${isSticky ? "sticky" : ""}`}>
+    <header className={`header ${isSticky ? 'sticky' : ''} ${!isHomePage ? 'solid' : ''}`}>
       <div className="container header-container">
         <a
           href="#hero"
           className="logo"
           onClick={(e) => {
             e.preventDefault();
-            scrollTo("#hero");
+            scrollTo('#hero');
           }}
         >
           <span className={`logo-combo logo-pos-${logoPosition}`}>
@@ -86,9 +94,9 @@ const Header = () => {
           </span>
         </a>
 
-        <nav className={`nav ${isMobileOpen ? "active" : ""}`}>
+        <nav className={`nav ${isMobileOpen ? 'active' : ''}`}>
           <ul>
-            {visibleNavLinks.map((link, i) => (
+            {visibleNavLinks.map((link: any, i: number) => (
               <li key={i}>
                 <a
                   href={link.href}
@@ -104,7 +112,7 @@ const Header = () => {
           </ul>
         </nav>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
           <button
             className="lang-toggle"
             onClick={toggleLanguage}
@@ -120,13 +128,13 @@ const Header = () => {
           </button>
 
           <button
-            className={`dark-mode-toggle ${isDark ? "active" : ""}`}
-            onClick={toggleDark}
-            title={isDark ? "Hellmodus" : "Dunkelmodus"}
+            className={`dark-mode-toggle ${isDark ? 'active' : ''}`}
+            onClick={() => setIsDark((prev) => !prev)}
+            title={isDark ? 'Hellmodus' : 'Dunkelmodus'}
           >
             <span className="toggle-track">
               <span className="toggle-thumb">
-                <i className={`fas ${isDark ? "fa-sun" : "fa-moon"}`}></i>{" "}
+                <i className={`fas ${isDark ? 'fa-sun' : 'fa-moon'}`}></i>
               </span>
             </span>
           </button>
@@ -135,7 +143,7 @@ const Header = () => {
             className="mobile-menu-btn"
             onClick={() => setIsMobileOpen(!isMobileOpen)}
           >
-            <i className={`fas ${isMobileOpen ? "fa-times" : "fa-bars"}`}></i>
+            <i className={`fas ${isMobileOpen ? 'fa-times' : 'fa-bars'}`}></i>
           </button>
         </div>
       </div>

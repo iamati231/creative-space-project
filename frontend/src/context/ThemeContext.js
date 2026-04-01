@@ -1,7 +1,13 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
 
-const ThemeContext = createContext({});
+const ThemeContext = createContext({
+  branding: null,
+  loading: true,
+  getLogo: () => null,
+  reload: async () => {},
+  resolveAssetUrl: (url) => url || '',
+});
 
 export function ThemeProvider({ children }) {
   const [branding, setBranding] = useState(null);

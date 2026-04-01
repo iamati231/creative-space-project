@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
@@ -9,6 +9,7 @@ import {
   setLeafValue,
   tryParseJson,
 } from '../../utils/translationUtils';
+import { byContentFlowOrder } from '../../utils/contentFlow';
 import './ContentEditor.css';
 
 function ContentEditor() {
@@ -19,6 +20,11 @@ function ContentEditor() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+
+  const orderedSettings = useMemo(
+    () => [...baseSettings].sort((a, b) => byContentFlowOrder(a.key, b.key)),
+    [baseSettings]
+  );
 
   useEffect(() => {
     loadInitialData();
@@ -77,6 +83,7 @@ function ContentEditor() {
       setSaving(false);
     }
   };
+
 
   const saveLanguageValue = async (key, rawValue, lang) => {
     const normalizedValue = normalizeValueForStorage(rawValue);
@@ -215,10 +222,10 @@ function ContentEditor() {
     <AdminLayout>
       <div className="content-editor-page">
         <h1>Content-Verwaltung (DE ↔ EN)</h1>
-        <p className="page-subtitle">Links Deutsch, rechts Englisch – mit direkter DeepL-Übersetzung pro Feld.</p>
+        <p className="page-subtitle">Reihenfolge von Header bis Footer. Links Deutsch, rechts Englisch – mit direkter DeepL-Übersetzung pro Feld.</p>
         {message && <div className="save-message">{message}</div>}
 
-        {baseSettings.map((setting) => (
+        {orderedSettings.map((setting) => (
           <div key={setting.key} className="content-section split-view">
             <h2><i className="fas fa-file-alt"></i>{setting.key}</h2>
             {setting.description && <p className="content-description">{setting.description}</p>}

@@ -5,10 +5,18 @@ import { useTheme } from '../../context/ThemeContext';
 import api from '../../services/api';
 import './BrandingSettings.css';
 
+type SettingsMap = Record<string, string>;
+type ThemePreset = {
+  id: string;
+  label: string;
+  description: string;
+  values?: SettingsMap;
+};
+
 function BrandingSettings() {
   const { token } = useAuth();
   const { reload: reloadTheme, resolveAssetUrl } = useTheme();
-  const [settings, setSettings] = useState({});
+  const [settings, setSettings] = useState<SettingsMap>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -43,7 +51,8 @@ function BrandingSettings() {
   const themePresets = useMemo(() => {
     try {
       const raw = settings['branding.theme.presets'];
-      const parsed = raw ? JSON.parse(raw) : [];
+      const normalized = typeof raw === 'string' ? raw.replace(/^\s*"+|"+\s*$/g, '').replace(/\\"/g, '"') : raw;
+      const parsed = normalized ? (JSON.parse(normalized) as ThemePreset[]) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
@@ -76,16 +85,20 @@ function BrandingSettings() {
     }
   };
 
-  const handleChange = (key, value) => {
+  const handleChange = (key: string, value: string) => {
     setSettings(prev => ({ ...prev, [key]: value }));
   };
 
-  const handleSave = async (key) => {
+  const handleSave = async (key: string, explicitValue?: string) => {
     setSaving(true);
     setMessage('');
     
     try {
-      await api.updateSetting(token, key, settings[key]);
+      const valueToSave = explicitValue ?? settings[key];
+      await api.updateSetting(token, key, valueToSave);
+      if (explicitValue !== undefined) {
+        setSettings(prev => ({ ...prev, [key]: explicitValue }));
+      }
       setMessage('✅ Gespeichert');
       setTimeout(() => setMessage(''), 3000);
       
@@ -98,7 +111,7 @@ function BrandingSettings() {
     }
   };
 
-  const handleFileUpload = async (file, type) => {
+  const handleFileUpload = async (file: File, type: 'logo' | 'favicon') => {
     const maxSize = 2 * 1024 * 1024;
     if (file.size > maxSize) {
       setMessage('❌ Datei ist zu groß (max. 2 MB)');
@@ -131,7 +144,7 @@ function BrandingSettings() {
     }
   };
 
-  const handleRemoveAsset = async (type) => {
+  const handleRemoveAsset = async (type: 'logo' | 'favicon') => {
     const key = type === 'logo' ? 'branding.logoUrl' : 'branding.faviconUrl';
     try {
       await api.deleteAssetByType(token, type);
@@ -148,7 +161,7 @@ function BrandingSettings() {
 
 
 
-  const setThemeMode = async (mode) => {
+  const setThemeMode = async (mode: 'preset' | 'custom') => {
     setSaving(true);
     setMessage('');
     try {
@@ -164,7 +177,7 @@ function BrandingSettings() {
     }
   };
 
-  const applyThemePreset = async (preset) => {
+  const applyThemePreset = async (preset: ThemePreset) => {
     if (!preset?.values) return;
 
     setSaving(true);
@@ -174,6 +187,7 @@ function BrandingSettings() {
       const updates = {
         ...preset.values,
         'branding.theme.active': preset.id,
+        'branding.theme.mode': 'preset',
       };
 
       for (const [key, value] of Object.entries(updates)) {
@@ -230,7 +244,7 @@ function BrandingSettings() {
                 const p = preset.values?.['branding.primaryColor'] || '#6366f1';
                 const s = preset.values?.['branding.secondaryColor'] || '#8b5cf6';
                 const a = preset.values?.['branding.accentColor'] || '#ec4899';
-                const isActive = settings['branding.theme.active'] === preset.id;
+                const isActive = (settings['branding.theme.active'] || '').trim() === String(preset.id).trim();
                 const fontName = (preset.values?.['branding.fontHeading'] || 'Sans-Serif').split(',')[0].trim();
                 return (
                   <div key={preset.id} className={`theme-preset-card ${isActive ? 'active' : ''}`}>
@@ -295,7 +309,7 @@ function BrandingSettings() {
                 <button
                   key={opt.value}
                   className={`dt-option ${(settings['branding.layoutVariant'] || 'comfortable') === opt.value ? 'active' : ''}`}
-                  onClick={() => { handleChange('branding.layoutVariant', opt.value); setTimeout(() => handleSave('branding.layoutVariant'), 100); }}
+                  onClick={() => handleSave('branding.layoutVariant', opt.value)}
                   disabled={saving}
                 >
                   <i className={`fas ${opt.icon}`}></i>
@@ -332,7 +346,7 @@ function BrandingSettings() {
                 <button
                   key={opt.value}
                   className={`dt-radius-btn ${(settings['branding.radiusBase'] || '15px') === opt.value ? 'active' : ''}`}
-                  onClick={() => { handleChange('branding.radiusBase', opt.value); setTimeout(() => handleSave('branding.radiusBase'), 100); }}
+                  onClick={() => handleSave('branding.radiusBase', opt.value)}
                   disabled={saving}
                 >
                   <div className="dt-radius-preview" style={{ borderRadius: opt.value }}></div>
@@ -353,7 +367,7 @@ function BrandingSettings() {
                 <button
                   key={opt.value}
                   className={`dt-shadow-btn ${(settings['branding.shadowStrength'] || 'medium') === opt.value ? 'active' : ''}`}
-                  onClick={() => { handleChange('branding.shadowStrength', opt.value); setTimeout(() => handleSave('branding.shadowStrength'), 100); }}
+                  onClick={() => handleSave('branding.shadowStrength', opt.value)}
                   disabled={saving}
                 >
                   <div className="dt-shadow-preview" style={{ boxShadow: opt.shadow }}></div>
@@ -406,59 +420,73 @@ function BrandingSettings() {
           </div>
 
           <div className="form-group">
-            <label>Fallback-Text (wenn kein Logo vorhanden)</label>
-            <input
-              type="text"
-              value={settings['branding.logoText'] || ''}
-              onChange={(e) => handleChange('branding.logoText', e.target.value)}
-              placeholder="z.B. CreativeSpace"
+            <FieldWithSave
+              label="Fallback-Text (wenn kein Logo vorhanden)"
+              onSave={() => handleSave('branding.logoText')}
+              saving={saving}
+              control={(
+                <input
+                  type="text"
+                  value={settings['branding.logoText'] || ''}
+                  onChange={(e) => handleChange('branding.logoText', e.target.value)}
+                  placeholder="z.B. CreativeSpace"
+                />
+              )}
             />
-            <button
-              onClick={() => handleSave('branding.logoText')} 
-              className="btn-save"
-              disabled={saving}
-            >
-              Speichern
-            </button>
           </div>
 
           <div className="form-group">
-            <label>Logo/Text Anzeige</label>
-            <select
-              value={settings['branding.logoDisplay'] || 'both'}
-              onChange={(e) => handleChange('branding.logoDisplay', e.target.value)}
-            >
-              <option value="logo">Nur Logo</option>
-              <option value="text">Nur Text</option>
-              <option value="both">Logo + Text</option>
-            </select>
-            <button onClick={() => handleSave('branding.logoDisplay')} className="btn-save" disabled={saving}>Speichern</button>
-          </div>
-
-          <div className="form-group">
-            <label>Logo Position relativ zum Text</label>
-            <select
-              value={settings['branding.logoPosition'] || 'left'}
-              onChange={(e) => handleChange('branding.logoPosition', e.target.value)}
-            >
-              <option value="left">Links vom Text</option>
-              <option value="right">Rechts vom Text</option>
-              <option value="top">Oberhalb</option>
-              <option value="bottom">Unterhalb</option>
-            </select>
-            <button onClick={() => handleSave('branding.logoPosition')} className="btn-save" disabled={saving}>Speichern</button>
-          </div>
-
-          <div className="form-group">
-            <label>Logo Größe (px)</label>
-            <input
-              type="number"
-              min="16"
-              max="200"
-              value={settings['branding.logoSize'] || '42'}
-              onChange={(e) => handleChange('branding.logoSize', e.target.value)}
+            <FieldWithSave
+              label="Logo/Text Anzeige"
+              onSave={() => handleSave('branding.logoDisplay')}
+              saving={saving}
+              control={(
+                <select
+                  value={settings['branding.logoDisplay'] || 'both'}
+                  onChange={(e) => handleChange('branding.logoDisplay', e.target.value)}
+                >
+                  <option value="logo">Nur Logo</option>
+                  <option value="text">Nur Text</option>
+                  <option value="both">Logo + Text</option>
+                </select>
+              )}
             />
-            <button onClick={() => handleSave('branding.logoSize')} className="btn-save" disabled={saving}>Speichern</button>
+          </div>
+
+          <div className="form-group">
+            <FieldWithSave
+              label="Logo Position relativ zum Text"
+              onSave={() => handleSave('branding.logoPosition')}
+              saving={saving}
+              control={(
+                <select
+                  value={settings['branding.logoPosition'] || 'left'}
+                  onChange={(e) => handleChange('branding.logoPosition', e.target.value)}
+                >
+                  <option value="left">Links vom Text</option>
+                  <option value="right">Rechts vom Text</option>
+                  <option value="top">Oberhalb</option>
+                  <option value="bottom">Unterhalb</option>
+                </select>
+              )}
+            />
+          </div>
+
+          <div className="form-group">
+            <FieldWithSave
+              label="Logo Größe (px)"
+              onSave={() => handleSave('branding.logoSize')}
+              saving={saving}
+              control={(
+                <input
+                  type="number"
+                  min="16"
+                  max="200"
+                  value={settings['branding.logoSize'] || '42'}
+                  onChange={(e) => handleChange('branding.logoSize', e.target.value)}
+                />
+              )}
+            />
           </div>
         </div>
 
@@ -657,3 +685,15 @@ function ColorField({ label, value, onChange, onSave, saving }) {
 }
 
 export default BrandingSettings;
+
+function FieldWithSave({ label, control, onSave, saving }) {
+  return (
+    <>
+      <label>{label}</label>
+      <div className="field-with-action">
+        {control}
+        <button onClick={onSave} className="btn-save field-save-btn" disabled={saving}>Speichern</button>
+      </div>
+    </>
+  );
+}

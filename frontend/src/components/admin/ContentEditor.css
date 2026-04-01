@@ -242,6 +242,41 @@
   white-space: nowrap;
 }
 
+.blog-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0 1rem;
+}
+
+.blog-top-actions .btn-save {
+  margin: 0;
+}
+
+.blog-posts-section {
+  margin-top: 1rem;
+}
+
+.blog-actions-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.blog-editor-columns .lang-column .btn-translate {
+  margin-bottom: 0.5rem;
+}
+
+@media (max-width: 900px) {
+  .blog-accordion-header {
+    grid-template-columns: 1fr;
+    gap: 0.4rem;
+  }
+  .blog-accordion-meta {
+    justify-self: start;
+  }
+}
+
 .blog-accordion-item {
   border: 1px solid #e2e8f0;
   border-radius: 10px;
