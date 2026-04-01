@@ -12,7 +12,7 @@ type AuditLogEntry = {
 };
 
 const AuditLogViewer: React.FC = () => {
-  const { token } = useAuth();
+  const { token } = useAuth() as any;
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');

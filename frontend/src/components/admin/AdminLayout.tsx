@@ -16,7 +16,7 @@ type AdminLayoutProps = {
 };
 
 const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
-  const { logout } = useAuth();
+  const { logout } = useAuth() as any;
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
