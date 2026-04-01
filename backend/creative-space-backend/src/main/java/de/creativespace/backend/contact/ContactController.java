@@ -28,6 +28,8 @@ public class ContactController {
         try {
             Contact saved = contactService.save(name, email, subject, message, files);
             return ResponseEntity.ok(ApiResponse.ok("Nachricht gespeichert!", saved.getId()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body(ApiResponse.error(e.getMessage()));
         }

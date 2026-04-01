@@ -1,6 +1,18 @@
-// Im Dev-Modus proxied CRA (via package.json "proxy") zu http://localhost:8080.
-// Im Docker läuft nginx und proxied /api/ zum Backend-Container.
+// Im Dev-Modus proxied CRA via src/setupProxy.js nach http://localhost:8080.
+// Im Docker übernimmt nginx das Proxying von /api/ zum Backend-Container.
 const API_BASE = '/api';
+
+/**
+ * @typedef {Object} ApiResult
+ * @property {boolean} [success]
+ * @property {string} [message]
+ * @property {any} [data]
+ */
+
+const authHeaders = (token, extras = {}) => ({
+  'Authorization': `Bearer ${token}`,
+  ...extras,
+});
 
 const api = {
   submitContact: async (formData) => {
@@ -16,12 +28,312 @@ const api = {
     return response.json();
   },
 
-  fetchContent: async () => {
-    const response = await fetch(`${API_BASE}/public/content`);
+  fetchContent: async (lang = 'de') => {
+    const response = await fetch(`${API_BASE}/public/content?lang=${lang}`);
     if (!response.ok) {
       throw new Error('Content konnte nicht geladen werden: ' + response.status);
     }
     return response.json();
+  },
+
+  fetchBranding: async () => {
+    const response = await fetch(`${API_BASE}/public/branding`);
+    if (!response.ok) {
+      throw new Error('Branding konnte nicht geladen werden: ' + response.status);
+    }
+    return response.json();
+  },
+
+  fetchSettings: async () => {
+    const response = await fetch(`${API_BASE}/public/settings`);
+    if (!response.ok) {
+      throw new Error('Settings konnten nicht geladen werden: ' + response.status);
+    }
+    return response.json();
+  },
+
+  fetchUiSettings: async () => {
+    const response = await fetch(`${API_BASE}/public/settings/ui`);
+    if (!response.ok) {
+      throw new Error('UI-Settings konnten nicht geladen werden: ' + response.status);
+    }
+    return response.json();
+  },
+
+  // ── Admin API ──────────────────────────────────────────────────────────────
+
+  login: async (username, password) => {
+    const response = await fetch(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Login fehlgeschlagen' }));
+      throw new Error(error.message || 'Login fehlgeschlagen');
+    }
+    return response.json();
+  },
+
+  // Admin: Settings abrufen
+  getAdminSettings: async (token) => {
+    const response = await fetch(`${API_BASE}/admin/settings`, {
+      headers: authHeaders(token),
+    });
+    if (!response.ok) throw new Error('Unauthorized');
+    return response.json();
+  },
+
+  // Admin: Settings nach Kategorie
+  getSettingsByCategory: async (token, category) => {
+    const response = await fetch(`${API_BASE}/admin/settings/category/${category}`, {
+      headers: authHeaders(token),
+    });
+    if (!response.ok) throw new Error('Unauthorized');
+    return response.json();
+  },
+
+  // Admin: Setting aktualisieren
+  updateSetting: async (token, key, value) => {
+    const response = await fetch(`${API_BASE}/admin/settings/${key}`, {
+      method: 'PUT',
+      headers: {
+        ...authHeaders(token),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ value }),
+    });
+    if (!response.ok) throw new Error('Update fehlgeschlagen');
+    return response.json();
+  },
+
+  saveSettingDraft: async (token, key, value) => {
+    const response = await fetch(`${API_BASE}/admin/settings/${key}/draft`, {
+      method: 'POST',
+      headers: {
+        ...authHeaders(token),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ value }),
+    });
+    if (!response.ok) throw new Error('Draft speichern fehlgeschlagen');
+    return response.json();
+  },
+
+  publishSettingDraft: async (token, key) => {
+    const response = await fetch(`${API_BASE}/admin/settings/${key}/publish`, {
+      method: 'POST',
+      headers: authHeaders(token),
+    });
+    if (!response.ok) throw new Error('Draft veröffentlichen fehlgeschlagen');
+    return response.json();
+  },
+
+  getSettingDraft: async (token, key) => {
+    const response = await fetch(`${API_BASE}/admin/settings/${key}/draft`, {
+      headers: authHeaders(token),
+    });
+    if (!response.ok) throw new Error('Draft laden fehlgeschlagen');
+    return response.json();
+  },
+
+  // Admin: Asset hochladen
+  uploadAsset: async (token, file, type) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (type) formData.append('type', type);
+
+    const response = await fetch(`${API_BASE}/admin/assets/upload`, {
+      method: 'POST',
+      headers: authHeaders(token),
+      body: formData,
+    });
+    if (!response.ok) throw new Error('Upload fehlgeschlagen');
+    return response.json();
+  },
+
+  // Admin: Asset nach Typ löschen + Setting zurücksetzen
+  deleteAssetByType: async (token, type) => {
+    const response = await fetch(`${API_BASE}/admin/assets/by-type/${type}`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+    });
+    if (!response.ok) throw new Error('Löschen fehlgeschlagen');
+    return response.json();
+  },
+
+  listAssets: async (token) => {
+    const response = await fetch(`${API_BASE}/admin/assets`, {
+      headers: authHeaders(token),
+    });
+    if (!response.ok) throw new Error('Assets laden fehlgeschlagen');
+    return response.json();
+  },
+
+  deleteAsset: async (token, filename) => {
+    const response = await fetch(`${API_BASE}/admin/assets/${encodeURIComponent(filename)}`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+    });
+    if (!response.ok) throw new Error('Asset löschen fehlgeschlagen');
+    return response.json();
+  },
+
+  // ── Translations API ──────────────────────────────────────────────────────
+
+  // Public: Get all languages
+  getLanguages: async () => {
+    const response = await fetch(`${API_BASE}/public/languages`);
+    if (!response.ok) throw new Error('Fehler beim Laden der Sprachen');
+    return response.json();
+  },
+
+  // Public: Get translations for a language
+  getTranslationsForLanguage: async (langCode) => {
+    const response = await fetch(`${API_BASE}/public/translations/${langCode}`);
+    if (!response.ok) throw new Error('Fehler beim Laden der Übersetzungen');
+    return response.json();
+  },
+
+  // Admin: Get all translations (grouped)
+  getAllTranslations: async (token) => {
+    const response = await fetch(`${API_BASE}/admin/translations`, {
+      headers: authHeaders(token),
+    });
+    if (!response.ok) throw new Error('Unauthorized');
+    return response.json();
+  },
+
+  // Admin: Save translation
+  saveTranslation: async (token, data) => {
+    const response = await fetch(`${API_BASE}/admin/translations`, {
+      method: 'POST',
+      headers: {
+        ...authHeaders(token),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) throw new Error('Fehler beim Speichern');
+    return response.json();
+  },
+
+  // Admin: Delete translation
+  deleteTranslation: async (token, key, langCode) => {
+    const response = await fetch(`${API_BASE}/admin/translations/${key}/${langCode}`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+    });
+    if (!response.ok) throw new Error('Fehler beim Löschen');
+    return response.json();
+  },
+
+  // Admin: Contacts abrufen
+  getAdminContacts: async (token) => {
+    const response = await fetch(`${API_BASE}/admin/contacts`, {
+      headers: authHeaders(token),
+    });
+    if (!response.ok) throw new Error('Unauthorized');
+    return response.json();
+  },
+
+  // Admin: Contact als gelesen markieren
+  markContactRead: async (token, id) => {
+    const response = await fetch(`${API_BASE}/admin/contacts/${id}/read`, {
+      method: 'PUT',
+      headers: authHeaders(token),
+    });
+    if (!response.ok) throw new Error('Fehler');
+    return response.json();
+  },
+
+  // Admin: Contact löschen
+  deleteContact: async (token, id) => {
+    const response = await fetch(`${API_BASE}/admin/contacts/${id}`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+    });
+    if (!response.ok) throw new Error('Löschen fehlgeschlagen');
+    return response.json();
+  },
+
+  // Admin: Contact-Anhang herunterladen (inkl. serverseitigem Scan)
+  downloadContactAttachment: async (token, contactId, filename) => {
+    const params = new URLSearchParams({ file: filename });
+    const response = await fetch(`${API_BASE}/admin/contacts/${contactId}/attachments/download?${params.toString()}`, {
+      headers: authHeaders(token),
+    });
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => '');
+      if (response.status === 422) throw new Error('Datei wurde vom Virenscanner blockiert');
+      throw new Error(errorText || 'Download fehlgeschlagen');
+    }
+    const blob = await response.blob();
+    return { blob, filename };
+  },
+
+  // ── User Management API ───────────────────────────────────────────────────
+
+  getUsers: async (token) => {
+    const response = await fetch(`${API_BASE}/admin/users`, {
+      headers: authHeaders(token),
+    });
+    if (!response.ok) throw new Error('Benutzer laden fehlgeschlagen');
+    return response.json();
+  },
+
+  createUser: async (token, data) => {
+    const response = await fetch(`${API_BASE}/admin/users`, {
+      method: 'POST',
+      headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return response.json();
+  },
+
+  updateUser: async (token, id, data) => {
+    const response = await fetch(`${API_BASE}/admin/users/${id}`, {
+      method: 'PUT',
+      headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return response.json();
+  },
+
+  changeUserPassword: async (token, id, newPassword) => {
+    const response = await fetch(`${API_BASE}/admin/users/${id}/password`, {
+      method: 'PUT',
+      headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ newPassword }),
+    });
+    return response.json();
+  },
+
+  deleteUser: async (token, id) => {
+    const response = await fetch(`${API_BASE}/admin/users/${id}`, {
+      method: 'DELETE',
+      headers: authHeaders(token),
+    });
+    return response.json();
+  },
+
+  // Admin: Auto-translate with DeepL
+  autoTranslate: async (token, data) => {
+    const response = await fetch(`${API_BASE}/admin/translations/auto-translate`, {
+      method: 'POST',
+      headers: {
+        ...authHeaders(token),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(data),
+    });
+
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      const message = payload?.message || 'Auto-Übersetzung fehlgeschlagen';
+      throw new Error(message);
+    }
+    return payload;
   },
 };
 

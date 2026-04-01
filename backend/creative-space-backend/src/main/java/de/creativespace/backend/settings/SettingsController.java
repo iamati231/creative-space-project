@@ -1,6 +1,7 @@
 package de.creativespace.backend.settings;
 
 import de.creativespace.backend.common.ApiResponse;
+import de.creativespace.backend.audit.AuditLogService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -11,9 +12,11 @@ import java.util.Map;
 public class SettingsController {
 
     private final SettingsService settingsService;
+    private final AuditLogService auditLogService;
 
-    public SettingsController(SettingsService settingsService) {
+    public SettingsController(SettingsService settingsService, AuditLogService auditLogService) {
         this.settingsService = settingsService;
+        this.auditLogService = auditLogService;
     }
 
     /**
@@ -23,20 +26,45 @@ public class SettingsController {
     @GetMapping("/api/public/settings/ui")
     public ResponseEntity<ApiResponse<Map<String, Map<String, String>>>> getUiSettings() {
         Map<String, Map<String, String>> result = Map.of(
-                "system",  settingsService.toMap("SYSTEM"),
-                "feature", settingsService.toMap("FEATURE"),
-                "contact", settingsService.toMap("CONTACT")
+                "system",   settingsService.toMap("SYSTEM"),
+                "feature",  settingsService.toMap("FEATURE"),
+                "contact",  settingsService.toMap("CONTACT"),
+                "branding", settingsService.toMap("BRANDING")
         );
         return ResponseEntity.ok(ApiResponse.ok("OK", result));
     }
 
     /**
      * Alle Content-Texte für das Frontend (flache Key→Value-Map).
-     * GET /api/public/content
+     * GET /api/public/content?lang=de
+     * 
+     * Lädt Content aus CONTENT Settings, merged mit Translations für die gewählte Sprache
      */
     @GetMapping("/api/public/content")
-    public ResponseEntity<ApiResponse<Map<String, String>>> getContent() {
-        return ResponseEntity.ok(ApiResponse.ok("OK", settingsService.toMap("CONTENT")));
+    public ResponseEntity<ApiResponse<Map<String, String>>> getContent(
+            @RequestParam(defaultValue = "de") String lang) {
+        Map<String, String> content = settingsService.getContentWithTranslations(lang);
+        return ResponseEntity.ok(ApiResponse.ok("OK", content));
+    }
+    
+    /**
+     * Branding Settings (Logo, Favicon, Colors) für das Frontend.
+     * GET /api/public/branding
+     */
+    @GetMapping("/api/public/branding")
+    public ResponseEntity<ApiResponse<Map<String, String>>> getBranding() {
+        Map<String, String> branding = settingsService.toMap("BRANDING");
+        return ResponseEntity.ok(ApiResponse.ok("OK", branding));
+    }
+    
+    /**
+     * General Settings (Site Title, Description, Email) für das Frontend.
+     * GET /api/public/settings
+     */
+    @GetMapping("/api/public/settings")
+    public ResponseEntity<ApiResponse<Map<String, String>>> getSettings() {
+        Map<String, String> settings = settingsService.toMap("SYSTEM");
+        return ResponseEntity.ok(ApiResponse.ok("OK", settings));
     }
 
     // ── Admin-Endpunkte (TODO: Spring Security – Zugriff auf ROLE_ADMIN beschränken) ──
@@ -62,6 +90,36 @@ public class SettingsController {
             return ResponseEntity.badRequest().body(ApiResponse.error("Feld 'value' fehlt im Request-Body"));
         }
         AppSetting updated = settingsService.set(key, body.get("value"));
+        auditLogService.log("SETTING_UPDATE", "SETTING", key, "Setting aktualisiert");
         return ResponseEntity.ok(ApiResponse.ok("Einstellung aktualisiert", updated));
+    }
+
+    @PostMapping("/api/admin/settings/{key}/draft")
+    public ResponseEntity<ApiResponse<AppSetting>> saveDraft(
+            @PathVariable String key,
+            @RequestBody Map<String, String> body) {
+        if (!body.containsKey("value")) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("Feld 'value' fehlt im Request-Body"));
+        }
+        AppSetting draft = settingsService.saveDraft(key, body.get("value"));
+        auditLogService.log("SETTING_DRAFT_SAVE", "SETTING", key, "Draft gespeichert");
+        return ResponseEntity.ok(ApiResponse.ok("Draft gespeichert", draft));
+    }
+
+    @GetMapping("/api/admin/settings/{key}/draft")
+    public ResponseEntity<ApiResponse<Map<String, String>>> getDraft(@PathVariable String key) {
+        String value = settingsService.getDraft(key);
+        return ResponseEntity.ok(ApiResponse.ok("OK", Map.of("key", key, "value", value == null ? "" : value)));
+    }
+
+    @PostMapping("/api/admin/settings/{key}/publish")
+    public ResponseEntity<ApiResponse<AppSetting>> publishDraft(@PathVariable String key) {
+        try {
+            AppSetting published = settingsService.publishDraft(key);
+            auditLogService.log("SETTING_PUBLISH", "SETTING", key, "Draft veröffentlicht");
+            return ResponseEntity.ok(ApiResponse.ok("Draft veröffentlicht", published));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
     }
 }

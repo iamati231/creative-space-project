@@ -3,13 +3,15 @@ package de.creativespace.backend.contact;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "contacts")
-@Data
+@Getter
+@Setter
 public class Contact {
 
     @Id
@@ -30,6 +32,9 @@ public class Contact {
 
     @Column(length = 1000)
     private String attachments;
+
+    @Column(name = "read", nullable = false)
+    private boolean read = false;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();

@@ -25,6 +25,8 @@ public class SettingsSeeder implements CommandLineRunner {
         seedSystem();
         seedContact();
         seedFeatures();
+        seedBranding();
+        seedSeo();
         seedContent();
     }
 
@@ -64,6 +66,71 @@ public class SettingsSeeder implements CommandLineRunner {
         init("feature.blog.enabled",           "true", "FEATURE", "Blog-Bereich anzeigen");
         init("feature.portfolio.enabled",      "true", "FEATURE", "Portfolio-Bereich anzeigen");
         init("feature.contact.upload.enabled", "true", "FEATURE", "Datei-Upload im Kontaktformular aktivieren");
+    }
+
+    // ── BRANDING (Logo, Farben, Schriften) ───────────────────────────────────────
+
+    private void seedBranding() {
+        // Logo & Favicon
+        init("branding.logoUrl",    "",  "BRANDING", "URL zum Logo (z.B. /api/public/assets/logo.png)");
+        init("branding.faviconUrl", "",  "BRANDING", "URL zum Favicon (z.B. /api/public/assets/favicon.ico)");
+        init("branding.logoText",   "CreativeSpace", "BRANDING", "Fallback-Text wenn kein Logo-Bild vorhanden");
+        init("branding.logoDisplay", "both", "BRANDING", "Anzeige: logo | text | both");
+        init("branding.logoPosition", "left", "BRANDING", "Logo-Position relativ zum Text: left | right | top | bottom");
+        init("branding.logoSize", "42", "BRANDING", "Logo-Größe in Pixel (z.B. 42)");
+
+
+        // Theme-Presets
+        init("branding.theme.mode", "preset", "BRANDING", "Theme-Modus: preset | custom");
+        init("branding.theme.active", "classic", "BRANDING", "Aktiv gewähltes Theme-Preset");
+        init("branding.theme.presets",
+                """
+                [{"id":"classic","label":"Classic Indigo","description":"Klarer Business-Look in Indigo","values":{"branding.primaryColor":"#6366f1","branding.secondaryColor":"#8b5cf6","branding.accentColor":"#ec4899","branding.fontFamily":"Inter, system-ui, sans-serif","branding.fontHeading":"Poppins, sans-serif","branding.fontSizeBase":"16px"}},
+                {"id":"ocean","label":"Ocean Breeze","description":"Frischer, moderner Look in Türkis/Blau","values":{"branding.primaryColor":"#0ea5e9","branding.secondaryColor":"#14b8a6","branding.accentColor":"#22c55e","branding.fontFamily":"DM Sans, sans-serif","branding.fontHeading":"Montserrat, sans-serif","branding.fontSizeBase":"16px"}},
+                {"id":"sunset","label":"Sunset Creative","description":"Warmes, kreatives Farbschema","values":{"branding.primaryColor":"#f97316","branding.secondaryColor":"#ef4444","branding.accentColor":"#f59e0b","branding.fontFamily":"Work Sans, sans-serif","branding.fontHeading":"Playfair Display, serif","branding.fontSizeBase":"17px","branding.layoutVariant":"comfortable"}},
+                {"id":"forest","label":"Forest Calm","description":"Natürliche, ruhige Grüntöne","values":{"branding.primaryColor":"#16a34a","branding.secondaryColor":"#22c55e","branding.accentColor":"#84cc16","branding.fontFamily":"Nunito, sans-serif","branding.fontHeading":"Merriweather, serif","branding.fontSizeBase":"16px","branding.layoutVariant":"comfortable"}},
+                {"id":"minimal","label":"Minimal Mono","description":"Reduziert, kontrastreich, kompakt","values":{"branding.primaryColor":"#334155","branding.secondaryColor":"#64748b","branding.accentColor":"#0ea5e9","branding.fontFamily":"Source Sans 3, sans-serif","branding.fontHeading":"Oswald, sans-serif","branding.fontSizeBase":"15px","branding.layoutVariant":"compact"}}]""",
+                "BRANDING", "Verfügbare Theme-Presets als JSON");
+        // Farben (CSS Custom Properties)
+        init("branding.primaryColor",     "#6366f1", "BRANDING", "Primärfarbe (Buttons, Links, Highlights)");
+        init("branding.secondaryColor",   "#8b5cf6", "BRANDING", "Sekundärfarbe (Akzente, Hover-Effekte)");
+        init("branding.accentColor",      "#ec4899", "BRANDING", "Akzentfarbe (CTAs, besondere Elemente)");
+        init("branding.backgroundColor",  "#F8FAFC", "BRANDING", "Hintergrundfarbe");
+        init("branding.surfaceColor",     "#FFFFFF", "BRANDING", "Oberflächen-Farbe (Cards, Panels)");
+        init("branding.textColor",        "#0F172A", "BRANDING", "Textfarbe");
+        init("branding.textMutedColor",   "#475569", "BRANDING", "Gedämpfte Textfarbe (Sekundärtext)");
+
+        // Typografie
+        init("branding.fontFamily",       "Inter, system-ui, sans-serif", "BRANDING", "Haupt-Schriftart");
+        init("branding.fontHeading",      "Poppins, sans-serif",          "BRANDING", "Überschriften-Schriftart");
+        init("branding.fontSizeBase",     "16px",                         "BRANDING", "Basis-Schriftgröße (z.B. 16px)");
+
+        init("branding.layoutVariant", "comfortable", "BRANDING", "Layout-Variante: comfortable | compact | spacious");
+        init("branding.sectionSpacing", "100px", "BRANDING", "Vertikaler Abschnittsabstand");
+        init("branding.headerSpacing", "1.2rem", "BRANDING", "Header Padding oben/unten");
+        init("branding.aboutSpacing", "var(--section-spacing)", "BRANDING", "Abschnittsabstand für About");
+        init("branding.servicesSpacing", "var(--section-spacing)", "BRANDING", "Abschnittsabstand für Services");
+        init("branding.portfolioSpacing", "var(--section-spacing)", "BRANDING", "Abschnittsabstand für Portfolio");
+        init("branding.blogSpacing", "var(--section-spacing)", "BRANDING", "Abschnittsabstand für Blog");
+        init("branding.contactSpacing", "var(--section-spacing)", "BRANDING", "Abschnittsabstand für Kontakt");
+        init("branding.containerMaxWidth", "1200px", "BRANDING", "Maximale Container-Breite");
+        init("branding.contentGap", "2rem", "BRANDING", "Abstand zwischen Content-Elementen");
+        init("branding.cardPadding", "2.5rem", "BRANDING", "Standard Innenabstand für Cards");
+        init("branding.radiusBase", "15px", "BRANDING", "Standard Border-Radius");
+        init("branding.shadowStrength", "medium", "BRANDING", "Schattenstärke: soft | medium | strong");
+    }
+
+    // ── SEO ──────────────────────────────────────────────────────────────────────
+
+    private void seedSeo() {
+        init("seo.metaTitle", "CreativeSpace – Kreativität trifft Innovation", "SEO", "Meta Title für die Startseite");
+        init("seo.metaDescription", "CreativeSpace entwickelt moderne Webauftritte, Branding und digitale Erlebnisse für Unternehmen.", "SEO", "Meta Description für Suchmaschinen");
+        init("seo.keywords", "webdesign,branding,agentur,seo,creative", "SEO", "Kommagetrennte Keywords");
+        init("seo.ogTitle", "CreativeSpace – Kreative Digitalagentur", "SEO", "OpenGraph Titel");
+        init("seo.ogDescription", "Wir gestalten digitale Erlebnisse, die begeistern.", "SEO", "OpenGraph Beschreibung");
+        init("seo.ogImage", "", "SEO", "OpenGraph Bild-URL");
+        init("seo.canonicalUrl", "http://localhost", "SEO", "Kanonische URL der Seite");
+        init("seo.robotsIndex", "true", "SEO", "Suchmaschinen dürfen indexieren (true/false)");
     }
 
     // ── CONTENT (UI-Texte – pro Kunde anpassbar) ─────────────────────────────────
@@ -164,7 +231,7 @@ public class SettingsSeeder implements CommandLineRunner {
                 """
                 {"namePlaceholder":"Name *","emailPlaceholder":"E-Mail *","subjectPlaceholder":"Betreff (optional)",\
                 "messagePlaceholder":"Nachricht *","dropzoneText":"Dateien hierher ziehen oder klicken",\
-                "dropzoneDragging":"Dateien hier ablegen!","dropzoneHint":"PDF, DOC, PNG, JPG, ZIP – max. 10MB – bis zu 5 Dateien",\
+                "dropzoneDragging":"Dateien hier ablegen!","dropzoneHint":"Erlaubt: {{types}} • max. {{maxSizeMb}}MB • bis zu {{maxFiles}} Dateien",\
                 "uploadLabel":"Dokumente anhängen (optional)","submitLabel":"Nachricht senden",\
                 "sendingLabel":"Sendet...","successMsg":"✅ Nachricht erfolgreich gesendet!"}""",
                 "CONTENT", "Kontaktformular-Texte (JSON)");
@@ -186,6 +253,27 @@ public class SettingsSeeder implements CommandLineRunner {
                 [{"icon":"fab fa-facebook-f","href":"#"},{"icon":"fab fa-twitter","href":"#"},\
                 {"icon":"fab fa-instagram","href":"#"},{"icon":"fab fa-linkedin-in","href":"#"}]""",
                 "CONTENT", "Footer-Social-Links (JSON-Array)");
+
+        // Page Builder – Block-Reihenfolge
+        init("content.page.blockOrder",
+                """
+                [{"id":"hero","enabled":true},{"id":"about","enabled":true},\
+                {"id":"services","enabled":true},{"id":"portfolio","enabled":true},\
+                {"id":"blog","enabled":true},{"id":"contact","enabled":true}]""",
+                "CONTENT", "Seiten-Block-Reihenfolge (Page Builder)");
+        init("content.page.customSections",
+                "[]",
+                "CONTENT", "Kundenspezifische Sektionen für Baukasten-Page-Builder");
+
+        // SEO
+        init("seo.metaTitle",       "CreativeSpace – Webdesign & Entwicklung",  "SEO", "Meta-Titel (Browser-Tab + Suchmaschine)");
+        init("seo.metaDescription", "Kreative Webdesigns und maßgeschneiderte digitale Lösungen für Ihr Unternehmen.", "SEO", "Meta-Beschreibung (max. 160 Zeichen)");
+        init("seo.keywords",        "Webdesign, Webentwicklung, SEO, Agentur",   "SEO", "Keywords (kommagetrennt)");
+        init("seo.ogTitle",         "CreativeSpace – Webdesign & Entwicklung",   "SEO", "OG-Titel (Social Media)");
+        init("seo.ogDescription",   "Kreative Webdesigns und maßgeschneiderte digitale Lösungen.", "SEO", "OG-Beschreibung (Social Media)");
+        init("seo.ogImage",         "",  "SEO", "OG-Bild URL (Social Media Vorschau)");
+        init("seo.canonicalUrl",    "",  "SEO", "Kanonische URL");
+        init("seo.robotsIndex",     "true",  "SEO", "Suchmaschinen erlauben (true/false)");
     }
 
     // ── Hilfsmethode ─────────────────────────────────────────────────────────────

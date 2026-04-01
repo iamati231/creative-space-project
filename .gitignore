@@ -1,5 +1,7 @@
 # Secrets
 .env
+*.env
+*.env.*
 
 # Backend
 backend/creative-space-backend/target/
@@ -11,4 +13,21 @@ frontend/build/
 
 # IDE
 .idea/
+backend/.idea/
 *.iml
+
+# OS / Editor
+.DS_Store
+frontend/.yarnrc.yml
+-e 
+# Environment files
+*.env
+*.env.*
+-e 
+# Environment files
+*.env
+*.env.*
+-e 
+# Environment files
+*.env
+*.env.*
