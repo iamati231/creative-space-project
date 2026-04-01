@@ -11,6 +11,12 @@
    1. CSS VARIABLEN
 =========================================== */
 :root {
+  --brand-bg-light: #f8fafc;
+  --brand-bg-dark: #0f172a;
+  --brand-surface-light: #ffffff;
+  --brand-surface-dark: #1e293b;
+  --brand-text-light: #1e293b;
+  --brand-text-dark: #f1f5f9;
   --primary-color: #4a6cf7;
   --secondary-color: #2dd4bf;
   --accent-color: #f97316;
@@ -25,9 +31,9 @@
   --gray-color: #94a3b8;
   --gray-light: #e2e8f0;
   --white: #ffffff;
-  --bg-color: #f8fafc;
-  --card-bg: #ffffff;
-  --text-color: #1e293b;
+  --bg-color: var(--brand-bg-light);
+  --card-bg: var(--brand-surface-light);
+  --text-color: var(--brand-text-light);
   --text-muted: #64748b;
   --border-color: #e2e8f0;
   --shadow-sm: 0 2px 8px rgba(0,0,0,0.06);
@@ -37,9 +43,9 @@
 }
 
 [data-theme='dark'] {
-  --bg-color: #0f172a;
-  --card-bg: #1e293b;
-  --text-color: #f1f5f9;
+  --bg-color: var(--brand-bg-dark);
+  --card-bg: var(--brand-surface-dark);
+  --text-color: var(--brand-text-dark);
   --text-muted: #94a3b8;
   --border-color: #334155;
   --dark-color: #f1f5f9;
