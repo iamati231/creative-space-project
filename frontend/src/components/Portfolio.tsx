@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useContent } from '../context/ContentContext';
 
-const Portfolio = () => {
-  const content = useContent();
-  const { sectionTitle, slides } = content.portfolio;
+const Portfolio: React.FC = () => {
+  const content = useContent() as any;
+  const { sectionTitle, slides = [] } = content.portfolio || {};
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isAutoPlay, setIsAutoPlay] = useState(true);
 
   useEffect(() => {
-    if (!isAutoPlay) return;
+    if (!isAutoPlay || slides.length === 0) return;
     const interval = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % slides.length);
     }, 4000);
@@ -29,7 +29,7 @@ const Portfolio = () => {
           onMouseLeave={() => setIsAutoPlay(true)}
         >
           <div className="slider">
-            {slides.map((slide, index) => (
+            {slides.map((slide: any, index: number) => (
               <div
                 key={index}
                 className={`slide ${index === currentSlide ? 'active' : ''}`}
@@ -44,21 +44,19 @@ const Portfolio = () => {
             ))}
           </div>
 
-          {/* Progress Bar */}
           <div className="slider-progress">
             <div
               className="slider-progress-bar"
-              style={{ width: `${((currentSlide + 1) / slides.length) * 100}%` }}
+              style={{ width: `${((currentSlide + 1) / Math.max(slides.length, 1)) * 100}%` }}
             />
           </div>
 
-          {/* Controls */}
           <div className="slider-controls">
             <button className="slider-btn" onClick={prevSlide}>
               <i className="fas fa-chevron-left"></i>
             </button>
             <div className="slider-dots">
-              {slides.map((_, index) => (
+              {slides.map((_: unknown, index: number) => (
                 <button
                   key={index}
                   className={`slider-dot ${index === currentSlide ? 'active' : ''}`}

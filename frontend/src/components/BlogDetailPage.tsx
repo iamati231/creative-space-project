@@ -3,13 +3,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useContent } from '../context/ContentContext';
 import { slugify } from '../utils/slug';
 
-const BlogDetailPage = () => {
+const BlogDetailPage: React.FC = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const content = useContent();
-  const posts = content.blog.posts || [];
-  const post = posts.find((p, index) => slugify(p.title || `post-${index}`) === slug);
-  const relatedPosts = posts.filter((candidate) => candidate.title !== post?.title).slice(0, 3);
+  const content = useContent() as any;
+  const posts = content.blog?.posts || [];
+  const post = posts.find((p: any, index: number) => slugify(p.title || `post-${index}`) === slug);
+  const relatedPosts = posts.filter((candidate: any) => candidate.title !== post?.title).slice(0, 3);
   const words = String(post?.content || post?.excerpt || '').trim().split(/\s+/).filter(Boolean).length;
   const readingMinutes = Math.max(1, Math.round(words / 220));
 
@@ -60,7 +60,7 @@ const BlogDetailPage = () => {
         <div className="blog-related">
           <h2>Mehr aus dem Blog</h2>
           <div className="blog-related-grid">
-            {relatedPosts.map((related, index) => {
+            {relatedPosts.map((related: any, index: number) => {
               const relatedSlug = slugify(related.title || `post-${index}`);
               return (
                 <Link key={relatedSlug} to={`/blog/${relatedSlug}`} className="blog-related-card">

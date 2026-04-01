@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import { useContent } from '../context/ContentContext';
 import { slugify } from '../utils/slug';
 
-const Blog = () => {
-  const content = useContent();
-  const { sectionTitle, posts, readMoreLabel } = content.blog;
+const Blog: React.FC = () => {
+  const content = useContent() as any;
+  const { sectionTitle, posts = [], readMoreLabel } = content.blog || {};
 
   return (
     <section id="blog" className="blog">
@@ -13,7 +13,7 @@ const Blog = () => {
         <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>
 
         <div className="blog-grid">
-          {posts.map((post, index) => {
+          {posts.map((post: any, index: number) => {
             const slug = slugify(post.title || `post-${index}`);
             return (
               <div
@@ -38,7 +38,6 @@ const Blog = () => {
             );
           })}
         </div>
-
       </div>
     </section>
   );

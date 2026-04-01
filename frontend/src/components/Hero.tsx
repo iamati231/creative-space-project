@@ -3,15 +3,15 @@ import { FaChevronDown } from 'react-icons/fa';
 import AOS from 'aos';
 import { useContent } from '../context/ContentContext';
 
-const Hero = () => {
-  const content = useContent();
-  const { title, subtitle, buttons } = content.hero;
+const Hero: React.FC = () => {
+  const content = useContent() as any;
+  const { title, subtitle, buttons } = content.hero || {};
 
   useEffect(() => {
     AOS.init({ duration: 1000, once: true, offset: 100 });
   }, []);
 
-  const handleScrollDown = (e) => {
+  const handleScrollDown = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
     document.querySelector('#about')?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -23,13 +23,13 @@ const Hero = () => {
           <h1 className="hero-title">{title}</h1>
           <p className="hero-subtitle">{subtitle}</p>
           <div className="hero-buttons">
-            <a href={buttons.primary.href} className="btn btn-primary">
+            <a href={buttons?.primary?.href} className="btn btn-primary">
               <i className="fas fa-paper-plane"></i>
-              {buttons.primary.label}
+              {buttons?.primary?.label}
             </a>
-            <a href={buttons.secondary.href} className="btn btn-secondary">
+            <a href={buttons?.secondary?.href} className="btn btn-secondary">
               <i className="fas fa-eye"></i>
-              {buttons.secondary.label}
+              {buttons?.secondary?.label}
             </a>
           </div>
         </div>
