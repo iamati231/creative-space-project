@@ -13,7 +13,7 @@
    3. HEADER + NAVIGATION
 =========================================== */
 .header {
-  padding: 1.2rem 0;
+  padding: var(--spacing-header) 0;
   position: fixed;
   width: 100%;
   top: 0;
@@ -409,7 +409,7 @@
    6. ABOUT SECTION
 =========================================== */
 .about {
-  padding: var(--section-spacing) 0;
+  padding: var(--spacing-about) 0;
   background: var(--bg-color);
 }
 
@@ -557,7 +557,7 @@
    8. SERVICES SECTION
 =========================================== */
 .services {
-  padding: var(--section-spacing) 0;
+  padding: var(--spacing-services) 0;
   background: var(--card-bg);
 }
 
@@ -619,7 +619,7 @@
    9. PORTFOLIO SECTION
 =========================================== */
 .portfolio {
-  padding: var(--section-spacing) 0;
+  padding: var(--spacing-portfolio) 0;
   background: var(--bg-color);
 }
 
@@ -760,7 +760,7 @@
    10. BLOG SECTION
 =========================================== */
 .blog {
-  padding: var(--section-spacing) 0;
+  padding: var(--spacing-blog) 0;
   background: var(--card-bg);
 }
 
@@ -1017,7 +1017,7 @@
    11. CONTACT SECTION
 =========================================== */
 .contact {
-  padding: var(--section-spacing) 0;
+  padding: var(--spacing-contact) 0;
   background: var(--bg-color);
 }
 

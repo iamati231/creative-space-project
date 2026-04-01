@@ -12,6 +12,12 @@
   --font-heading: 'Montserrat', sans-serif;
   --font-size-base: 16px;
   --section-spacing: 100px;
+  --spacing-header: 1.2rem;
+  --spacing-about: var(--section-spacing);
+  --spacing-services: var(--section-spacing);
+  --spacing-portfolio: var(--section-spacing);
+  --spacing-blog: var(--section-spacing);
+  --spacing-contact: var(--section-spacing);
   --container-max-width: 1200px;
   --content-gap: 2rem;
   --card-padding: 2.5rem;

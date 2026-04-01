@@ -70,6 +70,24 @@ export function ThemeProvider({ children }) {
     if (brandingData['branding.sectionSpacing']) {
       root.style.setProperty('--section-spacing', brandingData['branding.sectionSpacing']);
     }
+    if (brandingData['branding.headerSpacing']) {
+      root.style.setProperty('--spacing-header', brandingData['branding.headerSpacing']);
+    }
+    if (brandingData['branding.aboutSpacing']) {
+      root.style.setProperty('--spacing-about', brandingData['branding.aboutSpacing']);
+    }
+    if (brandingData['branding.servicesSpacing']) {
+      root.style.setProperty('--spacing-services', brandingData['branding.servicesSpacing']);
+    }
+    if (brandingData['branding.portfolioSpacing']) {
+      root.style.setProperty('--spacing-portfolio', brandingData['branding.portfolioSpacing']);
+    }
+    if (brandingData['branding.blogSpacing']) {
+      root.style.setProperty('--spacing-blog', brandingData['branding.blogSpacing']);
+    }
+    if (brandingData['branding.contactSpacing']) {
+      root.style.setProperty('--spacing-contact', brandingData['branding.contactSpacing']);
+    }
     if (brandingData['branding.containerMaxWidth']) {
       root.style.setProperty('--container-max-width', brandingData['branding.containerMaxWidth']);
     }

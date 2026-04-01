@@ -21,6 +21,12 @@ const CSS_VARS = {
   'branding.fontSizeBase': '--font-size-base',
   'branding.radiusBase': '--radius-base',
   'branding.sectionSpacing': '--section-spacing',
+  'branding.headerSpacing': '--spacing-header',
+  'branding.aboutSpacing': '--spacing-about',
+  'branding.servicesSpacing': '--spacing-services',
+  'branding.portfolioSpacing': '--spacing-portfolio',
+  'branding.blogSpacing': '--spacing-blog',
+  'branding.contactSpacing': '--spacing-contact',
   'branding.containerMaxWidth': '--container-max-width',
   'branding.contentGap': '--content-gap',
   'branding.cardPadding': '--card-padding',
@@ -401,23 +407,33 @@ function ColorsTab({ settings, onChange, onSave, saving }) {
 }
 
 function TokensTab({ settings, onChange, onSave, saving }) {
-  const tokenFields = [
+  const generalFields = [
     { key: 'branding.layoutVariant', label: 'Layout', options: ['compact', 'comfortable', 'spacious'] },
     { key: 'branding.containerMaxWidth', label: 'Container-Breite', options: ['960px', '1080px', '1200px', '1280px', '1440px'] },
     { key: 'branding.contentGap', label: 'Content-Abstand', options: ['1rem', '1.5rem', '2rem', '2.5rem', '3rem'] },
     { key: 'branding.cardPadding', label: 'Card-Padding', options: ['1.5rem', '2rem', '2.5rem', '3rem'] },
+    { key: 'branding.sectionSpacing', label: 'Abschnittsabstand', options: ['60px', '80px', '100px', '120px', '140px', '160px'] },
     { key: 'branding.radiusBase', label: 'Ecken-Rundung', options: ['0px', '4px', '8px', '15px', '20px', '50px'] },
     { key: 'branding.shadowStrength', label: 'Schatten', options: ['soft', 'medium', 'strong'] },
     { key: 'branding.fontFamily', label: 'Hauptschrift', type: 'font' },
     { key: 'branding.fontHeading', label: 'Überschrift-Schrift', type: 'font' },
     { key: 'branding.fontSizeBase', label: 'Schriftgröße', options: ['14px', '15px', '16px', '17px', '18px', '20px'] },
-    { key: 'branding.sectionSpacing', label: 'Abschnittsabstand', options: ['60px', '80px', '100px', '120px', '140px', '160px'] },
+  ];
+
+  const sectionFields = [
+    { key: 'branding.headerSpacing', label: 'Header Abstand', options: ['0.8rem', '1rem', '1.2rem', '1.5rem', '1.8rem'] },
+    { key: 'branding.aboutSpacing', label: 'About Abstand', options: ['60px', '80px', '100px', '120px', '140px', '160px'] },
+    { key: 'branding.servicesSpacing', label: 'Services Abstand', options: ['60px', '80px', '100px', '120px', '140px', '160px'] },
+    { key: 'branding.portfolioSpacing', label: 'Portfolio Abstand', options: ['60px', '80px', '100px', '120px', '140px', '160px'] },
+    { key: 'branding.blogSpacing', label: 'Blog Abstand', options: ['60px', '80px', '100px', '120px', '140px', '160px'] },
+    { key: 'branding.contactSpacing', label: 'Kontakt Abstand', options: ['60px', '80px', '100px', '120px', '140px', '160px'] },
   ];
 
   return (
     <div className="lp-section">
       <h3 className="lp-section-title"><i className="fas fa-sliders-h"></i> Design Tokens</h3>
-      {tokenFields.map(f => (
+      <p className="lp-section-desc">Allgemeine Tokens</p>
+      {generalFields.map(f => (
         <div key={f.key} className="lp-field">
           <label>{f.label}</label>
           <div className="lp-row">
@@ -430,6 +446,21 @@ function TokensTab({ settings, onChange, onSave, saving }) {
                 {(f.options || []).map(v => <option key={v} value={v}>{v}</option>)}
               </select>
             )}
+            <button className="lp-mini-save" onClick={() => onSave(f.key)} disabled={saving}>
+              <i className="fas fa-check"></i>
+            </button>
+          </div>
+        </div>
+      ))}
+
+      <p className="lp-section-desc" style={{ marginTop: '1rem' }}>Section-basierte Tokens</p>
+      {sectionFields.map(f => (
+        <div key={f.key} className="lp-field">
+          <label>{f.label}</label>
+          <div className="lp-row">
+            <select value={settings[f.key] || ''} onChange={e => onChange(f.key, e.target.value)} className="lp-select">
+              {(f.options || []).map(v => <option key={v} value={v}>{v}</option>)}
+            </select>
             <button className="lp-mini-save" onClick={() => onSave(f.key)} disabled={saving}>
               <i className="fas fa-check"></i>
             </button>
