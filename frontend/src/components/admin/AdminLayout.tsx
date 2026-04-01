@@ -4,14 +4,25 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import './AdminLayout.css';
 
-function AdminLayout({ children }) {
+type NavItem = {
+  to: string;
+  icon: string;
+  label: string;
+  testId: string;
+};
+
+type AdminLayoutProps = {
+  children: React.ReactNode;
+};
+
+const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   const { logout } = useAuth();
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  const navItems = useMemo(() => ([
+  const navItems = useMemo<NavItem[]>(() => ([
     { to: '/admin/dashboard', icon: 'fas fa-home', label: t('admin.dashboard'), testId: 'admin-nav-dashboard' },
     { to: '/admin/branding', icon: 'fas fa-palette', label: t('admin.branding'), testId: 'admin-nav-branding' },
     { to: '/admin/content', icon: 'fas fa-file-alt', label: t('admin.content'), testId: 'admin-nav-content' },
@@ -23,7 +34,7 @@ function AdminLayout({ children }) {
     { to: '/admin/audit', icon: 'fas fa-clipboard-list', label: 'Audit Log', testId: 'admin-nav-audit' },
   ]), [t]);
 
-  const editorTools = [
+  const editorTools: NavItem[] = [
     { to: '/admin/live-preview', icon: 'fas fa-eye', label: 'Live Preview', testId: 'admin-nav-live-preview' },
     { to: '/admin/page-builder', icon: 'fas fa-th-large', label: 'Page Builder', testId: 'admin-nav-page-builder' },
   ];
@@ -36,7 +47,7 @@ function AdminLayout({ children }) {
     navigate('/admin/login');
   };
 
-  const isActive = (path) => location.pathname === path;
+  const isActive = (path: string) => location.pathname === path;
 
   const closeMobileNav = () => setMobileNavOpen(false);
 
@@ -116,6 +127,6 @@ function AdminLayout({ children }) {
       </main>
     </div>
   );
-}
+};
 
 export default AdminLayout;

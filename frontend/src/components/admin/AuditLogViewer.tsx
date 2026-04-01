@@ -2,9 +2,18 @@ import React, { useEffect, useState } from 'react';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 
-function AuditLogViewer() {
+type AuditLogEntry = {
+  id: number;
+  action?: string;
+  entityType?: string;
+  entityId?: string;
+  details?: string;
+  createdAt?: string;
+};
+
+const AuditLogViewer: React.FC = () => {
   const { token } = useAuth();
-  const [logs, setLogs] = useState([]);
+  const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
 
@@ -36,14 +45,14 @@ function AuditLogViewer() {
         {message && <div className="save-message">{message}</div>}
         {loading ? <p>Laden...</p> : (
           <div className="settings-list">
-            {logs.map(log => (
+            {logs.map((log) => (
               <div key={log.id} className="setting-item">
                 <div className="setting-info">
                   <label className="setting-label">{log.action} • {log.entityType}</label>
                   <p className="setting-description">{log.entityId || '-'} • {log.details || '-'}</p>
                 </div>
                 <div className="setting-control">
-                  <span>{new Date(log.createdAt).toLocaleString('de-DE')}</span>
+                  <span>{log.createdAt ? new Date(log.createdAt).toLocaleString('de-DE') : '-'}</span>
                 </div>
               </div>
             ))}
@@ -53,6 +62,6 @@ function AuditLogViewer() {
       </div>
     </AdminLayout>
   );
-}
+};
 
 export default AuditLogViewer;
