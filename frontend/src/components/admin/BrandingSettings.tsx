@@ -352,6 +352,51 @@ function BrandingSettings() {
           </div>
 
           <div className="form-group">
+            <label>Container-Breite</label>
+            <div className="field-with-action">
+              <select
+                value={settings['branding.containerMaxWidth'] || '1200px'}
+                onChange={(e) => handleChange('branding.containerMaxWidth', e.target.value)}
+              >
+                {['960px', '1080px', '1200px', '1280px', '1440px'].map(v => (
+                  <option key={v} value={v}>{v}</option>
+                ))}
+              </select>
+              <button onClick={() => handleSave('branding.containerMaxWidth')} className="btn-save field-save-btn" disabled={saving}>Speichern</button>
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label>Content-Abstand</label>
+            <div className="field-with-action">
+              <select
+                value={settings['branding.contentGap'] || '2rem'}
+                onChange={(e) => handleChange('branding.contentGap', e.target.value)}
+              >
+                {['1rem', '1.5rem', '2rem', '2.5rem', '3rem'].map(v => (
+                  <option key={v} value={v}>{v}</option>
+                ))}
+              </select>
+              <button onClick={() => handleSave('branding.contentGap')} className="btn-save field-save-btn" disabled={saving}>Speichern</button>
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label>Card-Padding</label>
+            <div className="field-with-action">
+              <select
+                value={settings['branding.cardPadding'] || '2.5rem'}
+                onChange={(e) => handleChange('branding.cardPadding', e.target.value)}
+              >
+                {['1.5rem', '2rem', '2.5rem', '3rem'].map(v => (
+                  <option key={v} value={v}>{v}</option>
+                ))}
+              </select>
+              <button onClick={() => handleSave('branding.cardPadding')} className="btn-save field-save-btn" disabled={saving}>Speichern</button>
+            </div>
+          </div>
+
+          <div className="form-group">
             <label>Ecken-Rundung (Border Radius)</label>
             <div className="dt-radius-options">
               {[

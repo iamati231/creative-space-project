@@ -70,6 +70,15 @@ export function ThemeProvider({ children }) {
     if (brandingData['branding.sectionSpacing']) {
       root.style.setProperty('--section-spacing', brandingData['branding.sectionSpacing']);
     }
+    if (brandingData['branding.containerMaxWidth']) {
+      root.style.setProperty('--container-max-width', brandingData['branding.containerMaxWidth']);
+    }
+    if (brandingData['branding.contentGap']) {
+      root.style.setProperty('--content-gap', brandingData['branding.contentGap']);
+    }
+    if (brandingData['branding.cardPadding']) {
+      root.style.setProperty('--card-padding', brandingData['branding.cardPadding']);
+    }
 
     if (brandingData['branding.radiusBase']) {
       root.style.setProperty('--radius-base', brandingData['branding.radiusBase']);

@@ -107,6 +107,9 @@ public class SettingsSeeder implements CommandLineRunner {
 
         init("branding.layoutVariant", "comfortable", "BRANDING", "Layout-Variante: comfortable | compact | spacious");
         init("branding.sectionSpacing", "100px", "BRANDING", "Vertikaler Abschnittsabstand");
+        init("branding.containerMaxWidth", "1200px", "BRANDING", "Maximale Container-Breite");
+        init("branding.contentGap", "2rem", "BRANDING", "Abstand zwischen Content-Elementen");
+        init("branding.cardPadding", "2.5rem", "BRANDING", "Standard Innenabstand für Cards");
         init("branding.radiusBase", "15px", "BRANDING", "Standard Border-Radius");
         init("branding.shadowStrength", "medium", "BRANDING", "Schattenstärke: soft | medium | strong");
     }

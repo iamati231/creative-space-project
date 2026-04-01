@@ -416,7 +416,7 @@
 .about-content {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 3rem;
+  gap: calc(var(--content-gap) * 1.5);
   align-items: center;
   border: none;
   box-shadow: none;
@@ -569,12 +569,12 @@
 .services-container {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 2rem;
+  gap: var(--content-gap);
 }
 
 .service-card {
   background: var(--bg-color);
-  padding: 2.5rem;
+  padding: var(--card-padding);
   border-radius: var(--radius-base);
   box-shadow: var(--card-shadow);
   transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
@@ -771,7 +771,7 @@
 .blog-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 2.5rem;
+  gap: var(--content-gap);
 }
 
 .blog-card {
@@ -1024,7 +1024,7 @@
 .contact-content {
   display: grid;
   grid-template-columns: 1fr 1.2fr;
-  gap: 4rem;
+  gap: calc(var(--content-gap) * 2);
   align-items: start;
 }
 
@@ -1103,7 +1103,7 @@
 
 .contact-form {
   background: var(--card-bg);
-  padding: 2.5rem;
+  padding: var(--card-padding);
   border-radius: var(--radius-base);
   box-shadow: var(--card-shadow);
   border: 1px solid var(--border-color);

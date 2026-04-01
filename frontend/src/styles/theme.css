@@ -12,6 +12,9 @@
   --font-heading: 'Montserrat', sans-serif;
   --font-size-base: 16px;
   --section-spacing: 100px;
+  --container-max-width: 1200px;
+  --content-gap: 2rem;
+  --card-padding: 2.5rem;
   --radius-base: 15px;
   --card-shadow: 0 10px 30px rgba(0,0,0,0.1);
   --dark-color: #1e293b;
@@ -121,8 +124,21 @@
 
 :root[data-layout='compact'] {
   --section-spacing: 80px;
+  --container-max-width: 1080px;
+  --content-gap: 1.5rem;
+  --card-padding: 2rem;
+}
+
+:root[data-layout='comfortable'] {
+  --section-spacing: 100px;
+  --container-max-width: 1200px;
+  --content-gap: 2rem;
+  --card-padding: 2.5rem;
 }
 
 :root[data-layout='spacious'] {
   --section-spacing: 130px;
+  --container-max-width: 1320px;
+  --content-gap: 2.75rem;
+  --card-padding: 3rem;
 }
