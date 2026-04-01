@@ -130,7 +130,8 @@ function resolveThemeStyle(brandingData) {
   const candidate = explicit || activePreset;
 
   if (candidate.includes('minimal') || candidate.includes('clean')) return 'minimal';
-  if (candidate.includes('classic') || candidate.includes('editorial')) return 'editorial';
+  if (candidate.includes('editorial')) return 'editorial';
+  if (candidate.includes('classic')) return 'minimal';
   if (candidate.includes('vibrant') || candidate.includes('neon') || candidate.includes('bold')) return 'vibrant';
 
   return 'default';
