@@ -34,7 +34,8 @@ export function ThemeProvider({ children }) {
 
   const applyTheme = (brandingData) => {
     const root = document.documentElement;
-    const themed = { ...brandingData, ...resolveActivePresetValues(brandingData) };
+    // Preset values provide defaults, but explicitly saved branding keys must win.
+    const themed = { ...resolveActivePresetValues(brandingData), ...brandingData };
 
     if (themed['branding.primaryColor']) root.style.setProperty('--primary-color', themed['branding.primaryColor']);
     if (themed['branding.secondaryColor']) root.style.setProperty('--secondary-color', themed['branding.secondaryColor']);
