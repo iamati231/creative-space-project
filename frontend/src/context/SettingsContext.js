@@ -1,7 +1,16 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
 
-const SettingsContext = createContext({});
+const SettingsContext = createContext({
+  settings: {},
+  uiSettings: {},
+  loading: true,
+  getSetting: () => '',
+  getUiSetting: () => '',
+  getFeatureEnabled: () => false,
+  getContactNumber: (_, fallback = 0) => fallback,
+  reload: async () => {},
+});
 
 const defaultSettings = {
   'site.name': 'Creative Space',

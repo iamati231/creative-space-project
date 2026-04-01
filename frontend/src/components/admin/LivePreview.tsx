@@ -48,13 +48,13 @@ function LivePreview() {
   const iframeRef = useRef(null);
   const [activeDevice, setActiveDevice] = useState('desktop');
   const [activeTab, setActiveTab] = useState('theme');
-  const [settings, setSettings] = useState({});
-  const [presets, setPresets] = useState([]);
+  const [settings, setSettings] = useState<Record<string, string>>({});
+  const [presets, setPresets] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [iframeKey, setIframeKey] = useState(0);
-  const pendingRef = useRef({});
+  const pendingRef = useRef<Record<string, string>>({});
 
   useEffect(() => {
     loadSettings();
@@ -118,7 +118,7 @@ function LivePreview() {
         try { iframeRef.current?.contentDocument?.documentElement?.setAttribute('data-layout', value); } catch {}
       }
       if (key === 'branding.shadowStrength') {
-        applyToIframe('--card-shadow', SHADOW_MAP[value] || SHADOW_MAP.medium);
+        applyToIframe('--card-shadow', SHADOW_MAP[value as keyof typeof SHADOW_MAP] || SHADOW_MAP.medium);
       }
     });
   };
@@ -424,7 +424,7 @@ function ContentTab({ settings, onChange, onSave, saving }) {
     .filter((k) => k.toLowerCase().includes(query.toLowerCase()))
     .sort(byContentFlowOrder);
 
-  const groups = keys.reduce((acc, key) => {
+  const groups = keys.reduce<Record<string, string[]>>((acc, key) => {
     const section = getContentSection(key);
     if (!acc[section]) acc[section] = [];
     acc[section].push(key);

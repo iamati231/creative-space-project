@@ -7,6 +7,16 @@ import { slugify } from '../../utils/slug';
 const BLOG_KEY = 'content.blog.posts';
 const TRANSLATABLE_FIELDS = ['title', 'excerpt', 'content'];
 
+type BlogPost = {
+  title: string;
+  excerpt: string;
+  content: string;
+  image: string;
+  author: string;
+  date: string;
+  published: boolean;
+};
+
 const emptyPost = {
   title: '',
   excerpt: '',
@@ -19,8 +29,8 @@ const emptyPost = {
 
 function BlogManager() {
   const { token } = useAuth();
-  const [dePosts, setDePosts] = useState([]);
-  const [enPosts, setEnPosts] = useState([]);
+  const [dePosts, setDePosts] = useState<BlogPost[]>([]);
+  const [enPosts, setEnPosts] = useState<BlogPost[]>([]);
   const [openIndex, setOpenIndex] = useState(null);
   const [drafts, setDrafts] = useState({});
   const [saving, setSaving] = useState(false);
@@ -425,7 +435,7 @@ function applyTranslationsToPosts(basePosts, translations) {
   });
 }
 
-function normalizePost(post = {}) {
+function normalizePost(post: Partial<BlogPost> = {}) {
   return { ...emptyPost, ...post, content: post.content || post.excerpt || '', published: post.published !== false };
 }
 
