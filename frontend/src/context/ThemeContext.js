@@ -38,6 +38,9 @@ export function ThemeProvider({ children }) {
     if (brandingData['branding.primaryColor']) root.style.setProperty('--primary-color', brandingData['branding.primaryColor']);
     if (brandingData['branding.secondaryColor']) root.style.setProperty('--secondary-color', brandingData['branding.secondaryColor']);
     if (brandingData['branding.accentColor']) root.style.setProperty('--accent-color', brandingData['branding.accentColor']);
+    if (brandingData['branding.backgroundColor']) root.style.setProperty('--bg-color', brandingData['branding.backgroundColor']);
+    if (brandingData['branding.surfaceColor']) root.style.setProperty('--card-bg', brandingData['branding.surfaceColor']);
+    if (brandingData['branding.textColor']) root.style.setProperty('--text-color', brandingData['branding.textColor']);
 
     if (brandingData['branding.fontFamily']) {
       ensureGoogleFontLoaded(brandingData['branding.fontFamily']);
@@ -70,6 +73,7 @@ export function ThemeProvider({ children }) {
       strong: '0 20px 40px rgba(0,0,0,0.18)',
     };
     root.style.setProperty('--card-shadow', shadowMap[shadowStrength] || shadowMap.medium);
+    root.setAttribute('data-theme-style', resolveThemeStyle(brandingData));
 
     if (brandingData['branding.faviconUrl']) {
       setFavicon(resolveAssetUrl(brandingData['branding.faviconUrl'], true));
@@ -109,6 +113,18 @@ export function ThemeProvider({ children }) {
       {children}
     </ThemeContext.Provider>
   );
+}
+
+function resolveThemeStyle(brandingData) {
+  const explicit = String(brandingData?.['branding.theme.style'] || '').toLowerCase().trim();
+  const activePreset = String(brandingData?.['branding.theme.active'] || '').toLowerCase().trim();
+  const candidate = explicit || activePreset;
+
+  if (candidate.includes('minimal') || candidate.includes('clean')) return 'minimal';
+  if (candidate.includes('classic') || candidate.includes('editorial')) return 'editorial';
+  if (candidate.includes('vibrant') || candidate.includes('neon') || candidate.includes('bold')) return 'vibrant';
+
+  return 'default';
 }
 
 export function useTheme() {

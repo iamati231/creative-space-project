@@ -49,6 +49,42 @@
   --shadow-lg: 0 20px 40px rgba(0,0,0,0.5);
 }
 
+/* Theme style variants (set via branding.theme.style / branding.theme.active) */
+[data-theme-style='minimal'] {
+  --radius-base: 10px;
+  --card-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme-style='minimal'] .btn-primary {
+  background: var(--primary-color);
+  box-shadow: none;
+}
+
+[data-theme-style='vibrant'] {
+  --radius-base: 18px;
+  --card-shadow: 0 14px 34px color-mix(in srgb, var(--primary-color) 28%, transparent);
+}
+
+[data-theme-style='vibrant'] .section-title::after {
+  width: 72px;
+  height: 5px;
+}
+
+[data-theme-style='vibrant'] .btn-primary {
+  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color), var(--accent-color));
+}
+
+[data-theme-style='editorial'] {
+  --radius-base: 6px;
+  --card-shadow: 0 12px 26px rgba(2, 6, 23, 0.14);
+}
+
+[data-theme-style='editorial'] .section-title {
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-size: 2rem;
+}
+
 /* ==========================================
    2. RESET + BASE
 =========================================== */
