@@ -158,7 +158,11 @@ function LivePreview() {
     if (!preset?.values) return;
     setSaving(true);
     try {
-      const updates = { ...preset.values, 'branding.theme.active': preset.id, 'branding.theme.mode': 'preset' };
+      const updates: Record<string, string> = {
+        ...(preset.values || {}),
+        'branding.theme.active': String(preset.id),
+        'branding.theme.mode': 'preset',
+      };
       setSettings(prev => ({ ...prev, ...updates }));
       Object.entries(updates).forEach(([key, value]) => {
         pendingRef.current[key] = value;
