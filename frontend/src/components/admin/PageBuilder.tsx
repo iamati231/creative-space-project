@@ -31,6 +31,7 @@ function PageBuilder() {
   const [footerNavLinks, setFooterNavLinks] = useState([]);
   const [editingSectionId, setEditingSectionId] = useState(null);
   const [draggedCardIdx, setDraggedCardIdx] = useState(null);
+  const [sectionDrafts, setSectionDrafts] = useState({});
 
   useEffect(() => {
     loadBlockOrder();
@@ -264,7 +265,44 @@ function PageBuilder() {
     });
   };
 
-  const editingSection = customSections.find((s) => s.id === editingSectionId);
+  const editingSection = editingSectionId
+    ? (sectionDrafts[editingSectionId] || customSections.find((s) => s.id === editingSectionId))
+    : null;
+
+  const updateSectionDraft = (id, updater) => {
+    setSectionDrafts((prev) => {
+      const base = prev[id] || customSections.find((s) => s.id === id);
+      if (!base) return prev;
+      const patch = typeof updater === 'function' ? updater(base) : updater;
+      return { ...prev, [id]: { ...base, ...patch } };
+    });
+  };
+
+  const saveSectionDraft = async (id, showMessage = true) => {
+    const draft = sectionDrafts[id];
+    if (!draft) return;
+    const nextCustomSections = customSections.map((section) => section.id === id ? draft : section);
+    setCustomSections(nextCustomSections);
+    await saveCustomSections(nextCustomSections);
+    setSectionDrafts((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    if (showMessage) {
+      setMessage('Sektion gespeichert');
+      setTimeout(() => setMessage(''), 1500);
+    }
+  };
+
+  useEffect(() => {
+    if (!editingSectionId) return;
+    if (!sectionDrafts[editingSectionId]) return;
+    const timer = setTimeout(() => {
+      saveSectionDraft(editingSectionId, false);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [sectionDrafts, editingSectionId]);
 
   const toggleBlock = async (id) => {
     const current = blocks.find(b => b.id === id);
@@ -413,7 +451,10 @@ function PageBuilder() {
               <div className="pb-custom-editor">
                 <div className="pb-custom-editor-head">
                   <strong>Baukasten: {editingSection.title}</strong>
-                  <button className="pb-mini-btn" onClick={() => setEditingSectionId(null)}>Schließen</button>
+                  <div>
+                    <button className="pb-mini-btn" onClick={() => saveSectionDraft(editingSection.id, true)}>Speichern</button>
+                    <button className="pb-mini-btn" onClick={() => setEditingSectionId(null)}>Schließen</button>
+                  </div>
                 </div>
 
                 {editingSection.template === 'cards' ? (
@@ -431,7 +472,7 @@ function PageBuilder() {
                           const [moved] = nextCards.splice(draggedCardIdx, 1);
                           nextCards.splice(idx, 0, moved);
                           setDraggedCardIdx(null);
-                          await updateCustomSection(editingSection.id, { cards: nextCards });
+                          updateSectionDraft(editingSection.id, { cards: nextCards });
                         }}
                         onDragEnd={() => setDraggedCardIdx(null)}
                       >
@@ -441,7 +482,7 @@ function PageBuilder() {
                           onChange={(e) => {
                             const nextCards = [...(editingSection.cards || [])];
                             nextCards[idx] = { ...nextCards[idx], title: e.target.value };
-                            updateCustomSection(editingSection.id, { cards: nextCards });
+                            updateSectionDraft(editingSection.id, { cards: nextCards });
                           }}
                           placeholder="Kartentitel"
                         />
@@ -452,7 +493,7 @@ function PageBuilder() {
                           onChange={(e) => {
                             const nextCards = [...(editingSection.cards || [])];
                             nextCards[idx] = { ...nextCards[idx], text: e.target.value };
-                            updateCustomSection(editingSection.id, { cards: nextCards });
+                            updateSectionDraft(editingSection.id, { cards: nextCards });
                           }}
                           placeholder="Kartentext"
                         />
@@ -462,7 +503,7 @@ function PageBuilder() {
                           onChange={(e) => {
                             const nextCards = [...(editingSection.cards || [])];
                             nextCards[idx] = { ...nextCards[idx], image: e.target.value };
-                            updateCustomSection(editingSection.id, { cards: nextCards });
+                            updateSectionDraft(editingSection.id, { cards: nextCards });
                           }}
                           placeholder="Bild-URL (/api/public/assets/...)"
                         />
@@ -481,7 +522,7 @@ function PageBuilder() {
                       className="pb-toggle-btn on"
                       onClick={async () => {
                         const nextCards = [...(editingSection.cards || []), { title: `Karte ${(editingSection.cards || []).length + 1}`, text: 'Neue Kartenbeschreibung', image: '' }];
-                        await updateCustomSection(editingSection.id, { cards: nextCards });
+                        updateSectionDraft(editingSection.id, { cards: nextCards });
                       }}
                     >
                       <i className="fas fa-plus"></i> Karte hinzufügen
@@ -492,27 +533,27 @@ function PageBuilder() {
                     <input
                       className="setting-input"
                       value={editingSection.heading || ''}
-                      onChange={(e) => updateCustomSection(editingSection.id, { heading: e.target.value })}
+                      onChange={(e) => updateSectionDraft(editingSection.id, { heading: e.target.value })}
                       placeholder="Überschrift"
                     />
                     <textarea
                       className="setting-textarea"
                       rows={4}
                       value={editingSection.text || ''}
-                      onChange={(e) => updateCustomSection(editingSection.id, { text: e.target.value })}
+                      onChange={(e) => updateSectionDraft(editingSection.id, { text: e.target.value })}
                       placeholder="Textinhalt"
                     />
                     <div className="pb-create-section">
                       <input
                         className="setting-input"
                         value={editingSection.button?.label || ''}
-                        onChange={(e) => updateCustomSection(editingSection.id, { button: { ...(editingSection.button || {}), label: e.target.value } })}
+                        onChange={(e) => updateSectionDraft(editingSection.id, { button: { ...(editingSection.button || {}), label: e.target.value } })}
                         placeholder="Button Label"
                       />
                       <input
                         className="setting-input"
                         value={editingSection.button?.href || '#contact'}
-                        onChange={(e) => updateCustomSection(editingSection.id, { button: { ...(editingSection.button || {}), href: e.target.value } })}
+                        onChange={(e) => updateSectionDraft(editingSection.id, { button: { ...(editingSection.button || {}), href: e.target.value } })}
                         placeholder="#contact"
                       />
                     </div>
