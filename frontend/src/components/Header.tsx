@@ -7,7 +7,7 @@ import { useSettings } from '../context/SettingsContext';
 
 const Header: React.FC = () => {
   const content = useContent() as any;
-  const { getLogo } = useTheme();
+  const { getLogo, colorMode, setColorMode } = useTheme() as any;
   const { i18n } = useTranslation();
   const { getFeatureEnabled } = useSettings();
   const location = useLocation();
@@ -27,11 +27,7 @@ const Header: React.FC = () => {
 
   const [isSticky, setIsSticky] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [isDark, setIsDark] = useState(() => {
-    const persisted = localStorage.getItem('theme');
-    if (persisted) return persisted === 'dark';
-    return document.documentElement.getAttribute('data-theme') === 'dark';
-  });
+  const isDark = colorMode === 'dark';
   const [logoBroken, setLogoBroken] = useState(false);
   const currentLang = (i18n.resolvedLanguage || i18n.language || 'de').split('-')[0];
   const isHomePage = location.pathname === '/';
@@ -42,11 +38,6 @@ const Header: React.FC = () => {
   const logoSize = Number.isFinite(logo?.size) ? logo.size : 42;
   const showLogoImage = (logoDisplay === 'logo' || logoDisplay === 'both') && logo?.url && !logoBroken;
   const showLogoText = logoDisplay === 'text' || logoDisplay === 'both' || !showLogoImage;
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
-    localStorage.setItem('theme', isDark ? 'dark' : 'light');
-  }, [isDark]);
 
   useEffect(() => {
     const handleScroll = () => setIsSticky(window.scrollY > 100);
@@ -134,7 +125,7 @@ const Header: React.FC = () => {
 
           <button
             className={`dark-mode-toggle ${isDark ? 'active' : ''}`}
-            onClick={() => setIsDark((prev) => !prev)}
+            onClick={() => setColorMode(isDark ? 'light' : 'dark')}
             title={isDark ? 'Hellmodus' : 'Dunkelmodus'}
           >
             <span className="toggle-track">

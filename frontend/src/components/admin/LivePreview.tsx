@@ -181,15 +181,18 @@ function LivePreview() {
   };
 
   const applyThemeColorSet = useCallback((nextSettings) => {
-    const bgLight     = normalizeHex(nextSettings['branding.backgroundColor'], '#f8fafc');
-    // Ratio 0.8 → 80 % toward dark: matches ThemeContext's color-mix(bg 20%, #020617)
-    const bgDark      = mixHex(bgLight, '#020617', 0.8);
-    const surfaceLight = normalizeHex(nextSettings['branding.surfaceColor'], '#ffffff');
-    const surfaceDark  = mixHex(surfaceLight, '#0f172a', 0.78);
-    const textPreferred = normalizeHex(nextSettings['branding.textColor'], '#0f172a');
-    const textLight   = ensureReadableText(bgLight, textPreferred);
-    // Near-white text for dark mode (matches ThemeContext: color-mix(text 15%, #f8fafc))
-    const textDark    = mixHex(textPreferred, '#f8fafc', 0.85);
+    const bgLight      = normalizeHex(nextSettings['branding.backgroundColor'], '#f8fafc');
+    const surfaceLight = normalizeHex(nextSettings['branding.surfaceColor'],     '#ffffff');
+    const textPreferred = normalizeHex(nextSettings['branding.textColor'],       '#0f172a');
+    const textLight    = ensureReadableText(bgLight, textPreferred);
+
+    // Swap principle (matches ThemeContext):
+    // dark bg  = light text color  (brand's dark/neutral tone)
+    // dark text = light bg color   (brand's light/neutral tone)
+    // dark surface: slightly elevated above dark bg (mix toward surfaceLight ~18%)
+    const bgDark      = textLight;
+    const textDark    = bgLight;
+    const surfaceDark = mixHex(textLight, surfaceLight, 0.18); // 82% dark + 18% surface
 
     // Brand colors — lightened for dark-bg readability
     const primary   = normalizeHex(nextSettings['branding.primaryColor'],   '#6366f1');

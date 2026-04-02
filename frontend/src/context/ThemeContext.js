@@ -4,6 +4,8 @@ import api from '../services/api';
 const ThemeContext = createContext({
   branding: null,
   loading: true,
+  colorMode: 'auto',
+  setColorMode: (_mode) => {},
   getLogo: () => null,
   reload: async () => {},
   resolveAssetUrl: (url) => url || '',
@@ -12,14 +14,28 @@ const ThemeContext = createContext({
 export function ThemeProvider({ children }) {
   const [branding, setBranding] = useState(null);
   const [loading, setLoading] = useState(true);
+  // colorMode: visitor localStorage preference wins over branding setting
+  const [colorMode, setColorModeState] = useState(
+    () => localStorage.getItem('theme') || 'auto'
+  );
 
   useEffect(() => {
     loadBranding();
   }, []);
 
+  // Expose a stable setColorMode for Header toggle + admin panel
+  const setColorMode = (mode) => {
+    setColorModeState(mode);
+    applyColorMode(document.documentElement, mode);
+    if (mode === 'auto') {
+      localStorage.removeItem('theme');
+    } else {
+      localStorage.setItem('theme', mode);
+    }
+  };
+
   // React to system color scheme changes when colorMode = 'auto'
   useEffect(() => {
-    const colorMode = branding?.['branding.colorMode'] || 'auto';
     if (colorMode !== 'auto') return;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const handler = (e) => {
@@ -27,7 +43,7 @@ export function ThemeProvider({ children }) {
     };
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
-  }, [branding]);
+  }, [colorMode]);
 
   const loadBranding = async () => {
     try {
@@ -36,6 +52,10 @@ export function ThemeProvider({ children }) {
         const brandingData = res.data;
         setBranding(brandingData);
         applyTheme(brandingData);
+        // Visitor localStorage preference wins; fall back to admin setting
+        const effectiveMode = localStorage.getItem('theme') || brandingData['branding.colorMode'] || 'auto';
+        setColorModeState(effectiveMode);
+        applyColorMode(document.documentElement, effectiveMode);
       }
     } catch (error) {
       console.warn('Branding konnte nicht geladen werden, verwende Defaults');
@@ -63,25 +83,31 @@ export function ThemeProvider({ children }) {
       root.style.setProperty('--accent-color-dark', lightenForDark(themed['branding.accentColor']));
     }
 
-    // ── Background / surface colors (proper dark derivation) ──────────────────
-    if (themed['branding.backgroundColor']) {
-      root.style.setProperty('--brand-bg-light', themed['branding.backgroundColor']);
-      // color-mix(bg 20%, dark) ≡ 80% dark — genuinely dark background
-      root.style.setProperty('--brand-bg-dark', `color-mix(in srgb, ${themed['branding.backgroundColor']} 20%, #020617)`);
-    }
-    if (themed['branding.surfaceColor']) {
-      root.style.setProperty('--brand-surface-light', themed['branding.surfaceColor']);
-      root.style.setProperty('--brand-surface-dark', `color-mix(in srgb, ${themed['branding.surfaceColor']} 22%, #0f172a)`);
-    }
-    if (themed['branding.textColor']) {
-      root.style.setProperty('--brand-text-light', themed['branding.textColor']);
-      // Near-white readable text for dark mode
-      root.style.setProperty('--brand-text-dark', `color-mix(in srgb, ${themed['branding.textColor']} 15%, #f8fafc)`);
-    }
+    // ── Background / surface / text — swap principle for dark mode ───────────
+    // Design rule: dark-bg = light-text color, dark-text = light-bg color.
+    // This ensures authentic brand-specific dark themes (e.g. Navy bg → light text
+    // becomes the dark background; light bg becomes the dark text).
+    const bgHex     = themed['branding.backgroundColor'];
+    const surfaceHex = themed['branding.surfaceColor'];
+    const textHex   = themed['branding.textColor'];
 
-    // ── Color mode: force light / dark / follow system (auto) ─────────────────
-    const colorMode = brandingData['branding.colorMode'] || themed['branding.colorMode'] || 'auto';
-    applyColorMode(root, colorMode);
+    if (bgHex)      root.style.setProperty('--brand-bg-light',      bgHex);
+    if (surfaceHex) root.style.setProperty('--brand-surface-light',  surfaceHex);
+    if (textHex)    root.style.setProperty('--brand-text-light',     textHex);
+
+    if (textHex) {
+      // Dark bg = light text color (the brand's dark/neutral tone)
+      root.style.setProperty('--brand-bg-dark', textHex);
+    }
+    if (bgHex) {
+      // Dark text = light bg color (the brand's light/neutral tone)
+      root.style.setProperty('--brand-text-dark', bgHex);
+    }
+    if (textHex && surfaceHex) {
+      // Dark surface: slightly elevated above dark-bg — mix dark bg (textHex)
+      // with a hint of surfaceHex for subtle depth (≈18% surface influence)
+      root.style.setProperty('--brand-surface-dark', `color-mix(in srgb, ${textHex} 82%, ${surfaceHex})`);
+    }
 
     if (themed['branding.fontFamily']) {
       ensureGoogleFontLoaded(themed['branding.fontFamily']);
@@ -177,7 +203,7 @@ export function ThemeProvider({ children }) {
   };
 
   return (
-    <ThemeContext.Provider value={{ branding, loading, getLogo, reload: loadBranding, resolveAssetUrl }}>
+    <ThemeContext.Provider value={{ branding, loading, colorMode, setColorMode, getLogo, reload: loadBranding, resolveAssetUrl }}>
       {children}
     </ThemeContext.Provider>
   );
