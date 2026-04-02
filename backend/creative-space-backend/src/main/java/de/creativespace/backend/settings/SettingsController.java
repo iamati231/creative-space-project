@@ -89,8 +89,10 @@ public class SettingsController {
         if (!body.containsKey("value")) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Feld 'value' fehlt im Request-Body"));
         }
-        AppSetting updated = settingsService.set(key, body.get("value"));
-        auditLogService.log("SETTING_UPDATE", "SETTING", key, "Setting aktualisiert");
+        String oldValue = settingsService.getOrNull(key);
+        String newValue = body.get("value");
+        AppSetting updated = settingsService.set(key, newValue);
+        auditLogService.log("SETTING_UPDATE", "SETTING", key, "Setting aktualisiert", oldValue, newValue);
         return ResponseEntity.ok(ApiResponse.ok("Einstellung aktualisiert", updated));
     }
 

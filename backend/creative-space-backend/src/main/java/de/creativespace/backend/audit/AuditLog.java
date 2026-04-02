@@ -28,6 +28,18 @@ public class AuditLog {
     @Column(columnDefinition = "TEXT")
     private String details;
 
+    /** Benutzername, der die Aktion ausgeführt hat */
+    @Column(name = "performed_by", length = 255)
+    private String performedBy;
+
+    /** Alter Wert vor der Änderung (z. B. bei Settings) */
+    @Column(name = "old_value", columnDefinition = "TEXT")
+    private String oldValue;
+
+    /** Neuer Wert nach der Änderung */
+    @Column(name = "new_value", columnDefinition = "TEXT")
+    private String newValue;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 }
