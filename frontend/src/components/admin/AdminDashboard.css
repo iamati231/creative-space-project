@@ -5,25 +5,25 @@
 
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 .dashboard-page h1,
 .branding-page h1 {
   font-size: 2rem;
-  color: #1e293b;
+  color: var(--admin-text-strong);
   margin-bottom: 0.5rem;
 }
 
 .page-subtitle {
-  color: #64748b;
+  color: var(--text-muted);
   margin-bottom: 2rem;
   font-size: 1rem;
 }
 
-/* Health Check Section */
+/* ── Health-Check ─────────────────────────────────────────── */
 .health-check-section {
-  background: white;
+  background: var(--card-bg);
   border-radius: 12px;
   padding: 2rem;
   margin-bottom: 2rem;
@@ -32,7 +32,7 @@
 
 .health-check-section h2 {
   font-size: 1.5rem;
-  color: #1e293b;
+  color: var(--admin-text-strong);
   margin-bottom: 1.5rem;
   display: flex;
   align-items: center;
@@ -46,14 +46,14 @@
 }
 
 .health-card {
-  background: #f8fafc;
+  background: var(--panel-bg);
   border-radius: 12px;
   padding: 1.5rem;
   display: flex;
   align-items: flex-start;
   gap: 1rem;
-  border: 2px solid #e2e8f0;
-  transition: all 0.3s ease;
+  border: 2px solid var(--border-subtle);
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .health-card:hover {
@@ -61,17 +61,9 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
-.health-card.ok {
-  border-left: 4px solid #10b981;
-}
-
-.health-card.warning {
-  border-left: 4px solid #f59e0b;
-}
-
-.health-card.error {
-  border-left: 4px solid #ef4444;
-}
+.health-card.ok      { border-left: 4px solid var(--admin-success); }
+.health-card.warning { border-left: 4px solid var(--admin-warning); }
+.health-card.error   { border-left: 4px solid var(--admin-danger); }
 
 .health-icon {
   width: 50px;
@@ -80,23 +72,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
+  color: #fff;
   font-size: 1.3rem;
   flex-shrink: 0;
 }
 
-.health-info h3 {
-  font-size: 1.1rem;
-  color: #1e293b;
-  margin-bottom: 0.25rem;
-}
+.health-info h3 { font-size: 1.1rem; color: var(--admin-text-strong); margin-bottom: 0.25rem; }
+.health-info p  { color: var(--text-muted); font-size: 0.85rem; margin-bottom: 0.5rem; }
 
-.health-info p {
-  color: #64748b;
-  font-size: 0.85rem;
-  margin-bottom: 0.5rem;
-}
-
+/* ── Status-Badges ────────────────────────────────────────── */
 .status-badge {
   display: inline-block;
   padding: 0.25rem 0.75rem;
@@ -105,29 +89,18 @@
   font-weight: 600;
 }
 
-.status-badge.ok {
-  background: #d1fae5;
-  color: #065f46;
-}
+.status-badge.ok      { background: #d1fae5; color: #065f46; }
+.status-badge.warning { background: #fef3c7; color: #92400e; }
+.status-badge.error   { background: #fee2e2; color: #991b1b; }
 
-.status-badge.warning {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.status-badge.error {
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-/* Quick Actions Section */
+/* ── Quick-Actions ────────────────────────────────────────── */
 .quick-actions-section {
   margin-top: 2rem;
 }
 
 .quick-actions-section h2 {
   font-size: 1.5rem;
-  color: #1e293b;
+  color: var(--admin-text-strong);
   margin-bottom: 1.5rem;
   display: flex;
   align-items: center;
@@ -142,14 +115,14 @@
 }
 
 .dashboard-card {
-  background: white;
+  background: var(--card-bg);
   border-radius: 12px;
   padding: 2rem;
   display: flex;
   align-items: center;
   gap: 1.5rem;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-  transition: all 0.3s ease;
+  transition: box-shadow 0.2s, transform 0.2s;
   text-decoration: none;
   color: inherit;
 }
@@ -166,19 +139,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
+  color: #fff;
   font-size: 1.5rem;
   flex-shrink: 0;
 }
 
-.card-content h3 {
-  font-size: 1.25rem;
-  color: #1e293b;
-  margin-bottom: 0.25rem;
-}
-
-.card-content p {
-  color: #64748b;
-  font-size: 0.9rem;
-  margin: 0;
-}
+.card-content h3 { font-size: 1.25rem; color: var(--admin-text-strong); margin-bottom: 0.25rem; }
+.card-content p  { color: var(--text-muted); font-size: 0.9rem; margin: 0; }
