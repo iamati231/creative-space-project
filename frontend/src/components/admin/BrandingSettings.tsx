@@ -168,7 +168,8 @@ function BrandingSettings() {
   const handleRemoveAsset = async (type: 'logo' | 'favicon') => {
     const key = type === 'logo' ? 'branding.logoUrl' : 'branding.faviconUrl';
     try {
-      await api.deleteAssetByType(token, type);
+      // Nur das Setting leeren – Datei bleibt in der Media Library erhalten
+      await api.updateSetting(token, key, '');
       setSettings(prev => ({ ...prev, [key]: '' }));
       if (type === 'logo') setLogoBroken(false);
       else setFaviconBroken(false);

@@ -1,0 +1,198 @@
+/* ── AuditLogViewer ────────────────────────────────────────────────── */
+
+.alv-page {
+  padding: 2rem;
+  max-width: 1100px;
+}
+
+.alv-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.alv-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.alv-toolbar .setting-input {
+  flex: 1;
+  max-width: 420px;
+}
+
+.alv-count {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+/* ── Table ────────────────────────────────────────────────────────── */
+
+.alv-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--admin-border-light);
+  border-radius: 10px;
+}
+
+.alv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.alv-table thead tr {
+  background: var(--panel-bg);
+  border-bottom: 1px solid var(--admin-border-light);
+}
+
+.alv-table th {
+  padding: 0.65rem 1rem;
+  text-align: left;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.alv-row {
+  border-bottom: 1px solid var(--admin-border-light);
+  transition: background 0.15s;
+}
+
+.alv-row:last-child {
+  border-bottom: none;
+}
+
+.alv-row--clickable {
+  cursor: pointer;
+}
+
+.alv-row--clickable:hover,
+.alv-row--open {
+  background: var(--panel-bg);
+}
+
+.alv-table td {
+  padding: 0.7rem 1rem;
+  vertical-align: middle;
+  color: var(--text-main);
+}
+
+.alv-empty {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 2rem !important;
+}
+
+/* ── Badges ───────────────────────────────────────────────────────── */
+
+.alv-badge {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 5px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.alv-badge--update  { background: #e0e7ff; color: #3730a3; }
+.alv-badge--draft   { background: #fef9c3; color: #854d0e; }
+.alv-badge--publish { background: #dcfce7; color: #166534; }
+.alv-badge--upload  { background: #dbeafe; color: #1d4ed8; }
+.alv-badge--delete  { background: #fee2e2; color: #991b1b; }
+.alv-badge--create  { background: #d1fae5; color: #065f46; }
+.alv-badge--info    { background: var(--panel-bg); color: var(--text-muted); }
+
+/* ── Entity ───────────────────────────────────────────────────────── */
+
+.alv-entity-type {
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.alv-entity-id {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.alv-user {
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.alv-date {
+  white-space: nowrap;
+  color: var(--text-main);
+}
+
+.alv-time {
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.alv-expand-cell {
+  width: 32px;
+  text-align: center;
+}
+
+.alv-expand-icon {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+/* ── Detail row ───────────────────────────────────────────────────── */
+
+.alv-detail-row td {
+  padding: 0 !important;
+}
+
+.alv-detail {
+  background: var(--panel-bg);
+  border-top: 1px dashed var(--admin-border-light);
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.alv-detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  flex: 1;
+  min-width: 160px;
+}
+
+.alv-detail-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.alv-detail-value {
+  font-size: 0.85rem;
+  color: var(--text-main);
+  word-break: break-all;
+  white-space: pre-wrap;
+}
+
+.alv-detail-value--old {
+  color: var(--admin-danger);
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+
+.alv-detail-value--new {
+  color: var(--admin-success);
+}
