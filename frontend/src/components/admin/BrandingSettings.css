@@ -80,6 +80,27 @@
   color: var(--text-muted);
 }
 
+.btn-pick-library {
+  padding: 0.6rem 1rem;
+  background: var(--admin-border-light);
+  color: var(--admin-text-secondary);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.btn-pick-library:hover {
+  background: #f0f4ff;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 /* ── Formularfelder ───────────────────────────────────────── */
 .form-group {
   margin-bottom: 1.5rem;

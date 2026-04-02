@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../services/api';
 import { TOP_THEME_TEMPLATES } from '../../config/themeTemplates';
+import MediaPickerModal from './MediaPickerModal';
 import './BrandingSettings.css';
 
 type SettingsMap = Record<string, string>;
@@ -25,6 +26,7 @@ function BrandingSettings() {
   const [uploadingFavicon, setUploadingFavicon] = useState(false);
   const [logoBroken, setLogoBroken] = useState(false);
   const [faviconBroken, setFaviconBroken] = useState(false);
+  const [pickerTarget, setPickerTarget] = useState<'logo' | 'favicon' | null>(null);
 
   const fontOptions = [
     { label: 'Inter (Google)', value: 'Inter, system-ui, sans-serif' },
@@ -179,6 +181,24 @@ function BrandingSettings() {
   };
 
 
+
+  const handlePickFromLibrary = async (url: string) => {
+    if (!pickerTarget) return;
+    const key = pickerTarget === 'logo' ? 'branding.logoUrl' : 'branding.faviconUrl';
+    try {
+      await api.updateSetting(token, key, url);
+      setSettings(prev => ({ ...prev, [key]: url }));
+      if (pickerTarget === 'logo') setLogoBroken(false);
+      else setFaviconBroken(false);
+      setMessage(`✅ ${pickerTarget === 'logo' ? 'Logo' : 'Favicon'} aus Media Library übernommen`);
+      setTimeout(() => setMessage(''), 3000);
+      reloadTheme();
+    } catch {
+      setMessage('❌ Fehler beim Übernehmen');
+    } finally {
+      setPickerTarget(null);
+    }
+  };
 
   const setThemeMode = async (mode: 'preset' | 'custom') => {
     setSaving(true);
@@ -476,6 +496,14 @@ function BrandingSettings() {
             </label>
             <button
               type="button"
+              className="btn-pick-library"
+              onClick={() => setPickerTarget('logo')}
+              title="Aus Media Library auswählen"
+            >
+              <i className="fas fa-photo-video"></i> Aus Bibliothek
+            </button>
+            <button
+              type="button"
               className="btn-remove"
               onClick={() => handleRemoveAsset('logo')}
               disabled={!settings['branding.logoUrl']}
@@ -587,6 +615,14 @@ function BrandingSettings() {
             </label>
             <button
               type="button"
+              className="btn-pick-library"
+              onClick={() => setPickerTarget('favicon')}
+              title="Aus Media Library auswählen"
+            >
+              <i className="fas fa-photo-video"></i> Aus Bibliothek
+            </button>
+            <button
+              type="button"
               className="btn-remove"
               onClick={() => handleRemoveAsset('favicon')}
               disabled={!settings['branding.faviconUrl']}
@@ -596,6 +632,14 @@ function BrandingSettings() {
             <p className="upload-hint">ICO, PNG oder SVG • 16x16 oder 32x32 px</p>
           </div>
         </div>
+
+        <MediaPickerModal
+          open={pickerTarget !== null}
+          onClose={() => setPickerTarget(null)}
+          onSelect={handlePickFromLibrary}
+          title={pickerTarget === 'logo' ? 'Logo aus Media Library wählen' : 'Favicon aus Media Library wählen'}
+          resolveAssetUrl={resolveAssetUrl}
+        />
 
         {!mediaOnlyMode && isCustomMode && (<>
         {/* Farben */}
