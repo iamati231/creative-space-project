@@ -56,8 +56,8 @@
   --bg-color: var(--brand-bg-dark);
   --card-bg: var(--brand-surface-dark);
   --text-color: var(--brand-text-dark);
-  --text-muted: #94a3b8;
-  --border-color: #334155;
+  --text-muted: color-mix(in srgb, var(--brand-text-dark) 60%, var(--brand-bg-dark));
+  --border-color: color-mix(in srgb, var(--brand-bg-dark) 70%, var(--brand-text-dark));
   --dark-color: #f1f5f9;
   --light-color: #0f172a;
   --shadow-sm: 0 2px 8px rgba(0,0,0,0.3);
