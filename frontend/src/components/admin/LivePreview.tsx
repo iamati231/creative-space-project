@@ -475,10 +475,29 @@ function LivePreview() {
 
 function ThemeTab({ presets, settings, onApplyPreset, saving }) {
   const activeId = settings['branding.theme.active'] || 'classic';
+  const activePreset = presets.find(p => String(p.id) === String(activeId));
+
   return (
     <div className="lp-section">
-      <h3 className="lp-section-title"><i className="fas fa-swatchbook"></i> Theme Presets</h3>
-      <p className="lp-section-desc">Klick auf ein Preset um es sofort anzuwenden.</p>
+      <div className="lp-theme-tab-header">
+        <h3 className="lp-section-title" style={{ margin: 0 }}>
+          <i className="fas fa-swatchbook"></i> Theme Presets
+        </h3>
+        {activePreset && (
+          <button
+            className="lp-reset-btn"
+            onClick={() => onApplyPreset(activePreset)}
+            disabled={saving}
+            title={`"${activePreset.label}" auf Standardwerte zurücksetzen`}
+          >
+            <i className="fas fa-undo-alt"></i> Zurücksetzen
+          </button>
+        )}
+      </div>
+      <p className="lp-section-desc">
+        Klick auf ein Preset um es sofort anzuwenden.
+        {activePreset && <> Aktiv: <strong>{activePreset.label}</strong></>}
+      </p>
       <div className="lp-preset-grid">
         {presets.map(preset => (
           <div

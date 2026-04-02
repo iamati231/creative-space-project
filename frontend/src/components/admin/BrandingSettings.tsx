@@ -278,7 +278,23 @@ function BrandingSettings() {
 
         {themePresets.length > 0 && !isCustomMode && (
           <div className="settings-section">
-            <h2><i className="fas fa-swatchbook"></i> Theme-Auswahl</h2>
+            <div className="section-header-row">
+              <h2><i className="fas fa-swatchbook"></i> Theme-Auswahl</h2>
+              {(() => {
+                const activeId = (settings['branding.theme.active'] || '').trim();
+                const activePreset = themePresets.find(p => String(p.id).trim() === activeId);
+                return activePreset ? (
+                  <button
+                    className="btn-secondary btn-sm"
+                    disabled={saving}
+                    onClick={() => applyThemePreset(activePreset)}
+                    title={`„${activePreset.label}" auf Preset-Standardwerte zurücksetzen`}
+                  >
+                    <i className="fas fa-undo-alt"></i> Zurücksetzen
+                  </button>
+                ) : null;
+              })()}
+            </div>
             <div className="theme-preset-grid">
               {themePresets.map((preset) => {
                 const p = preset.values?.['branding.primaryColor'] || '#6366f1';
@@ -336,7 +352,23 @@ function BrandingSettings() {
 
         {isCustomMode && (
         <div className="settings-section">
-          <h2><i className="fas fa-sliders-h"></i> Design-Tokens</h2>
+          <div className="section-header-row">
+            <h2><i className="fas fa-sliders-h"></i> Design-Tokens</h2>
+            {(() => {
+              const activeId = (settings['branding.theme.active'] || '').trim();
+              const activePreset = themePresets.find(p => String(p.id).trim() === activeId);
+              return activePreset ? (
+                <button
+                  className="btn-secondary btn-sm"
+                  disabled={saving}
+                  onClick={() => applyThemePreset(activePreset)}
+                  title={`Alle Anpassungen verwerfen und „${activePreset.label}" wiederherstellen`}
+                >
+                  <i className="fas fa-undo-alt"></i> Auf „{activePreset.label}" zurücksetzen
+                </button>
+              ) : null;
+            })()}
+          </div>
 
           <div className="form-group">
             <label>Layout-Variante</label>

@@ -26,6 +26,51 @@
 .admin-layout .btn-primary:hover { background: var(--accent-hover); }
 .admin-layout .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
+/* ── Section-Header Row (title + action button side-by-side) ─ */
+.section-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.section-header-row h2 {
+  margin-bottom: 0 !important; /* override .settings-section h2 */
+}
+
+/* ── btn-secondary (neutral bordered button) ─────────────── */
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--panel-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+  white-space: nowrap;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ── btn-sm modifier ─────────────────────────────────────── */
+.btn-sm {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.78rem;
+  border-radius: 6px;
+}
+
 /* ── Section-Karte ────────────────────────────────────────── */
 .settings-section {
   background: var(--card-bg);
