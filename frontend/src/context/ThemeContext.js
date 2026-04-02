@@ -17,6 +17,18 @@ export function ThemeProvider({ children }) {
     loadBranding();
   }, []);
 
+  // React to system color scheme changes when colorMode = 'auto'
+  useEffect(() => {
+    const colorMode = branding?.['branding.colorMode'] || 'auto';
+    if (colorMode !== 'auto') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handler = (e) => {
+      document.documentElement.setAttribute('data-theme', e.matches ? 'dark' : 'light');
+    };
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, [branding]);
+
   const loadBranding = async () => {
     try {
       const res = await api.fetchBranding();
@@ -37,11 +49,24 @@ export function ThemeProvider({ children }) {
     // Preset values provide defaults, but explicitly saved branding keys must win.
     const themed = { ...resolveActivePresetValues(brandingData), ...brandingData };
 
-    if (themed['branding.primaryColor']) root.style.setProperty('--primary-color', themed['branding.primaryColor']);
-    if (themed['branding.secondaryColor']) root.style.setProperty('--secondary-color', themed['branding.secondaryColor']);
-    if (themed['branding.accentColor']) root.style.setProperty('--accent-color', themed['branding.accentColor']);
+    // ── Brand colors + dark-mode variants ─────────────────────────────────────
+    if (themed['branding.primaryColor']) {
+      root.style.setProperty('--primary-color', themed['branding.primaryColor']);
+      root.style.setProperty('--primary-color-dark', lightenForDark(themed['branding.primaryColor']));
+    }
+    if (themed['branding.secondaryColor']) {
+      root.style.setProperty('--secondary-color', themed['branding.secondaryColor']);
+      root.style.setProperty('--secondary-color-dark', lightenForDark(themed['branding.secondaryColor']));
+    }
+    if (themed['branding.accentColor']) {
+      root.style.setProperty('--accent-color', themed['branding.accentColor']);
+      root.style.setProperty('--accent-color-dark', lightenForDark(themed['branding.accentColor']));
+    }
+
+    // ── Background / surface colors (proper dark derivation) ──────────────────
     if (themed['branding.backgroundColor']) {
       root.style.setProperty('--brand-bg-light', themed['branding.backgroundColor']);
+      // color-mix(bg 20%, dark) ≡ 80% dark — genuinely dark background
       root.style.setProperty('--brand-bg-dark', `color-mix(in srgb, ${themed['branding.backgroundColor']} 20%, #020617)`);
     }
     if (themed['branding.surfaceColor']) {
@@ -50,8 +75,13 @@ export function ThemeProvider({ children }) {
     }
     if (themed['branding.textColor']) {
       root.style.setProperty('--brand-text-light', themed['branding.textColor']);
+      // Near-white readable text for dark mode
       root.style.setProperty('--brand-text-dark', `color-mix(in srgb, ${themed['branding.textColor']} 15%, #f8fafc)`);
     }
+
+    // ── Color mode: force light / dark / follow system (auto) ─────────────────
+    const colorMode = brandingData['branding.colorMode'] || themed['branding.colorMode'] || 'auto';
+    applyColorMode(root, colorMode);
 
     if (themed['branding.fontFamily']) {
       ensureGoogleFontLoaded(themed['branding.fontFamily']);
@@ -223,6 +253,43 @@ function ensureGoogleFontLoaded(fontStack) {
   link.rel = 'stylesheet';
   link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(firstFont).replace(/%20/g, '+')}:wght@300;400;500;600;700&display=swap`;
   document.head.appendChild(link);
+}
+
+/** Sets data-theme on the document root based on the saved colorMode setting. */
+function applyColorMode(root, colorMode) {
+  if (colorMode === 'dark') {
+    root.setAttribute('data-theme', 'dark');
+  } else if (colorMode === 'light') {
+    root.setAttribute('data-theme', 'light');
+  } else {
+    // 'auto' → follow system preference
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    root.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
+  }
+}
+
+/**
+ * Returns a lightened version of a hex color suitable for use on dark backgrounds.
+ * Colors with sufficient luminance are returned unchanged.
+ */
+function lightenForDark(hex) {
+  const clean = String(hex || '').replace('#', '').trim();
+  if (clean.length !== 6) return hex;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const lin = [r, g, b].map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  const lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  if (lum >= 0.18) return hex; // Already bright enough for dark backgrounds
+  // Mix toward a light reference (#f0f4ff) to preserve the hue while brightening
+  const lr = 240, lg = 244, lb = 255;
+  const t = Math.min(0.5, 0.25 + (0.18 - lum) * 1.5); // stronger lift for darker colors
+  const mix = (a, ref) => Math.round(Math.max(0, Math.min(255, a + (ref - a) * t)));
+  const nr = mix(r, lr), ng = mix(g, lg), nb = mix(b, lb);
+  return `#${nr.toString(16).padStart(2, '0')}${ng.toString(16).padStart(2, '0')}${nb.toString(16).padStart(2, '0')}`;
 }
 
 function resolveAssetUrl(url, withCacheBust = false) {
