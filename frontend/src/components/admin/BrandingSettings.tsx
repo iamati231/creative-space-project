@@ -113,16 +113,22 @@ function BrandingSettings() {
   const handleSave = async (key: string, explicitValue?: string) => {
     setSaving(true);
     setMessage('');
-    
+
     try {
       const valueToSave = explicitValue ?? settings[key];
       await api.updateSetting(token, key, valueToSave);
       if (explicitValue !== undefined) {
         setSettings(prev => ({ ...prev, [key]: explicitValue }));
       }
+
+      // Fallback-Text (branding.logoText) and header brand name must stay in sync
+      if (key === 'branding.logoText') {
+        await api.updateSetting(token, 'content.header.brand', valueToSave);
+      }
+
       setMessage('✅ Gespeichert');
       setTimeout(() => setMessage(''), 3000);
-      
+
       // Theme neu laden
       reloadTheme();
     } catch (error) {

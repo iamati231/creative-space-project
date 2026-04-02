@@ -1018,12 +1018,18 @@
 =========================================== */
 .contact {
   padding: var(--spacing-contact) 0;
-  /* Uses card-bg (surface) as section background — form card uses bg-color for contrast */
+  /* Uses bg-color so it alternates properly with the preceding blog section (card-bg) */
+  background: var(--bg-color);
+}
+
+/* Contact form card elevated above section background */
+.contact-form {
   background: var(--card-bg);
 }
 
-/* Contact form: inverted from section bg so it stands out clearly */
-.contact-form {
+/* Form inputs sit on card-bg form, so they need a distinct background */
+.contact .form-group input,
+.contact .form-group textarea {
   background: var(--bg-color);
 }
 
@@ -1499,22 +1505,30 @@ footer {
 /* ==========================================
    13. DARK MODE OVERRIDES
 =========================================== */
-/* bg-color sections keep page background in dark mode */
+/* bg-color sections */
 [data-theme='dark'] .about,
-[data-theme='dark'] .portfolio {
+[data-theme='dark'] .portfolio,
+[data-theme='dark'] .contact {
   background: var(--bg-color);
 }
 
-/* card-bg sections: use adaptive surface color, not hardcoded #162032 */
+/* card-bg (surface) sections: adaptive, not hardcoded */
 [data-theme='dark'] .services,
-[data-theme='dark'] .blog,
-[data-theme='dark'] .contact {
+[data-theme='dark'] .blog {
   background: var(--card-bg);
 }
 
-/* Contact form in dark mode: use page bg so it stands out from the card-bg section */
+/* Contact form in dark mode: surface card above page bg */
 [data-theme='dark'] .contact-form {
+  background: var(--card-bg);
+}
+
+/* Form inputs in dark mode: contrast against card-bg form */
+[data-theme='dark'] .contact .form-group input,
+[data-theme='dark'] .contact .form-group textarea {
   background: var(--bg-color);
+  color: var(--text-color);
+  border-color: var(--border-color);
 }
 
 /* Custom sections: adaptive surface / page background */
