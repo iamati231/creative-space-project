@@ -293,6 +293,40 @@ function LivePreview() {
     }
   };
 
+  const COLOR_PRESET_KEYS = [
+    'branding.primaryColor',
+    'branding.secondaryColor',
+    'branding.accentColor',
+    'branding.backgroundColor',
+    'branding.surfaceColor',
+    'branding.textColor',
+  ];
+
+  /** Resets only the 6 color keys of the active preset — leaves tokens untouched. */
+  const resetPresetColors = async (preset) => {
+    if (!preset?.values) return;
+    setSaving(true);
+    try {
+      const colorUpdates: Record<string, string> = {};
+      COLOR_PRESET_KEYS.forEach(key => {
+        if (preset.values[key]) colorUpdates[key] = preset.values[key];
+      });
+      if (!Object.keys(colorUpdates).length) return;
+      setSettings(prev => ({ ...prev, ...colorUpdates }));
+      applyThemeColorSet({ ...settings, ...colorUpdates });
+      COLOR_PRESET_KEYS.forEach(key => {
+        if (colorUpdates[key] && CSS_VARS[key]) applyToIframe(CSS_VARS[key], colorUpdates[key]);
+      });
+      await Promise.all(Object.entries(colorUpdates).map(([k, v]) => api.updateSetting(token, k, v)));
+      setMessage(`Farben auf „${preset.label}" zurückgesetzt`);
+      setTimeout(() => setMessage(''), 2500);
+    } catch {
+      setMessage('Fehler beim Zurücksetzen');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const applyPreset = async (preset) => {
     if (!preset?.values) return;
     setSaving(true);
@@ -396,18 +430,18 @@ function LivePreview() {
               <i className="fas fa-palette"></i> Theme
             </button>
             <button
-              className={`lp-tab ${activeTab === 'tokens' ? 'active' : ''}`}
-              onClick={() => setActiveTab('tokens')}
-              data-testid="lp-tab-tokens"
-            >
-              <i className="fas fa-sliders-h"></i> Tokens
-            </button>
-            <button
               className={`lp-tab ${activeTab === 'colors' ? 'active' : ''}`}
               onClick={() => setActiveTab('colors')}
               data-testid="lp-tab-colors"
             >
               <i className="fas fa-fill-drip"></i> Farben
+            </button>
+            <button
+              className={`lp-tab ${activeTab === 'tokens' ? 'active' : ''}`}
+              onClick={() => setActiveTab('tokens')}
+              data-testid="lp-tab-tokens"
+            >
+              <i className="fas fa-sliders-h"></i> Tokens
             </button>
             <button
               className={`lp-tab ${activeTab === 'content' ? 'active' : ''}`}
@@ -420,7 +454,7 @@ function LivePreview() {
 
           <div className="lp-panel-content">
             {activeTab === 'theme' && (
-              <ThemeTab presets={presets} settings={settings} onApplyPreset={applyPreset} saving={saving} />
+              <ThemeTab presets={presets} settings={settings} onApplyPreset={applyPreset} onResetColors={resetPresetColors} saving={saving} />
             )}
             {activeTab === 'colors' && (
               <ColorsTab settings={settings} onChange={handleChange} onSave={handleSave} saving={saving} />
@@ -473,7 +507,7 @@ function LivePreview() {
   );
 }
 
-function ThemeTab({ presets, settings, onApplyPreset, saving }) {
+function ThemeTab({ presets, settings, onApplyPreset, onResetColors, saving }) {
   const activeId = settings['branding.theme.active'] || 'classic';
   const activePreset = presets.find(p => String(p.id) === String(activeId));
 
@@ -486,11 +520,11 @@ function ThemeTab({ presets, settings, onApplyPreset, saving }) {
         {activePreset && (
           <button
             className="lp-reset-btn"
-            onClick={() => onApplyPreset(activePreset)}
+            onClick={() => onResetColors(activePreset)}
             disabled={saving}
-            title={`"${activePreset.label}" auf Standardwerte zurücksetzen`}
+            title={`Nur Farben von „${activePreset.label}" zurücksetzen`}
           >
-            <i className="fas fa-undo-alt"></i> Zurücksetzen
+            <i className="fas fa-undo-alt"></i> Farben zurücksetzen
           </button>
         )}
       </div>
