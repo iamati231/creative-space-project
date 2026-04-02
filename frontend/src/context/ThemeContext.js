@@ -269,27 +269,36 @@ function applyColorMode(root, colorMode) {
 }
 
 /**
- * Returns a lightened version of a hex color suitable for use on dark backgrounds.
- * Colors with sufficient luminance are returned unchanged.
+ * Returns a lightened version of a hex color that guarantees WCAG AA contrast
+ * (4.5:1) against a typical dark background. Iteratively mixes toward #f8fafc.
  */
 function lightenForDark(hex) {
   const clean = String(hex || '').replace('#', '').trim();
   if (clean.length !== 6) return hex;
+
+  const toLinear = (c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const calcLum = (r, g, b) => 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  const contrast = (l1, l2) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+
   const r = parseInt(clean.slice(0, 2), 16);
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
-  const lin = [r, g, b].map((c) => {
-    const v = c / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  });
-  const lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
-  if (lum >= 0.18) return hex; // Already bright enough for dark backgrounds
-  // Mix toward a light reference (#f0f4ff) to preserve the hue while brightening
-  const lr = 240, lg = 244, lb = 255;
-  const t = Math.min(0.5, 0.25 + (0.18 - lum) * 1.5); // stronger lift for darker colors
-  const mix = (a, ref) => Math.round(Math.max(0, Math.min(255, a + (ref - a) * t)));
-  const nr = mix(r, lr), ng = mix(g, lg), nb = mix(b, lb);
-  return `#${nr.toString(16).padStart(2, '0')}${ng.toString(16).padStart(2, '0')}${nb.toString(16).padStart(2, '0')}`;
+
+  const darkBgLum = 0.025; // conservative dark-surface luminance estimate
+  if (contrast(calcLum(r, g, b), darkBgLum) >= 4.5) return hex; // already passes AA
+
+  // Iteratively mix toward #f8fafc (20 steps = 5% increments)
+  const tr = 248, tg = 250, tb = 252;
+  for (let step = 1; step <= 20; step++) {
+    const t = step / 20;
+    const nr = Math.round(r + (tr - r) * t);
+    const ng = Math.round(g + (tg - g) * t);
+    const nb = Math.round(b + (tb - b) * t);
+    if (contrast(calcLum(nr, ng, nb), darkBgLum) >= 4.5) {
+      return `#${nr.toString(16).padStart(2, '0')}${ng.toString(16).padStart(2, '0')}${nb.toString(16).padStart(2, '0')}`;
+    }
+  }
+  return '#f8fafc'; // guaranteed-readable fallback
 }
 
 function resolveAssetUrl(url, withCacheBust = false) {

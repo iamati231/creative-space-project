@@ -71,25 +71,37 @@ function MainSite() {
     return acc;
   }, {});
 
+  // Pre-compute parity for each enabled block (Hero is excluded from alternation count
+  // because it has its own full-bleed background)
+  const parityMap = {};
+  let sectionCount = 0;
+  blockOrder.filter(b => b.enabled).forEach(b => {
+    if (b.id === 'hero') return; // Hero keeps its own background
+    parityMap[b.id] = sectionCount % 2 === 0 ? 'even' : 'odd';
+    sectionCount++;
+  });
+
   return (
     <>
       <Header />
       {blockOrder
         .filter(b => b.enabled)
-        .map((b, idx) => {
+        .map((b) => {
           const builtIn = sectionMap[b.id];
           const custom = customSectionMap[b.id];
           if (builtIn === null) return null;
-          if (custom) {
-            // Pass the section's position in the rendered order so CustomSection can alternate
-            // its background (even idx → section-alt / bg-color, odd idx → default / card-bg)
-            return (
-              <React.Fragment key={b.id}>
-                {React.cloneElement(custom, { sectionIndex: idx })}
-              </React.Fragment>
-            );
-          }
-          return builtIn ? <React.Fragment key={b.id}>{builtIn}</React.Fragment> : null;
+          const rendered = builtIn || custom;
+          if (!rendered) return null;
+
+          const parity = parityMap[b.id];
+          // Hero: no wrapper, keep its own background
+          if (!parity) return <React.Fragment key={b.id}>{rendered}</React.Fragment>;
+
+          return (
+            <div key={b.id} data-section-parity={parity}>
+              {rendered}
+            </div>
+          );
         })}
       <Footer />
     </>
