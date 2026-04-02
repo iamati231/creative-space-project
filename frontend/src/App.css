@@ -410,7 +410,7 @@
 =========================================== */
 .about {
   padding: var(--spacing-about) 0;
-  background: var(--bg-color);
+  /* background controlled by [data-section-parity] wrapper */
 }
 
 .about-content {
@@ -558,11 +558,7 @@
 =========================================== */
 .services {
   padding: var(--spacing-services) 0;
-  background: var(--card-bg);
-}
-
-[data-theme='dark'] .services {
-  background: #162032;
+  /* background controlled by [data-section-parity] wrapper */
 }
 
 .services-grid,
@@ -573,16 +569,13 @@
 }
 
 .service-card {
-  background: var(--bg-color);
+  /* Inverted from the section background via --section-card-bg */
+  background: var(--section-card-bg, var(--bg-color));
   padding: var(--card-padding);
   border-radius: var(--radius-base);
   box-shadow: var(--card-shadow);
   transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
   border: 1px solid var(--border-color);
-}
-
-[data-theme='dark'] .service-card {
-  background: var(--card-bg);
 }
 
 .service-card:hover {
@@ -620,7 +613,7 @@
 =========================================== */
 .portfolio {
   padding: var(--spacing-portfolio) 0;
-  background: var(--bg-color);
+  /* background controlled by [data-section-parity] wrapper */
 }
 
 .slider-wrapper {
@@ -761,11 +754,7 @@
 =========================================== */
 .blog {
   padding: var(--spacing-blog) 0;
-  background: var(--card-bg);
-}
-
-[data-theme='dark'] .blog {
-  background: #162032;
+  /* background controlled by [data-section-parity] wrapper */
 }
 
 .blog-grid {
@@ -775,16 +764,12 @@
 }
 
 .blog-card {
-  background: var(--bg-color);
+  background: var(--section-card-bg, var(--card-bg));
   border-radius: var(--radius-base);
   overflow: hidden;
   box-shadow: var(--card-shadow);
   border: 1px solid var(--border-color);
   transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
-}
-
-[data-theme='dark'] .blog-card {
-  background: var(--card-bg);
 }
 
 .blog-card:hover {
@@ -1018,16 +1003,16 @@
 =========================================== */
 .contact {
   padding: var(--spacing-contact) 0;
-  /* Uses bg-color so it alternates properly with the preceding blog section (card-bg) */
+  /* background controlled by [data-section-parity] wrapper */
   background: var(--bg-color);
 }
 
 /* Contact form card elevated above section background */
 .contact-form {
-  background: var(--card-bg);
+  background: var(--section-card-bg, var(--card-bg));
 }
 
-/* Form inputs sit on card-bg form, so they need a distinct background */
+/* Form inputs sit on the contact-form card, so they need the inverse background */
 .contact .form-group input,
 .contact .form-group textarea {
   background: var(--bg-color);
@@ -1035,17 +1020,12 @@
 
 .custom-section {
   padding: var(--section-spacing) 0;
-  background: var(--card-bg);
+  /* background controlled by [data-section-parity] wrapper */
 }
 
-/* Alternate background for custom sections at even positions (mirroring about/portfolio) */
-.custom-section.section-alt {
-  background: var(--bg-color);
-}
-
-/* Cards inside an alt section invert to card-bg for elevation */
-.custom-section.section-alt .custom-card {
-  background: var(--card-bg);
+/* Cards inside custom sections use the inverse of the section background */
+.custom-section .custom-card {
+  background: var(--section-card-bg, var(--card-bg));
 }
 
 .custom-section-body h3 {
@@ -1503,46 +1483,25 @@ footer {
 }
 
 /* ==========================================
-   13. DARK MODE OVERRIDES
+   13. SECTION PARITY + DARK MODE OVERRIDES
 =========================================== */
-/* bg-color sections */
-[data-theme='dark'] .about,
-[data-theme='dark'] .portfolio,
-[data-theme='dark'] .contact {
+
+/* ── Section parity: even sections use page bg, odd use surface ── */
+[data-section-parity='even'] > section {
   background: var(--bg-color);
+  --section-card-bg: var(--card-bg);
 }
 
-/* card-bg (surface) sections: adaptive, not hardcoded */
-[data-theme='dark'] .services,
-[data-theme='dark'] .blog {
+[data-section-parity='odd'] > section {
   background: var(--card-bg);
+  --section-card-bg: var(--bg-color);
 }
 
-/* Contact form in dark mode: surface card above page bg */
-[data-theme='dark'] .contact-form {
-  background: var(--card-bg);
-}
-
-/* Form inputs in dark mode: contrast against card-bg form */
+/* Form inputs contrast against the contact-form card */
 [data-theme='dark'] .contact .form-group input,
 [data-theme='dark'] .contact .form-group textarea {
-  background: var(--bg-color);
   color: var(--text-color);
   border-color: var(--border-color);
-}
-
-/* Custom sections: adaptive surface / page background */
-[data-theme='dark'] .custom-section {
-  background: var(--card-bg);
-}
-
-[data-theme='dark'] .custom-section.section-alt {
-  background: var(--bg-color);
-}
-
-[data-theme='dark'] .custom-section .custom-card,
-[data-theme='dark'] .custom-section.section-alt .custom-card {
-  background: var(--card-bg);
 }
 
 [data-theme='dark'] .nav.active {
