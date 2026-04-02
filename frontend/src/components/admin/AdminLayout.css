@@ -7,7 +7,17 @@
   --text-main: #0f172a;
   --text-muted: #64748b;
   --accent: #6366f1;
+  --accent-hover: #4f46e5;
   --accent-soft: rgba(99, 102, 241, 0.15);
+  --admin-danger: #ef4444;
+  --admin-danger-hover: #dc2626;
+  --admin-success: #10b981;
+  --admin-success-hover: #059669;
+  --admin-warning: #f59e0b;
+  --admin-info: #0ea5e9;
+  --admin-text-strong: #1e293b;
+  --admin-text-secondary: #334155;
+  --admin-border-light: #f1f5f9;
   /* Isolate admin UI from visitor-facing theme tokens */
   --bg-color: #f8fafc;
   --text-color: #0f172a;

@@ -1,0 +1,299 @@
+/* ═══════════════════════════════════════════════════════════════
+   admin-shared.css
+   Gemeinsame Styles für alle Admin-Komponenten.
+   Importiert über AdminLayout.tsx → verfügbar auf allen Admin-Seiten.
+   Nutzt CSS-Variablen aus AdminLayout.css (.admin-layout scope).
+═══════════════════════════════════════════════════════════════ */
+
+/* ── btn-primary im Admin-Kontext ────────────────────────────
+   Überschreibt App.css (.btn-primary mit --primary-color),
+   damit Admin-Buttons immer den festen Accent-Ton nutzen.       */
+.admin-layout .btn-primary {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.65rem 1.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  transition: background 0.2s;
+  text-decoration: none;
+}
+.admin-layout .btn-primary:hover { background: var(--accent-hover); }
+.admin-layout .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Section-Karte ────────────────────────────────────────── */
+.settings-section {
+  background: var(--card-bg);
+  border-radius: 12px;
+  padding: 1.75rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.settings-section h2 {
+  font-size: 1.35rem;
+  color: var(--admin-text-strong);
+  margin-bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.settings-section h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--admin-text-strong);
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.settings-section h2 i,
+.settings-section h3 i {
+  color: var(--accent);
+}
+
+/* ── Tab-Navigation ───────────────────────────────────────── */
+.settings-tabs,
+.language-tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+  background: var(--card-bg);
+  padding: 0.5rem;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  flex-wrap: wrap;
+}
+
+.tab {
+  flex: 1;
+  padding: 0.875rem 1rem;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  transition: background 0.2s, color 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.tab:hover { background: var(--panel-bg); color: var(--text-main); }
+.tab.active { background: var(--accent); color: #fff; }
+.tab i { font-size: 1rem; }
+
+/* ── Formular-Eingaben ────────────────────────────────────── */
+.setting-input,
+.setting-select,
+.setting-textarea {
+  flex: 1;
+  padding: 0.65rem 0.9rem;
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  background: var(--card-bg);
+  color: var(--text-main);
+  transition: border-color 0.2s, box-shadow 0.2s;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.setting-input:focus,
+.setting-select:focus,
+.setting-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+.setting-textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+/* ── Form-Hilfselemente ───────────────────────────────────── */
+.form-row {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.form-actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+/* ── Buttons ──────────────────────────────────────────────── */
+
+/* Grüner Speichern-Button */
+.btn-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.65rem 1.25rem;
+  background: var(--admin-success);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.btn-save:hover:not(:disabled) { background: var(--admin-success-hover); }
+.btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Kleiner Speichern-Icon-Button (z.B. in Tabellen) */
+.btn-save-small {
+  width: 40px;
+  height: 40px;
+  background: var(--admin-success);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 0.9rem;
+}
+.btn-save-small:hover:not(:disabled) { background: var(--admin-success-hover); }
+.btn-save-small:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Hinzufügen-Button (grün) */
+.btn-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.65rem 1.25rem;
+  background: var(--admin-success);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.btn-add:hover { background: var(--admin-success-hover); }
+
+/* Bearbeiten-Button (Accent) */
+.btn-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.9rem;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.btn-edit:hover { background: var(--accent-hover); }
+
+/* Übersetzen-Button (Cyan/Info) */
+.btn-translate {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.9rem;
+  background: var(--admin-info);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.btn-translate:hover:not(:disabled) { background: #0284c7; }
+.btn-translate:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Upload-Button (Accent) */
+.btn-upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.65rem 1.25rem;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.btn-upload:hover { background: var(--accent-hover); }
+
+/* Entfernen-Button (Rot) */
+.btn-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.65rem 1.25rem;
+  background: var(--admin-danger);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.btn-remove:hover:not(:disabled) { background: var(--admin-danger-hover); }
+.btn-remove:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Statusmeldungen ──────────────────────────────────────── */
+.alert-success {
+  padding: 0.85rem 1.25rem;
+  background: #dcfce7;
+  color: #15803d;
+  border-radius: 8px;
+  border-left: 4px solid var(--admin-success);
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.alert-error {
+  padding: 0.85rem 1.25rem;
+  background: #fee2e2;
+  color: #b91c1c;
+  border-radius: 8px;
+  border-left: 4px solid var(--admin-danger);
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.alert-warning {
+  padding: 0.85rem 1.25rem;
+  background: #fef9c3;
+  color: #92400e;
+  border-radius: 8px;
+  border-left: 4px solid var(--admin-warning);
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.field-error {
+  color: var(--admin-danger);
+  font-size: 0.82rem;
+  margin-top: 0.25rem;
+}
