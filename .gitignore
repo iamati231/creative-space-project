@@ -1,33 +1,59 @@
-# Secrets
+# =========================
+# Secrets / Environment
+# =========================
 .env
 *.env
 *.env.*
 
-# Backend
+# =========================
+# Backend (Java / Spring)
+# =========================
 backend/creative-space-backend/target/
 backend/creative-space-backend/uploads/
+*.log
 
-# Frontend
+# Maven / Gradle
+.gradle/
+build/
+out/
+
+# =========================
+# Frontend (React / Node)
+# =========================
 frontend/node_modules/
 frontend/build/
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
-# IDE
+# Optional caches
+frontend/.cache/
+frontend/.eslintcache
+frontend/.parcel-cache/
+
+# =========================
+# IDE / Editor
+# =========================
 .idea/
 backend/.idea/
+.vscode/
 *.iml
 
-# OS / Editor
+# =========================
+# OS files
+# =========================
 .DS_Store
+Thumbs.db
+
+# =========================
+# Tooling / Local workspace
+# =========================
+.claude/
+.emergent/
+
+# =========================
+# Project-specific
+# =========================
 frontend/.yarnrc.yml
--e 
-# Environment files
-*.env
-*.env.*
--e 
-# Environment files
-*.env
-*.env.*
--e 
-# Environment files
-*.env
-*.env.*
