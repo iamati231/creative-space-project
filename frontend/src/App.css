@@ -1018,11 +1018,27 @@
 =========================================== */
 .contact {
   padding: var(--spacing-contact) 0;
+  /* Uses card-bg (surface) as section background — form card uses bg-color for contrast */
+  background: var(--card-bg);
+}
+
+/* Contact form: inverted from section bg so it stands out clearly */
+.contact-form {
   background: var(--bg-color);
 }
 
 .custom-section {
   padding: var(--section-spacing) 0;
+  background: var(--card-bg);
+}
+
+/* Alternate background for custom sections at even positions (mirroring about/portfolio) */
+.custom-section.section-alt {
+  background: var(--bg-color);
+}
+
+/* Cards inside an alt section invert to card-bg for elevation */
+.custom-section.section-alt .custom-card {
   background: var(--card-bg);
 }
 
@@ -1483,15 +1499,36 @@ footer {
 /* ==========================================
    13. DARK MODE OVERRIDES
 =========================================== */
+/* bg-color sections keep page background in dark mode */
 [data-theme='dark'] .about,
-[data-theme='dark'] .portfolio,
-[data-theme='dark'] .contact {
+[data-theme='dark'] .portfolio {
   background: var(--bg-color);
 }
 
+/* card-bg sections: use adaptive surface color, not hardcoded #162032 */
 [data-theme='dark'] .services,
-[data-theme='dark'] .blog {
-  background: #162032;
+[data-theme='dark'] .blog,
+[data-theme='dark'] .contact {
+  background: var(--card-bg);
+}
+
+/* Contact form in dark mode: use page bg so it stands out from the card-bg section */
+[data-theme='dark'] .contact-form {
+  background: var(--bg-color);
+}
+
+/* Custom sections: adaptive surface / page background */
+[data-theme='dark'] .custom-section {
+  background: var(--card-bg);
+}
+
+[data-theme='dark'] .custom-section.section-alt {
+  background: var(--bg-color);
+}
+
+[data-theme='dark'] .custom-section .custom-card,
+[data-theme='dark'] .custom-section.section-alt .custom-card {
+  background: var(--card-bg);
 }
 
 [data-theme='dark'] .nav.active {

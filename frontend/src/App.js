@@ -76,12 +76,20 @@ function MainSite() {
       <Header />
       {blockOrder
         .filter(b => b.enabled)
-        .map((b) => {
+        .map((b, idx) => {
           const builtIn = sectionMap[b.id];
           const custom = customSectionMap[b.id];
           if (builtIn === null) return null;
-          const rendered = builtIn || custom;
-          return rendered ? <React.Fragment key={b.id}>{rendered}</React.Fragment> : null;
+          if (custom) {
+            // Pass the section's position in the rendered order so CustomSection can alternate
+            // its background (even idx → section-alt / bg-color, odd idx → default / card-bg)
+            return (
+              <React.Fragment key={b.id}>
+                {React.cloneElement(custom, { sectionIndex: idx })}
+              </React.Fragment>
+            );
+          }
+          return builtIn ? <React.Fragment key={b.id}>{builtIn}</React.Fragment> : null;
         })}
       <Footer />
     </>
