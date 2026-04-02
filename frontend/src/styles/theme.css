@@ -8,6 +8,10 @@
   --primary-color: #4a6cf7;
   --secondary-color: #2dd4bf;
   --accent-color: #f97316;
+  /* Dark-mode variants – auto-computed by ThemeContext, overridden per theme */
+  --primary-color-dark: #818cf8;
+  --secondary-color-dark: #5eead4;
+  --accent-color-dark: #fb923c;
   --font-family: 'Poppins', -apple-system, sans-serif;
   --font-heading: 'Montserrat', sans-serif;
   --font-size-base: 16px;
@@ -59,6 +63,10 @@
   --shadow-sm: 0 2px 8px rgba(0,0,0,0.3);
   --shadow-md: 0 10px 30px rgba(0,0,0,0.4);
   --shadow-lg: 0 20px 40px rgba(0,0,0,0.5);
+  /* Switch brand colors to their lightened dark-mode variants for readability */
+  --primary-color: var(--primary-color-dark);
+  --secondary-color: var(--secondary-color-dark);
+  --accent-color: var(--accent-color-dark);
 }
 
 /* Theme style variants (set via branding.theme.style / branding.theme.active) */

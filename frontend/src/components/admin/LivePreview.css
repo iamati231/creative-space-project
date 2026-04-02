@@ -1,4 +1,24 @@
 .lp-root {
+  /* ── Standalone admin UI tokens ──────────────────────────────────────────────
+     LivePreview renders outside .admin-layout, so define the shared tokens here
+     to keep the panel self-contained and avoid inheriting visitor-facing vars.  */
+  --panel-bg:            #f8fafc;
+  --card-bg:             #ffffff;
+  --border-subtle:       #e2e8f0;
+  --text-main:           #0f172a;
+  --text-muted:          #64748b;
+  --accent:              #6366f1;
+  --accent-hover:        #4f46e5;
+  --accent-soft:         rgba(99, 102, 241, 0.12);
+  --admin-text-strong:   #1e293b;
+  --admin-text-secondary:#334155;
+  --admin-success:       #10b981;
+  --admin-success-hover: #059669;
+  --admin-success-bg:    #f0fdf4;
+  --admin-success-border:#bbf7d0;
+  --admin-border-light:  #f1f5f9;
+  /* ───────────────────────────────────────────────────────────────────────── */
+
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -70,6 +90,15 @@
 
 .lp-device-btn.active             { background: var(--accent); color: #fff; }
 .lp-device-btn:hover:not(.active) { color: #fff; background: rgba(255, 255, 255, 0.08); }
+
+.lp-device-divider {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.2);
+  margin: 0 2px;
+  align-self: center;
+  flex-shrink: 0;
+}
 
 .lp-actions {
   display: flex;
@@ -170,9 +199,16 @@
 
 .lp-section-desc {
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: var(--text-muted);
   margin-bottom: 0.75rem;
   line-height: 1.4;
+}
+
+.lp-field-hint {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin: 0.2rem 0 0;
+  line-height: 1.35;
 }
 
 /* ── Preset-Karten ────────────────────────────────────────── */
@@ -198,7 +234,7 @@
 .lp-preset-card:hover,
 .lp-preset-card.active {
   border-color: var(--accent);
-  background: #f5f3ff;
+  background: var(--accent-soft);
 }
 
 .lp-preset-card:hover { transform: translateX(2px); }
@@ -210,11 +246,12 @@
 }
 
 .lp-preset-colors span {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   display: inline-block;
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  /* Visible against both light and dark swatch colors */
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.25);
 }
 
 .lp-preset-info { flex: 1; min-width: 0; }
@@ -228,7 +265,7 @@
 
 .lp-preset-info p {
   font-size: 0.72rem;
-  color: #94a3b8;
+  color: var(--text-muted);
   margin: 0;
   line-height: 1.3;
   white-space: nowrap;
@@ -322,9 +359,9 @@
 .lp-mini-save {
   width: 30px;
   height: 30px;
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  color: #16a34a;
+  background: var(--admin-success-bg);
+  border: 1px solid var(--admin-success-border);
+  color: var(--admin-success);
   border-radius: 6px;
   cursor: pointer;
   display: flex;
@@ -335,7 +372,8 @@
   transition: background 0.2s;
 }
 
-.lp-mini-save:hover { background: #dcfce7; }
+.lp-mini-save:hover:not(:disabled) { filter: brightness(0.94); }
+.lp-mini-save:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .lp-input {
   width: 100%;
@@ -435,7 +473,7 @@
 .lp-reload-btn {
   background: none;
   border: none;
-  color: #94a3b8;
+  color: var(--text-muted);
   cursor: pointer;
   padding: 0.3rem;
   border-radius: 4px;
@@ -443,7 +481,7 @@
   transition: color 0.2s, background 0.2s;
 }
 
-.lp-reload-btn:hover { color: var(--accent); background: #f0f4ff; }
+.lp-reload-btn:hover { color: var(--accent); background: var(--accent-soft); }
 
 .lp-preview-frame-wrapper {
   flex: 1;
@@ -481,7 +519,7 @@
   z-index: 10;
 }
 
-.lp-loading p { color: #94a3b8; font-size: 0.85rem; margin-top: 0.75rem; }
+.lp-loading p { color: var(--text-muted); font-size: 0.85rem; margin-top: 0.75rem; }
 
 .lp-spinner {
   width: 36px;
