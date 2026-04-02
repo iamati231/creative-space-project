@@ -25,25 +25,15 @@
 }
 
 .header.sticky {
-  background-color: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 5px 20px rgba(0,0,0,0.05);
+  background-color: color-mix(in srgb, var(--bg-color) 95%, transparent);
+  box-shadow: 0 5px 20px rgba(0,0,0,0.07);
   backdrop-filter: blur(10px);
 }
 
 .header.solid {
-  background-color: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 5px 20px rgba(0,0,0,0.06);
+  background-color: color-mix(in srgb, var(--bg-color) 98%, transparent);
+  box-shadow: 0 5px 20px rgba(0,0,0,0.08);
   backdrop-filter: blur(8px);
-}
-
-[data-theme='dark'] .header.sticky {
-  background-color: rgba(15, 23, 42, 0.97);
-  box-shadow: 0 5px 20px rgba(0,0,0,0.3);
-}
-
-[data-theme='dark'] .header.solid {
-  background-color: rgba(15, 23, 42, 0.98);
-  box-shadow: 0 5px 20px rgba(0,0,0,0.35);
 }
 
 .header-container {
@@ -248,41 +238,26 @@
   color: var(--primary-color);
 }
 
-/* Header transparent auf Hero (nur Dark Mode) */
-[data-theme='dark'] .header:not(.sticky):not(.solid) .nav ul li a { color: white; }
-[data-theme='dark'] .header:not(.sticky):not(.solid) .nav ul li a:hover { color: var(--secondary-color); }
-[data-theme='dark'] .header:not(.sticky):not(.solid) .mobile-menu-btn { color: white; }
-[data-theme='dark'] .header:not(.sticky):not(.solid) .dark-mode-btn { border-color: rgba(255,255,255,0.5); color: white; }
-[data-theme='dark'] .header:not(.sticky):not(.solid) .dark-mode-btn:hover { border-color: white; color: white; }
-[data-theme='dark'] .header:not(.sticky):not(.solid) .logo { color: white; }
-[data-theme='dark'] .header:not(.sticky):not(.solid) .lang-toggle {
+/* Transparent header over Hero: always white — Hero always has a dark image behind it */
+.header:not(.sticky):not(.solid) .nav ul li a,
+.header:not(.sticky):not(.solid) .mobile-menu-btn,
+.header:not(.sticky):not(.solid) .logo,
+.header:not(.sticky):not(.solid) .logo-text-label {
+  color: white;
+}
+.header:not(.sticky):not(.solid) .nav ul li a:hover { color: rgba(255,255,255,0.75); }
+.header:not(.sticky):not(.solid) .nav ul li a::after { background: white; }
+.header:not(.sticky):not(.solid) .lang-toggle {
   color: white;
   border-color: rgba(255,255,255,0.5);
-  background: rgba(255,255,255,0.1);
+  background: rgba(255,255,255,0.12);
 }
-[data-theme='dark'] .header:not(.sticky):not(.solid) .lang-toggle:hover {
+.header:not(.sticky):not(.solid) .lang-toggle:hover {
   border-color: white;
-  background: rgba(255,255,255,0.2);
+  background: rgba(255,255,255,0.22);
 }
-
-/* Light Mode: Navigation auch auf Hero jederzeit lesbar */
-[data-theme='light'] .header:not(.sticky):not(.solid) {
-  background-color: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
-  backdrop-filter: blur(8px);
-}
-
-[data-theme='light'] .header:not(.sticky):not(.solid) .nav ul li a,
-[data-theme='light'] .header:not(.sticky):not(.solid) .mobile-menu-btn,
-[data-theme='light'] .header:not(.sticky):not(.solid) .logo {
-  color: var(--text-color);
-}
-
-[data-theme='light'] .header:not(.sticky):not(.solid) .lang-toggle {
-  color: var(--text-color);
-  border-color: var(--border-color);
-  background: rgba(15, 23, 42, 0.08);
-}
+/* toggle thumb icons stay readable on any bg */
+.header:not(.sticky):not(.solid) .toggle-track { border: 1px solid rgba(255,255,255,0.4); }
 
 .App {
   min-height: 100vh;

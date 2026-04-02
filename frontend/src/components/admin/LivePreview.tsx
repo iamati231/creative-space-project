@@ -13,9 +13,9 @@ const DEVICES = [
 ];
 
 const CSS_VARS = {
-  'branding.primaryColor': '--primary-color',
-  'branding.secondaryColor': '--secondary-color',
-  'branding.accentColor': '--accent-color',
+  'branding.primaryColor': '--primary-color-light',
+  'branding.secondaryColor': '--secondary-color-light',
+  'branding.accentColor': '--accent-color-light',
   'branding.fontFamily': '--font-family',
   'branding.fontHeading': '--font-heading',
   'branding.fontSizeBase': '--font-size-base',
@@ -199,15 +199,19 @@ function LivePreview() {
     const secondary = normalizeHex(nextSettings['branding.secondaryColor'], '#8b5cf6');
     const accent    = normalizeHex(nextSettings['branding.accentColor'],    '#ec4899');
 
-    applyToIframe('--brand-bg-light',       bgLight);
-    applyToIframe('--brand-bg-dark',        bgDark);
-    applyToIframe('--brand-surface-light',  surfaceLight);
-    applyToIframe('--brand-surface-dark',   surfaceDark);
-    applyToIframe('--brand-text-light',     textLight);
-    applyToIframe('--brand-text-dark',      textDark);
-    applyToIframe('--primary-color-dark',   lightenForDarkPreview(primary));
-    applyToIframe('--secondary-color-dark', lightenForDarkPreview(secondary));
-    applyToIframe('--accent-color-dark',    lightenForDarkPreview(accent));
+    applyToIframe('--brand-bg-light',        bgLight);
+    applyToIframe('--brand-bg-dark',         bgDark);
+    applyToIframe('--brand-surface-light',   surfaceLight);
+    applyToIframe('--brand-surface-dark',    surfaceDark);
+    applyToIframe('--brand-text-light',      textLight);
+    applyToIframe('--brand-text-dark',       textDark);
+    // Set -light and -dark variants; CSS theme.css switches --primary-color via data-theme
+    applyToIframe('--primary-color-light',   primary);
+    applyToIframe('--secondary-color-light', secondary);
+    applyToIframe('--accent-color-light',    accent);
+    applyToIframe('--primary-color-dark',    lightenForDarkPreview(primary,   bgDark));
+    applyToIframe('--secondary-color-dark',  lightenForDarkPreview(secondary, bgDark));
+    applyToIframe('--accent-color-dark',     lightenForDarkPreview(accent,    bgDark));
   }, [applyToIframe]);
 
   const applyLayoutTokens = useCallback((layout) => {
@@ -762,20 +766,28 @@ export default LivePreview;
  * Lightens a hex color until it guarantees WCAG AA contrast (4.5:1) against
  * a typical dark background. Iteratively mixes toward #f8fafc.
  */
-function lightenForDarkPreview(hex: string): string {
+function lightenForDarkPreview(hex: string, darkBgHex: string | null = null): string {
   const clean = hex.replace('#', '');
   if (clean.length !== 6) return hex;
 
   const toLinear = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   const calcLum = (r: number, g: number, b: number) => 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
-  const contrast = (l1: number, l2: number) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  const contrastRatio = (l1: number, l2: number) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 
   const r = parseInt(clean.slice(0, 2), 16);
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
 
-  const darkBgLum = 0.025; // conservative dark-surface luminance estimate
-  if (contrast(calcLum(r, g, b), darkBgLum) >= 4.5) return hex; // already passes AA
+  // Use actual dark bg luminance if available, otherwise conservative estimate
+  let darkBgLum = 0.025;
+  if (darkBgHex) {
+    const dc = darkBgHex.replace('#', '');
+    if (dc.length === 6) {
+      darkBgLum = calcLum(parseInt(dc.slice(0, 2), 16), parseInt(dc.slice(2, 4), 16), parseInt(dc.slice(4, 6), 16));
+    }
+  }
+
+  if (contrastRatio(calcLum(r, g, b), darkBgLum) >= 4.5) return hex; // already passes AA
 
   // Iteratively mix toward #f8fafc (20 steps = 5% increments)
   const tr = 248, tg = 250, tb = 252;
@@ -784,7 +796,7 @@ function lightenForDarkPreview(hex: string): string {
     const nr = Math.round(r + (tr - r) * t);
     const ng = Math.round(g + (tg - g) * t);
     const nb = Math.round(b + (tb - b) * t);
-    if (contrast(calcLum(nr, ng, nb), darkBgLum) >= 4.5) {
+    if (contrastRatio(calcLum(nr, ng, nb), darkBgLum) >= 4.5) {
       return `#${nr.toString(16).padStart(2, '0')}${ng.toString(16).padStart(2, '0')}${nb.toString(16).padStart(2, '0')}`;
     }
   }
