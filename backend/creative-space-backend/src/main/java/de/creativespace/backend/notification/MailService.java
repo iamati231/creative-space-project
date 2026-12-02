@@ -2,6 +2,7 @@ package de.creativespace.backend.notification;
 
 import de.creativespace.backend.config.AppProperties;
 import de.creativespace.backend.contact.Contact;
+import de.creativespace.backend.contact.ContactService;
 import de.creativespace.backend.settings.SettingsService;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.InternetAddress;
@@ -20,6 +21,7 @@ import java.io.File;
 import java.io.UnsupportedEncodingException;
 import java.nio.file.Paths;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Locale;
 
 @Service
@@ -42,10 +44,10 @@ public class MailService {
         this.templateEngine = templateEngine;
     }
 
-    public void sendContactNotification(Contact contact) {
+    public boolean sendContactNotification(Contact contact) {
         if (mailSender == null) {
             log.warn("JavaMailSender nicht konfiguriert – E-Mail-Versand übersprungen.");
-            return;
+            return false;
         }
 
         String mailTo     = settingsService.get("mail.to",             appProperties.getMail().getTo());
@@ -55,8 +57,10 @@ public class MailService {
 
         if (mailTo == null || mailTo.isBlank()) {
             log.warn("Kein mail.to konfiguriert – E-Mail-Versand übersprungen.");
-            return;
+            return false;
         }
+
+        List<String> attachments = ContactService.parseAttachments(contact.getAttachments(), Paths.get(appProperties.getUploadDir()));
 
         try {
             MimeMessage message = mailSender.createMimeMessage();
@@ -69,35 +73,34 @@ public class MailService {
                     (contact.getSubject() != null && !contact.getSubject().isBlank()
                             ? contact.getSubject() : "(kein Betreff)"));
 
-            helper.setText(renderTemplate(contact, siteName), true);
+            helper.setText(renderTemplate(contact, siteName, attachments), true);
 
             // Anhänge
-            if (contact.getAttachments() != null && !contact.getAttachments().isBlank()) {
-                for (String storedName : contact.getAttachments().split(",")) {
-                    String trimmed = storedName.trim();
-                    File file = Paths.get(appProperties.getUploadDir()).resolve(trimmed).toFile();
-                    if (file.exists()) {
-                        String displayName = trimmed.replaceFirst("^[a-f0-9\\-]{36}_", "");
-                        helper.addAttachment(displayName, file);
-                    }
+            for (String storedName : attachments) {
+                File file = Paths.get(appProperties.getUploadDir()).resolve(storedName).toFile();
+                if (file.exists()) {
+                    String displayName = storedName.replaceFirst("^[a-f0-9\\-]{36}_", "");
+                    helper.addAttachment(displayName, file);
                 }
             }
 
             mailSender.send(message);
             log.info("Kontaktanfrage-E-Mail gesendet an {} (Reply-To: {})", mailTo, contact.getEmail());
+            return true;
 
         } catch (MessagingException | MailException | UnsupportedEncodingException e) {
             log.error("E-Mail-Versand fehlgeschlagen: {}", e.getMessage());
+            return false;
         }
     }
 
-    private String renderTemplate(Contact contact, String siteName) {
+    private String renderTemplate(Contact contact, String siteName, List<String> attachments) {
         String timestamp = contact.getCreatedAt() != null
                 ? contact.getCreatedAt().format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
                 : "–";
 
-        String attachmentInfo = (contact.getAttachments() != null && !contact.getAttachments().isBlank())
-                ? contact.getAttachments().split(",").length + " Datei(en) im Anhang"
+        String attachmentInfo = !attachments.isEmpty()
+                ? attachments.size() + " Datei(en) im Anhang"
                 : "Keine";
 
         Context ctx = new Context(Locale.GERMAN);

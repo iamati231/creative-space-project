@@ -7,5 +7,5 @@ import java.util.List;
 
 @Repository
 interface ContactRepository extends JpaRepository<Contact, Long> {
-    List<Contact> findAllByOrderByCreatedAtDesc();
+    List<Contact> findTop200ByOrderByCreatedAtDesc();
 }

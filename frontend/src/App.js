@@ -32,6 +32,7 @@ import AuditLogViewer from './components/admin/AuditLogViewer';
 import UserManager from './components/admin/UserManager';
 import BlogDetailPage from './components/BlogDetailPage';
 import ProtectedRoute from './components/admin/ProtectedRoute';
+import ErrorBoundary from './components/ErrorBoundary';
 import './App.css';
 import './index.css';
 
@@ -105,28 +106,30 @@ function App() {
           <ThemeProvider>
             <ContentProvider>
               <BrowserRouter>
-                <Routes>
-                  {/* Public Routes */}
-                  <Route path="/" element={<MainSite />} />
-                  <Route path="/blog/:slug" element={<BlogDetailPage />} />
-                  
-                  {/* Admin Routes */}
-                  <Route path="/admin/login" element={<AdminLogin />} />
-                  <Route element={<ProtectedRoute />}>
-                    <Route path="/admin/dashboard" element={<AdminDashboard />} />
-                    <Route path="/admin/branding" element={<BrandingSettings />} />
-                    <Route path="/admin/content" element={<ContentEditor />} />
-                    <Route path="/admin/settings" element={<SettingsEditor />} />
-                    <Route path="/admin/seo" element={<SeoSettings />} />
-                    <Route path="/admin/contacts" element={<ContactInbox />} />
-                    <Route path="/admin/media" element={<MediaLibrary />} />
-                    <Route path="/admin/audit" element={<AuditLogViewer />} />
-                    <Route path="/admin/blog" element={<BlogManager />} />
-                    <Route path="/admin/users" element={<UserManager />} />
-                    <Route path="/admin/live-preview" element={<LivePreview />} />
-                    <Route path="/admin/page-builder" element={<PageBuilder />} />
-                  </Route>
-                </Routes>
+                <ErrorBoundary>
+                  <Routes>
+                    {/* Public Routes */}
+                    <Route path="/" element={<MainSite />} />
+                    <Route path="/blog/:slug" element={<BlogDetailPage />} />
+
+                    {/* Admin Routes */}
+                    <Route path="/admin/login" element={<AdminLogin />} />
+                    <Route element={<ProtectedRoute />}>
+                      <Route path="/admin/dashboard" element={<AdminDashboard />} />
+                      <Route path="/admin/branding" element={<BrandingSettings />} />
+                      <Route path="/admin/content" element={<ContentEditor />} />
+                      <Route path="/admin/settings" element={<SettingsEditor />} />
+                      <Route path="/admin/seo" element={<SeoSettings />} />
+                      <Route path="/admin/contacts" element={<ContactInbox />} />
+                      <Route path="/admin/media" element={<MediaLibrary />} />
+                      <Route path="/admin/audit" element={<AuditLogViewer />} />
+                      <Route path="/admin/blog" element={<BlogManager />} />
+                      <Route path="/admin/users" element={<UserManager />} />
+                      <Route path="/admin/live-preview" element={<LivePreview />} />
+                      <Route path="/admin/page-builder" element={<PageBuilder />} />
+                    </Route>
+                  </Routes>
+                </ErrorBoundary>
               </BrowserRouter>
             </ContentProvider>
           </ThemeProvider>

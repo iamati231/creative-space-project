@@ -2,6 +2,7 @@ import {
   applyNestedJsonTranslations,
   collectStringLeaves,
   formatJsonIfPossible,
+  looksLikeJson,
   normalizeValueForStorage,
   setLeafValue,
 } from './translationUtils';
@@ -69,5 +70,12 @@ describe('translationUtils', () => {
     const pretty = formatJsonIfPossible('{"a":1}');
     expect(pretty).toBe('{\n  "a": 1\n}');
     expect(normalizeValueForStorage(pretty)).toBe('{"a":1}');
+  });
+
+  test('looksLikeJson flags array/object-shaped text but not plain strings', () => {
+    expect(looksLikeJson('[1, 2,]')).toBe(true);
+    expect(looksLikeJson('{"a": 1,}')).toBe(true);
+    expect(looksLikeJson('Hallo Welt')).toBe(false);
+    expect(looksLikeJson('')).toBe(false);
   });
 });

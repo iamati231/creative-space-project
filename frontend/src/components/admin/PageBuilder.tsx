@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
@@ -21,6 +21,8 @@ function PageBuilder() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [saveError, setSaveError] = useState(''); // persists until dismissed or next successful save
+  const lastSyncedBlockOrderRef = useRef(null); // raw content.page.blockOrder value last confirmed on the server
   const [draggedIdx, setDraggedIdx] = useState(null);
   const [dragOverIdx, setDragOverIdx] = useState(null);
   const [featureFlags, setFeatureFlags] = useState({ blog: true, portfolio: true });
@@ -49,6 +51,7 @@ function PageBuilder() {
       setFeatureFlags({ blog: blogOn, portfolio: portfolioOn });
 
       const setting = contentRes?.data?.find(s => s.key === 'content.page.blockOrder');
+      lastSyncedBlockOrderRef.current = setting?.value ?? null;
       const customSetting = contentRes?.data?.find(s => s.key === 'content.page.customSections');
       const headerNavSetting = contentRes?.data?.find(s => s.key === 'content.header.navLinks');
       const footerNavSetting = contentRes?.data?.find(s => s.key === 'content.footer.navLinks');
@@ -111,15 +114,34 @@ function PageBuilder() {
     }
   };
 
-  const saveBlockOrder = async (newBlocks) => {
+  const saveBlockOrder = async (newBlocks, previousBlocks = blocks) => {
     setSaving(true);
     try {
-      await api.updateSetting(token, 'content.page.blockOrder', JSON.stringify(newBlocks));
+      // Smallest useful concurrent-tab mitigation: re-check the server value against what
+      // this tab last saw before overwriting the whole array last-write-wins.
+      const conflictCheck = await api.getSettingsByCategory(token, 'CONTENT');
+      const serverValue = conflictCheck?.data?.find(s => s.key === 'content.page.blockOrder')?.value ?? null;
+      if (serverValue !== lastSyncedBlockOrderRef.current) {
+        const reload = window.confirm(
+          'Die Seitenstruktur wurde inzwischen an anderer Stelle geändert (z. B. in einem anderen Tab). ' +
+          'OK = Seite neu laden, um nichts zu überschreiben. Abbrechen = trotzdem mit dieser Version speichern.'
+        );
+        if (reload) {
+          window.location.reload();
+          return;
+        }
+      }
+
+      const nextRaw = JSON.stringify(newBlocks);
+      await api.updateSetting(token, 'content.page.blockOrder', nextRaw);
       await syncNavOrder(newBlocks);
+      lastSyncedBlockOrderRef.current = nextRaw;
+      setSaveError('');
       setMessage('Reihenfolge gespeichert!');
       setTimeout(() => setMessage(''), 2500);
     } catch (e) {
-      setMessage('Fehler beim Speichern');
+      setBlocks(previousBlocks);
+      setSaveError('Fehler beim Speichern – letzte Änderung wurde zurückgesetzt.');
     } finally {
       setSaving(false);
     }
@@ -181,12 +203,13 @@ function PageBuilder() {
 
     const nextCustomSections = [...customSections, section];
     const nextBlocks = [...blocks, { id, enabled: true }];
+    const previousBlocks = blocks;
 
     try {
       setCustomSections(nextCustomSections);
       setBlocks(nextBlocks);
       await saveCustomSections(nextCustomSections);
-      await saveBlockOrder(nextBlocks);
+      await saveBlockOrder(nextBlocks, previousBlocks);
       const href = `#${id}`;
       const nextHeaderLinks = [...headerNavLinks, { label: newSectionTitle.trim(), href }];
       const nextFooterLinks = [...footerNavLinks, { label: newSectionTitle.trim(), href }];
@@ -210,11 +233,12 @@ function PageBuilder() {
     const href = `#${duplicateId}`;
     const nextHeaderLinks = [...headerNavLinks, { label: duplicate.title, href }];
     const nextFooterLinks = [...footerNavLinks, { label: duplicate.title, href }];
+    const previousBlocks = blocks;
 
     setCustomSections(nextCustomSections);
     setBlocks(nextBlocks);
     await saveCustomSections(nextCustomSections);
-    await saveBlockOrder(nextBlocks);
+    await saveBlockOrder(nextBlocks, previousBlocks);
     await saveNavLinks(nextHeaderLinks, nextFooterLinks);
   };
 
@@ -244,11 +268,12 @@ function PageBuilder() {
     const href = `#${id}`;
     const nextHeaderLinks = headerNavLinks.filter((link) => link.href !== href);
     const nextFooterLinks = footerNavLinks.filter((link) => link.href !== href);
+    const previousBlocks = blocks;
 
     setCustomSections(nextCustomSections);
     setBlocks(nextBlocks);
     await saveCustomSections(nextCustomSections);
-    await saveBlockOrder(nextBlocks);
+    await saveBlockOrder(nextBlocks, previousBlocks);
     await saveNavLinks(nextHeaderLinks, nextFooterLinks);
     if (editingSectionId === id) setEditingSectionId(null);
   };
@@ -309,8 +334,9 @@ function PageBuilder() {
     if (!current) return;
     const nextEnabled = !current.enabled;
     const updated = blocks.map(b => b.id === id ? { ...b, enabled: nextEnabled } : b);
+    const previousBlocks = blocks;
     setBlocks(updated);
-    await saveBlockOrder(updated);
+    await saveBlockOrder(updated, previousBlocks);
 
     if (id === 'blog' || id === 'portfolio') {
       const featureKey = id === 'blog' ? 'feature.blog.enabled' : 'feature.portfolio.enabled';
@@ -350,10 +376,11 @@ function PageBuilder() {
     const updated = [...blocks];
     const [moved] = updated.splice(draggedIdx, 1);
     updated.splice(idx, 0, moved);
+    const previousBlocks = blocks;
     setBlocks(updated);
     setDraggedIdx(null);
     setDragOverIdx(null);
-    saveBlockOrder(updated);
+    saveBlockOrder(updated, previousBlocks);
   };
 
   const handleDragEnd = () => {
@@ -400,6 +427,19 @@ function PageBuilder() {
           </div>
         </div>
 
+        {saveError && (
+          <div className="pb-message pb-message-error" data-testid="pb-save-error">
+            <i className="fas fa-exclamation-triangle"></i> {saveError}
+            <button
+              type="button"
+              className="pb-message-dismiss"
+              onClick={() => setSaveError('')}
+              aria-label="Fehlermeldung schließen"
+            >
+              ×
+            </button>
+          </div>
+        )}
         {message && <div className="pb-message" data-testid="pb-message">{message}</div>}
 
         <div className="pb-grid">

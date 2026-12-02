@@ -6,6 +6,7 @@ import com.deepl.api.Translator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
@@ -95,21 +96,36 @@ public class TranslationService {
     @Transactional
     public Translation createOrUpdateTranslation(String key, String langCode, String value, String category) {
         Optional<Translation> existing = translationRepository.findByKeyAndLangCodeEquals(key, langCode);
-        
-        Translation translation;
+
         if (existing.isPresent()) {
-            translation = existing.get();
+            Translation translation = existing.get();
             translation.setValue(value);
             translation.setUpdatedAt(LocalDateTime.now());
-        } else {
-            translation = new Translation();
-            translation.setKey(key);
-            translation.setLangCode(langCode);
-            translation.setValue(value);
-            translation.setCategory(category);
+            return translationRepository.save(translation);
         }
-        
-        return translationRepository.save(translation);
+
+        Translation translation = new Translation();
+        translation.setKey(key);
+        translation.setLangCode(langCode);
+        translation.setValue(value);
+        translation.setCategory(category);
+        try {
+            // saveAndFlush forces the insert to run now, inside this try block, instead of
+            // at transaction commit - otherwise a concurrent insert of the same (key, langCode)
+            // (e.g. two instances seeding translations at once) would violate the unique
+            // constraint after this method already returned, where nothing here could catch it.
+            return translationRepository.saveAndFlush(translation);
+        } catch (DataIntegrityViolationException e) {
+            // Another instance inserted this (key, langCode) between our check and this
+            // insert - update the row it created instead.
+            return translationRepository.findByKeyAndLangCodeEquals(key, langCode)
+                    .map(t -> {
+                        t.setValue(value);
+                        t.setUpdatedAt(LocalDateTime.now());
+                        return translationRepository.save(t);
+                    })
+                    .orElseThrow(() -> e);
+        }
     }
 
     @Transactional
@@ -218,24 +234,28 @@ public class TranslationService {
      * @param targetLang Target language code
      * @return Created translation
      */
-    @Transactional
+    // Not @Transactional: autoTranslate() below makes a blocking DeepL HTTP call, and holding
+    // a transaction (and its pooled DB connection) open for that long can exhaust the pool.
     public Translation autoTranslateAndSave(String key, String sourceLang, String targetLang, String category) {
         // Get source translation
         Optional<Translation> sourceTranslation = getTranslation(key, sourceLang);
-        
+
         if (sourceTranslation.isEmpty()) {
             throw new RuntimeException("Source translation not found for key: " + key + " in language: " + sourceLang);
         }
-        
+
         String sourceText = sourceTranslation.get().getValue();
-        
-        // Translate using DeepL
+
+        // Translate using DeepL - no DB transaction open during this network call
         String translatedText = autoTranslate(sourceText, sourceLang, targetLang);
-        
-        // Save translated text
-        Translation translation = createOrUpdateTranslation(key, targetLang, translatedText, category);
+
+        return saveAutoTranslation(key, targetLang, translatedText, category);
+    }
+
+    @Transactional
+    public Translation saveAutoTranslation(String key, String langCode, String translatedText, String category) {
+        Translation translation = createOrUpdateTranslation(key, langCode, translatedText, category);
         translation.setAutoTranslated(true);
-        
         return translationRepository.save(translation);
     }
     

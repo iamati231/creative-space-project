@@ -53,7 +53,7 @@ public class AppProperties {
     public static class Admin {
         private String username = "admin";
         private String email = "admin@example.com";
-        private String password = "changeme123!";
+        private String password;
 
         public String getUsername() { return username; }
         public void setUsername(String username) { this.username = username; }
@@ -66,7 +66,7 @@ public class AppProperties {
     }
 
     public static class Jwt {
-        private String secret = "Y2hhbmdlbWUtcGxlYXNlLXRoaXMtaXMtbm90LXNlY3VyZS1pbi1wcm9k";
+        private String secret;
         private long expiration = 86400000L;
 
         public String getSecret() { return secret; }

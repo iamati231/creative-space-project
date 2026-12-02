@@ -36,6 +36,9 @@ public class Contact {
     @Column(name = "read", nullable = false)
     private boolean read = false;
 
+    @Column(name = "notification_failed", nullable = false)
+    private boolean notificationFailed = false;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();
 }

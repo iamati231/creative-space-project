@@ -2,6 +2,10 @@ package de.creativespace.backend.settings;
 
 import de.creativespace.backend.common.ApiResponse;
 import de.creativespace.backend.audit.AuditLogService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -10,6 +14,8 @@ import java.util.Map;
 
 @RestController
 public class SettingsController {
+
+    private static final Logger log = LoggerFactory.getLogger(SettingsController.class);
 
     private final SettingsService settingsService;
     private final AuditLogService auditLogService;
@@ -81,7 +87,12 @@ public class SettingsController {
         return ResponseEntity.ok(ApiResponse.ok("OK", settingsService.findByCategory(category.toUpperCase())));
     }
 
-    /** Einzelnen Wert aktualisieren. PUT /api/admin/settings/{key} */
+    /**
+     * Einzelnen Wert aktualisieren. PUT /api/admin/settings/{key}
+     * Body kann optional "version" enthalten (zuletzt gelesene Version) für Optimistic-Locking –
+     * z. B. der Page Builder, der seinen Block-Blob darüber speichert. Ohne "version" bleibt das
+     * Verhalten ein unbedingtes Schreiben wie bisher.
+     */
     @PutMapping("/api/admin/settings/{key}")
     public ResponseEntity<ApiResponse<AppSetting>> update(
             @PathVariable String key,
@@ -89,8 +100,22 @@ public class SettingsController {
         if (!body.containsKey("value")) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Feld 'value' fehlt im Request-Body"));
         }
-        AppSetting updated = settingsService.set(key, body.get("value"));
-        auditLogService.log("SETTING_UPDATE", "SETTING", key, "Setting aktualisiert");
+        AppSetting updated;
+        try {
+            updated = body.containsKey("version")
+                    ? settingsService.set(key, body.get("value"), Long.valueOf(body.get("version")))
+                    : settingsService.set(key, body.get("value"));
+        } catch (NumberFormatException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("Feld 'version' muss eine Zahl sein"));
+        } catch (OptimisticLockingFailureException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(
+                    "Einstellung wurde zwischenzeitlich von einer anderen Sitzung geändert. Bitte neu laden und erneut versuchen."));
+        }
+        try {
+            auditLogService.log("SETTING_UPDATE", "SETTING", key, "Setting aktualisiert");
+        } catch (Exception e) {
+            log.warn("Audit-Log für SETTING_UPDATE (key={}) fehlgeschlagen, Setting wurde trotzdem gespeichert", key, e);
+        }
         return ResponseEntity.ok(ApiResponse.ok("Einstellung aktualisiert", updated));
     }
 

@@ -83,6 +83,27 @@
   font-weight: 500;
 }
 
+.lp-message-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  padding: 0.3rem 0.6rem;
+  border-radius: 6px;
+}
+
+.lp-message-dismiss {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.9rem;
+  line-height: 1;
+  padding: 0 0.2rem;
+}
+
 .lp-save-btn {
   display: flex;
   align-items: center;

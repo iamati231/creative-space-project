@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import api from '../services/api';
 
 const AuthContext = createContext({
   token: null,
@@ -32,6 +33,17 @@ export function AuthProvider({ children }) {
   };
 
   const isAuthenticated = () => !!token;
+
+  useEffect(() => {
+    // api.js ist ein reines JS-Modul ohne Zugriff auf den React-Context: es meldet ein
+    // abgelaufenes/ungültiges JWT (401) über diesen Callback, den wir hier registrieren.
+    api.setUnauthorizedHandler(() => {
+      logout();
+      if (window.location.pathname !== '/admin/login') {
+        window.location.href = '/admin/login';
+      }
+    });
+  }, []);
 
   return (
     <AuthContext.Provider value={{ token, login, logout, isAuthenticated, loading }}>

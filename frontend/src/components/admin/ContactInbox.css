@@ -158,6 +158,13 @@
   margin-top: 4px;
 }
 
+.inbox-notify-failed {
+  color: var(--admin-danger);
+  font-size: 0.75rem;
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
 /* ── Detailbereich ────────────────────────────────────────── */
 .inbox-detail-panel {
   background: var(--card-bg);

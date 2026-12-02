@@ -1,6 +1,8 @@
 package de.creativespace.backend.settings;
 
 import de.creativespace.backend.translations.TranslationService;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -46,6 +48,26 @@ public class SettingsService {
         return repository.save(setting);
     }
 
+    /**
+     * Wert setzen mit Optimistic-Locking: für Caller, die eine zuletzt gelesene Version kennen
+     * (z. B. der Page Builder, der seinen gesamten Block-Blob über diesen Weg speichert) und einen
+     * Konflikt erkennen wollen, statt eine zwischenzeitliche Änderung stillschweigend zu überschreiben.
+     * Wirft ObjectOptimisticLockingFailureException, wenn expectedVersion nicht mehr aktuell ist.
+     */
+    public AppSetting set(String key, String value, Long expectedVersion) {
+        AppSetting setting = repository.findById(key).orElseGet(() -> {
+            AppSetting s = new AppSetting();
+            s.setKey(key);
+            return s;
+        });
+        if (setting.getVersion() != null && !setting.getVersion().equals(expectedVersion)) {
+            throw new ObjectOptimisticLockingFailureException(AppSetting.class, key);
+        }
+        setting.setValue(value);
+        setting.setUpdatedAt(LocalDateTime.now());
+        return repository.save(setting);
+    }
+
     public AppSetting saveDraft(String key, String value) {
         return set(key + ".draft", value);
     }
@@ -70,7 +92,13 @@ public class SettingsService {
             s.setValue(value);
             s.setCategory(category);
             s.setDescription(description);
-            repository.save(s);
+            try {
+                repository.save(s);
+            } catch (DataIntegrityViolationException e) {
+                // Another instance seeded this key between our check and this insert
+                // (concurrent startup, e.g. a rolling deploy) - the key now exists, which
+                // is all this method guarantees, so there's nothing left to do.
+            }
         }
     }
 

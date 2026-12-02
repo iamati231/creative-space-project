@@ -3,6 +3,8 @@ package de.creativespace.backend.assets;
 import de.creativespace.backend.common.ApiResponse;
 import de.creativespace.backend.audit.AuditLogService;
 import de.creativespace.backend.settings.SettingsService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -15,6 +17,8 @@ import java.util.Map;
 
 @RestController
 public class AssetsController {
+
+    private static final Logger log = LoggerFactory.getLogger(AssetsController.class);
 
     private final AssetsService assetsService;
     private final SettingsService settingsService;
@@ -76,8 +80,12 @@ public class AssetsController {
                         break;
                 }
             }
-            auditLogService.log("ASSET_UPLOAD", "ASSET", filename, "Asset hochgeladen");
-            
+            try {
+                auditLogService.log("ASSET_UPLOAD", "ASSET", filename, "Asset hochgeladen");
+            } catch (Exception e) {
+                log.warn("Audit-Log für ASSET_UPLOAD (filename={}) fehlgeschlagen, Upload war trotzdem erfolgreich", filename, e);
+            }
+
             return ResponseEntity.ok(ApiResponse.ok(
                 "Datei erfolgreich hochgeladen",
                 Map.of("filename", filename, "url", url)
@@ -98,7 +106,11 @@ public class AssetsController {
     public ResponseEntity<ApiResponse<Void>> deleteAsset(@PathVariable String filename) {
         try {
             assetsService.delete(filename);
-            auditLogService.log("ASSET_DELETE", "ASSET", filename, "Asset gelöscht");
+            try {
+                auditLogService.log("ASSET_DELETE", "ASSET", filename, "Asset gelöscht");
+            } catch (Exception e) {
+                log.warn("Audit-Log für ASSET_DELETE (filename={}) fehlgeschlagen, Löschung war trotzdem erfolgreich", filename, e);
+            }
             return ResponseEntity.ok(ApiResponse.ok("Datei erfolgreich gelöscht", null));
         } catch (IOException e) {
             return ResponseEntity.internalServerError().body(ApiResponse.error("Löschen fehlgeschlagen"));

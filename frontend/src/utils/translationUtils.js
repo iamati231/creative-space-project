@@ -7,6 +7,14 @@ export function tryParseJson(value) {
   }
 }
 
+// Heuristic: the admin textareas are plain text by default, so only values that
+// are clearly meant to be a JSON array/object (leading [ or {) are required to parse.
+// shortcut: a plain-text field that happens to start with { or [ would be misflagged;
+// upgrade to real per-field type metadata from the backend if that ever occurs.
+export function looksLikeJson(value) {
+  return typeof value === 'string' && /^\s*[[{]/.test(value);
+}
+
 export function formatJsonIfPossible(value) {
   const parsed = tryParseJson(value);
   if (parsed && typeof parsed === 'object') {

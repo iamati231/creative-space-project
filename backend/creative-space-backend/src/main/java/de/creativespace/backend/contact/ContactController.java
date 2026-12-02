@@ -5,6 +5,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -24,19 +25,12 @@ public class ContactController {
             @RequestParam(value = "subject", required = false) String subject,
             @RequestParam("message") String message,
             @RequestParam(value = "files", required = false) List<MultipartFile> files
-    ) {
+    ) throws IOException {
         try {
             Contact saved = contactService.save(name, email, subject, message, files);
             return ResponseEntity.ok(ApiResponse.ok("Nachricht gespeichert!", saved.getId()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError().body(ApiResponse.error(e.getMessage()));
         }
-    }
-
-    @GetMapping
-    public ResponseEntity<ApiResponse<List<Contact>>> getAllContacts() {
-        return ResponseEntity.ok(ApiResponse.ok("OK", contactService.findAll()));
     }
 }

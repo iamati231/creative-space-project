@@ -91,21 +91,15 @@ public class TranslationController {
     @PostMapping("/api/admin/translations/auto-translate")
     public ResponseEntity<ApiResponse<Translation>> autoTranslate(
             @RequestBody AutoTranslateRequest request) {
-        
-        try {
-            Translation translation = translationService.autoTranslateAndSave(
-                    request.getKey(),
-                    request.getSourceLang(),
-                    request.getTargetLang(),
-                    request.getCategory()
-            );
-            
-            return ResponseEntity.ok(ApiResponse.ok("Automatische Übersetzung erfolgreich", translation));
-            
-        } catch (Exception e) {
-            return ResponseEntity.status(500)
-                    .body(ApiResponse.error("Übersetzung fehlgeschlagen: " + e.getMessage()));
-        }
+
+        Translation translation = translationService.autoTranslateAndSave(
+                request.getKey(),
+                request.getSourceLang(),
+                request.getTargetLang(),
+                request.getCategory()
+        );
+
+        return ResponseEntity.ok(ApiResponse.ok("Automatische Übersetzung erfolgreich", translation));
     }
 
     // ── Request DTOs ─────────────────────────────────────────────────────────

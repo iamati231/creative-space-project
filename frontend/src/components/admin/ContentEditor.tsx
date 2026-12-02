@@ -5,6 +5,7 @@ import api from '../../services/api';
 import {
   collectStringLeaves,
   formatJsonIfPossible,
+  looksLikeJson,
   normalizeValueForStorage,
   setLeafValue,
   tryParseJson,
@@ -63,9 +64,15 @@ function ContentEditor() {
   };
 
   const handleSave = async (key, lang) => {
+    const value = drafts[key]?.[lang] ?? '';
+    if (looksLikeJson(value) && !tryParseJson(value)) {
+      setMessage(`❌ ${lang.toUpperCase()} "${key}": Ungültiges JSON – nicht gespeichert`);
+      setTimeout(() => setMessage(''), 4000);
+      return;
+    }
+
     setSaving(true);
     try {
-      const value = drafts[key]?.[lang] ?? '';
       if (lang === 'de') {
         const normalized = normalizeValueForStorage(value);
         await api.updateSetting(token, key, normalized);
