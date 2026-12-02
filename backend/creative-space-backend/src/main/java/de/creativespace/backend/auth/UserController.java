@@ -12,6 +12,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -91,6 +92,7 @@ public class UserController {
         return userRepository.findById(id)
                 .map(user -> {
                     user.setPassword(passwordEncoder.encode(req.newPassword()));
+                    user.setTokenValidAfter(LocalDateTime.now());
                     userRepository.save(user);
                     auditLogService.log("PASSWORD_CHANGE", "USER", id.toString(),
                             "Passwort für '" + user.getUsername() + "' geändert von " + auth.getName());

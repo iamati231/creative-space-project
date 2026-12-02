@@ -35,6 +35,11 @@ public class AppUser implements UserDetails {
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    // Tokens issued before this instant are rejected by JwtAuthFilter - set on
+    // password change so a stolen token doesn't outlive a credential rotation.
+    @Column(name = "token_valid_after")
+    private LocalDateTime tokenValidAfter;
+
     // ─── UserDetails ─────────────────────────────────────────────────────────
 
     @Override
@@ -66,4 +71,7 @@ public class AppUser implements UserDetails {
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
+
+    public LocalDateTime getTokenValidAfter() { return tokenValidAfter; }
+    public void setTokenValidAfter(LocalDateTime tokenValidAfter) { this.tokenValidAfter = tokenValidAfter; }
 }
