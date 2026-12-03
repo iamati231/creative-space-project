@@ -1,0 +1,7 @@
+# CI-only override (see .github/workflows/ci.yml) - caps the backend JVM's heap so it
+# can't grow unbounded on the runner's ~7GB and starve Chromium, which the E2E job runs
+# alongside it. Never applied to a real deployment's docker-compose.yml.
+services:
+  backend:
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx512m

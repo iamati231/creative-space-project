@@ -98,7 +98,7 @@ jobs:
           EOF
 
       - name: Start stack (postgres, mailpit, backend, frontend)
-        run: docker compose up -d --build
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build
 
       - name: Wait for backend health
         run: |
@@ -141,6 +141,15 @@ jobs:
           path: frontend/playwright-report/
           retention-days: 7
 
+      # Exit code 137 on a service below means the kernel OOM-killed it - evidence for
+      # diagnosing "Target page, context or browser has been closed" E2E flakes.
+      - name: Diagnose stack state on E2E failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=200 backend
+          docker compose logs --tail=50 frontend postgres
+
       - name: Tear down stack
         if: always()
-        run: docker compose down -v
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
