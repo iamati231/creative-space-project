@@ -27,7 +27,7 @@ public class ContactService {
     private final AppProperties appProperties;
     private final MailService mailService;
     private final SettingsService settingsService;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private static final ObjectMapper objectMapper = new ObjectMapper();
 
     public ContactService(ContactRepository contactRepository,
                           AppProperties appProperties,
@@ -71,7 +71,10 @@ public class ContactService {
         }
 
         Contact saved = contactRepository.save(contact);
-        mailService.sendContactNotification(saved);
+        if (!mailService.sendContactNotification(saved)) {
+            saved.setNotificationFailed(true);
+            contactRepository.save(saved);
+        }
         return saved;
     }
 
@@ -137,7 +140,7 @@ public class ContactService {
     }
 
     public List<Contact> findAllDesc() {
-        List<Contact> contacts = contactRepository.findAllByOrderByCreatedAtDesc();
+        List<Contact> contacts = contactRepository.findTop200ByOrderByCreatedAtDesc();
         contacts.forEach(this::normalizeAttachmentsForApi);
         return contacts;
     }
@@ -157,7 +160,7 @@ public class ContactService {
         Contact contact = contactRepository.findById(contactId)
                 .orElseThrow(() -> new IllegalArgumentException("Kontakt nicht gefunden"));
 
-        List<String> attachments = parseAttachments(contact.getAttachments());
+        List<String> attachments = parseAttachments(contact.getAttachments(), Paths.get(appProperties.getUploadDir()));
         if (!attachments.contains(filename)) {
             throw new IllegalArgumentException("Anhang gehört nicht zu diesem Kontakt");
         }
@@ -188,7 +191,8 @@ public class ContactService {
         }
 
         if (!isCommandAvailable("clamscan")) {
-            return true; // Fallback: keine Scanner-Engine verfügbar
+            // Fail closed: ohne Scanner-Engine gilt die Datei NICHT als geprüft/sauber.
+            return false;
         }
 
         ProcessBuilder pb = new ProcessBuilder("clamscan", "--no-summary", filePath.toString());
@@ -215,7 +219,10 @@ public class ContactService {
         }
     }
 
-    private List<String> parseAttachments(String rawAttachments) {
+    /**
+     * JSON-aware attachment parsing, shared with MailService so both read the same stored format.
+     */
+    public static List<String> parseAttachments(String rawAttachments, Path uploadDir) {
         if (rawAttachments == null || rawAttachments.isBlank()) return List.of();
         String trimmed = rawAttachments.trim();
 
@@ -228,11 +235,11 @@ public class ContactService {
         }
 
         // Legacy-Format: komma-separiert (ggf. mit Kommas im Dateinamen)
-        return parseLegacyCommaSeparated(trimmed);
+        return parseLegacyCommaSeparated(trimmed, uploadDir);
     }
 
-    private List<String> parseLegacyCommaSeparated(String rawAttachments) {
-        Path root = Paths.get(appProperties.getUploadDir()).toAbsolutePath().normalize();
+    private static List<String> parseLegacyCommaSeparated(String rawAttachments, Path uploadDir) {
+        Path root = uploadDir.toAbsolutePath().normalize();
         String[] parts = Stream.of(rawAttachments.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isBlank())
@@ -259,7 +266,7 @@ public class ContactService {
     }
 
     private void normalizeAttachmentsForApi(Contact contact) {
-        List<String> parsed = parseAttachments(contact.getAttachments());
+        List<String> parsed = parseAttachments(contact.getAttachments(), Paths.get(appProperties.getUploadDir()));
         contact.setAttachments(writeAttachments(parsed));
     }
 

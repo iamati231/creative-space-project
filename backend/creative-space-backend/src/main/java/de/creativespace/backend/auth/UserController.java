@@ -6,11 +6,13 @@ import de.creativespace.backend.auth.dto.CreateUserRequest;
 import de.creativespace.backend.auth.dto.UpdateUserRequest;
 import de.creativespace.backend.auth.dto.UserDto;
 import de.creativespace.backend.common.ApiResponse;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -38,7 +40,7 @@ public class UserController {
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<UserDto>> createUser(@RequestBody CreateUserRequest req,
+    public ResponseEntity<ApiResponse<UserDto>> createUser(@Valid @RequestBody CreateUserRequest req,
                                                             Authentication auth) {
         if (userRepository.existsByUsername(req.username())) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Benutzername bereits vergeben"));
@@ -51,7 +53,7 @@ public class UserController {
         user.setUsername(req.username());
         user.setEmail(req.email());
         user.setPassword(passwordEncoder.encode(req.password()));
-        user.setRole(req.role() != null ? req.role() : "ADMIN");
+        user.setRole(req.role() != null ? req.role() : "USER");
         AppUser saved = userRepository.save(user);
 
         auditLogService.log("CREATE", "USER", saved.getId().toString(),
@@ -62,7 +64,7 @@ public class UserController {
 
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<UserDto>> updateUser(@PathVariable Long id,
-                                                            @RequestBody UpdateUserRequest req,
+                                                            @Valid @RequestBody UpdateUserRequest req,
                                                             Authentication auth) {
         return userRepository.findById(id)
                 .map(user -> {
@@ -85,11 +87,12 @@ public class UserController {
 
     @PutMapping("/{id}/password")
     public ResponseEntity<ApiResponse<Void>> changePassword(@PathVariable Long id,
-                                                             @RequestBody ChangePasswordRequest req,
+                                                             @Valid @RequestBody ChangePasswordRequest req,
                                                              Authentication auth) {
         return userRepository.findById(id)
                 .map(user -> {
                     user.setPassword(passwordEncoder.encode(req.newPassword()));
+                    user.setTokenValidAfter(LocalDateTime.now());
                     userRepository.save(user);
                     auditLogService.log("PASSWORD_CHANGE", "USER", id.toString(),
                             "Passwort für '" + user.getUsername() + "' geändert von " + auth.getName());

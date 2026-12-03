@@ -16,11 +16,15 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import java.util.UUID;
 
 @Service
 public class AssetsService {
+
+    // Erlaubte Bild-Endungen; SVG bewusst ausgeschlossen (stored-XSS, da öffentlich & unauthentifiziert als image/svg+xml inline ausgeliefert)
+    private static final Set<String> ALLOWED_EXTENSIONS = Set.of(".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico");
 
     private final Path uploadPath;
 
@@ -55,6 +59,10 @@ public class AssetsService {
             extension = originalFilename.substring(dotIndex);
         }
 
+        if (!ALLOWED_EXTENSIONS.contains(extension.toLowerCase())) {
+            throw new IllegalArgumentException("Dateityp nicht erlaubt: " + originalFilename);
+        }
+
         // Eindeutiger Dateiname
         String storedFilename = UUID.randomUUID().toString() + extension;
         Path targetLocation = this.uploadPath.resolve(storedFilename);
@@ -70,6 +78,9 @@ public class AssetsService {
     public Resource loadAsResource(String filename) throws IOException {
         try {
             Path file = uploadPath.resolve(filename).normalize();
+            if (!file.startsWith(uploadPath)) {
+                throw new IOException("Datei nicht gefunden: " + filename);
+            }
             Resource resource = new UrlResource(file.toUri());
             
             if (resource.exists() && resource.isReadable()) {
@@ -87,6 +98,9 @@ public class AssetsService {
      */
     public void delete(String filename) throws IOException {
         Path file = uploadPath.resolve(filename).normalize();
+        if (!file.startsWith(uploadPath)) {
+            throw new IOException("Ungültiger Dateiname: " + filename);
+        }
         Files.deleteIfExists(file);
     }
 

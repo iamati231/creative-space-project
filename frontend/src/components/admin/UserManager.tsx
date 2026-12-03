@@ -26,6 +26,7 @@ const UserManager: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const [showCreate, setShowCreate] = useState(false);
   const [createForm, setCreateForm] = useState<CreateForm>(EMPTY_CREATE);
@@ -69,14 +70,17 @@ const UserManager: React.FC = () => {
       setCreateError('Passwort muss mindestens 8 Zeichen haben');
       return;
     }
-    const res = await api.createUser(token, createForm);
-    if (res.success) {
+    setSaving(true);
+    try {
+      const res = await api.createUser(token, createForm);
       setUsers((prev) => [...prev, res.data]);
       setShowCreate(false);
       setCreateForm(EMPTY_CREATE);
       flash('Benutzer erstellt');
-    } else {
-      setCreateError(res.message || 'Fehler beim Erstellen');
+    } catch (err: any) {
+      setCreateError(err.message || 'Fehler beim Erstellen');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -93,13 +97,16 @@ const UserManager: React.FC = () => {
   const handleEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     setEditError('');
-    const res = await api.updateUser(token, editId, editForm);
-    if (res.success) {
+    setSaving(true);
+    try {
+      const res = await api.updateUser(token, editId, editForm);
       setUsers((prev) => prev.map((u) => (u.id === editId ? res.data : u)));
       setEditId(null);
       flash('Benutzer aktualisiert');
-    } else {
-      setEditError(res.message || 'Fehler beim Aktualisieren');
+    } catch (err: any) {
+      setEditError(err.message || 'Fehler beim Aktualisieren');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -124,25 +131,31 @@ const UserManager: React.FC = () => {
       setPwError('Passwörter stimmen nicht überein');
       return;
     }
-    const res = await api.changeUserPassword(token, pwId, pwForm.newPassword);
-    if (res.success) {
+    setSaving(true);
+    try {
+      await api.changeUserPassword(token, pwId, pwForm.newPassword);
       setPwId(null);
       flash('Passwort geändert');
-    } else {
-      setPwError(res.message || 'Fehler');
+    } catch (err: any) {
+      setPwError(err.message || 'Fehler');
+    } finally {
+      setSaving(false);
     }
   };
 
   // ── Delete ────────────────────────────────────────────────────────────────
 
   const handleDelete = async (id: number) => {
-    const res = await api.deleteUser(token, id);
-    if (res.success) {
+    setSaving(true);
+    try {
+      await api.deleteUser(token, id);
       setUsers((prev) => prev.filter((u) => u.id !== id));
       setDeleteId(null);
       flash('Benutzer gelöscht');
-    } else {
-      setError(res.message || 'Löschen fehlgeschlagen');
+    } catch (err: any) {
+      setError(err.message || 'Löschen fehlgeschlagen');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -217,7 +230,7 @@ const UserManager: React.FC = () => {
               </div>
               {createError && <p className="field-error">{createError}</p>}
               <div className="form-actions">
-                <button type="submit" className="btn-primary">Erstellen</button>
+                <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Erstellen…' : 'Erstellen'}</button>
                 <button type="button" className="btn-secondary" onClick={() => { setShowCreate(false); setCreateError(''); }}>Abbrechen</button>
               </div>
             </form>
@@ -312,7 +325,7 @@ const UserManager: React.FC = () => {
                             </div>
                             {editError && <p className="field-error">{editError}</p>}
                             <div className="form-actions">
-                              <button type="submit" className="btn-primary">Speichern</button>
+                              <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Speichern…' : 'Speichern'}</button>
                               <button type="button" className="btn-secondary" onClick={() => setEditId(null)}>Abbrechen</button>
                             </div>
                           </form>
@@ -351,7 +364,7 @@ const UserManager: React.FC = () => {
                             </div>
                             {pwError && <p className="field-error">{pwError}</p>}
                             <div className="form-actions">
-                              <button type="submit" className="btn-primary">Passwort ändern</button>
+                              <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Wird geändert…' : 'Passwort ändern'}</button>
                               <button type="button" className="btn-secondary" onClick={() => setPwId(null)}>Abbrechen</button>
                             </div>
                           </form>
@@ -366,7 +379,7 @@ const UserManager: React.FC = () => {
                           <div className="delete-confirm">
                             <i className="fas fa-exclamation-triangle" />
                             {' '}Benutzer <strong>{user.username}</strong> wirklich löschen?
-                            <button className="btn-danger" onClick={() => handleDelete(user.id)}>Löschen</button>
+                            <button className="btn-danger" onClick={() => handleDelete(user.id)} disabled={saving}>{saving ? 'Wird gelöscht…' : 'Löschen'}</button>
                             <button className="btn-secondary" onClick={() => setDeleteId(null)}>Abbrechen</button>
                           </div>
                         </td>

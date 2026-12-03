@@ -14,6 +14,20 @@ const authHeaders = (token, extras = {}) => ({
   ...extras,
 });
 
+// Von AuthContext beim Mount gesetzt (siehe api.setUnauthorizedHandler unten).
+// Meldet ein abgelaufenes/ungültiges JWT (401), damit die Session global beendet werden kann.
+let onUnauthorized = null;
+
+// Dünner fetch-Wrapper für authentifizierte Admin-Requests: jede Response wird auf 401 geprüft,
+// bevor der Aufrufer sie auswertet. Das jeweilige Error-Handling der einzelnen Funktionen bleibt unverändert.
+const apiFetch = async (url, options) => {
+  const response = await fetch(url, options);
+  if (response.status === 401 && onUnauthorized) {
+    onUnauthorized();
+  }
+  return response;
+};
+
 const api = {
   submitContact: async (formData) => {
     const response = await fetch(`${API_BASE}/contact`, {
@@ -75,9 +89,15 @@ const api = {
     return response.json();
   },
 
+  // Von AuthContext aufgerufen: registriert den Callback, der bei einem 401 (abgelaufenes/
+  // ungültiges JWT) die Session beendet und zum Login redirected.
+  setUnauthorizedHandler: (handler) => {
+    onUnauthorized = handler;
+  },
+
   // Admin: Settings abrufen
   getAdminSettings: async (token) => {
-    const response = await fetch(`${API_BASE}/admin/settings`, {
+    const response = await apiFetch(`${API_BASE}/admin/settings`, {
       headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Unauthorized');
@@ -86,7 +106,7 @@ const api = {
 
   // Admin: Settings nach Kategorie
   getSettingsByCategory: async (token, category) => {
-    const response = await fetch(`${API_BASE}/admin/settings/category/${category}`, {
+    const response = await apiFetch(`${API_BASE}/admin/settings/category/${category}`, {
       headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Unauthorized');
@@ -95,7 +115,7 @@ const api = {
 
   // Admin: Setting aktualisieren
   updateSetting: async (token, key, value) => {
-    const response = await fetch(`${API_BASE}/admin/settings/${key}`, {
+    const response = await apiFetch(`${API_BASE}/admin/settings/${key}`, {
       method: 'PUT',
       headers: {
         ...authHeaders(token),
@@ -108,7 +128,7 @@ const api = {
   },
 
   saveSettingDraft: async (token, key, value) => {
-    const response = await fetch(`${API_BASE}/admin/settings/${key}/draft`, {
+    const response = await apiFetch(`${API_BASE}/admin/settings/${key}/draft`, {
       method: 'POST',
       headers: {
         ...authHeaders(token),
@@ -121,7 +141,7 @@ const api = {
   },
 
   publishSettingDraft: async (token, key) => {
-    const response = await fetch(`${API_BASE}/admin/settings/${key}/publish`, {
+    const response = await apiFetch(`${API_BASE}/admin/settings/${key}/publish`, {
       method: 'POST',
       headers: authHeaders(token),
     });
@@ -130,7 +150,7 @@ const api = {
   },
 
   getSettingDraft: async (token, key) => {
-    const response = await fetch(`${API_BASE}/admin/settings/${key}/draft`, {
+    const response = await apiFetch(`${API_BASE}/admin/settings/${key}/draft`, {
       headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Draft laden fehlgeschlagen');
@@ -143,7 +163,7 @@ const api = {
     formData.append('file', file);
     if (type) formData.append('type', type);
 
-    const response = await fetch(`${API_BASE}/admin/assets/upload`, {
+    const response = await apiFetch(`${API_BASE}/admin/assets/upload`, {
       method: 'POST',
       headers: authHeaders(token),
       body: formData,
@@ -154,7 +174,7 @@ const api = {
 
   // Admin: Asset nach Typ löschen + Setting zurücksetzen
   deleteAssetByType: async (token, type) => {
-    const response = await fetch(`${API_BASE}/admin/assets/by-type/${type}`, {
+    const response = await apiFetch(`${API_BASE}/admin/assets/by-type/${type}`, {
       method: 'DELETE',
       headers: authHeaders(token),
     });
@@ -163,7 +183,7 @@ const api = {
   },
 
   listAssets: async (token) => {
-    const response = await fetch(`${API_BASE}/admin/assets`, {
+    const response = await apiFetch(`${API_BASE}/admin/assets`, {
       headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Assets laden fehlgeschlagen');
@@ -171,7 +191,7 @@ const api = {
   },
 
   deleteAsset: async (token, filename) => {
-    const response = await fetch(`${API_BASE}/admin/assets/${encodeURIComponent(filename)}`, {
+    const response = await apiFetch(`${API_BASE}/admin/assets/${encodeURIComponent(filename)}`, {
       method: 'DELETE',
       headers: authHeaders(token),
     });
@@ -197,7 +217,7 @@ const api = {
 
   // Admin: Get all translations (grouped)
   getAllTranslations: async (token) => {
-    const response = await fetch(`${API_BASE}/admin/translations`, {
+    const response = await apiFetch(`${API_BASE}/admin/translations`, {
       headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Unauthorized');
@@ -206,7 +226,7 @@ const api = {
 
   // Admin: Save translation
   saveTranslation: async (token, data) => {
-    const response = await fetch(`${API_BASE}/admin/translations`, {
+    const response = await apiFetch(`${API_BASE}/admin/translations`, {
       method: 'POST',
       headers: {
         ...authHeaders(token),
@@ -220,7 +240,7 @@ const api = {
 
   // Admin: Delete translation
   deleteTranslation: async (token, key, langCode) => {
-    const response = await fetch(`${API_BASE}/admin/translations/${key}/${langCode}`, {
+    const response = await apiFetch(`${API_BASE}/admin/translations/${key}/${langCode}`, {
       method: 'DELETE',
       headers: authHeaders(token),
     });
@@ -230,7 +250,7 @@ const api = {
 
   // Admin: Contacts abrufen
   getAdminContacts: async (token) => {
-    const response = await fetch(`${API_BASE}/admin/contacts`, {
+    const response = await apiFetch(`${API_BASE}/admin/contacts`, {
       headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Unauthorized');
@@ -239,7 +259,7 @@ const api = {
 
   // Admin: Contact als gelesen markieren
   markContactRead: async (token, id) => {
-    const response = await fetch(`${API_BASE}/admin/contacts/${id}/read`, {
+    const response = await apiFetch(`${API_BASE}/admin/contacts/${id}/read`, {
       method: 'PUT',
       headers: authHeaders(token),
     });
@@ -249,7 +269,7 @@ const api = {
 
   // Admin: Contact löschen
   deleteContact: async (token, id) => {
-    const response = await fetch(`${API_BASE}/admin/contacts/${id}`, {
+    const response = await apiFetch(`${API_BASE}/admin/contacts/${id}`, {
       method: 'DELETE',
       headers: authHeaders(token),
     });
@@ -260,7 +280,7 @@ const api = {
   // Admin: Contact-Anhang herunterladen (inkl. serverseitigem Scan)
   downloadContactAttachment: async (token, contactId, filename) => {
     const params = new URLSearchParams({ file: filename });
-    const response = await fetch(`${API_BASE}/admin/contacts/${contactId}/attachments/download?${params.toString()}`, {
+    const response = await apiFetch(`${API_BASE}/admin/contacts/${contactId}/attachments/download?${params.toString()}`, {
       headers: authHeaders(token),
     });
     if (!response.ok) {
@@ -275,7 +295,7 @@ const api = {
   // ── User Management API ───────────────────────────────────────────────────
 
   getUsers: async (token) => {
-    const response = await fetch(`${API_BASE}/admin/users`, {
+    const response = await apiFetch(`${API_BASE}/admin/users`, {
       headers: authHeaders(token),
     });
     if (!response.ok) throw new Error('Benutzer laden fehlgeschlagen');
@@ -283,43 +303,59 @@ const api = {
   },
 
   createUser: async (token, data) => {
-    const response = await fetch(`${API_BASE}/admin/users`, {
+    const response = await apiFetch(`${API_BASE}/admin/users`, {
       method: 'POST',
       headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Benutzer erstellen fehlgeschlagen' }));
+      throw new Error(error.message || 'Benutzer erstellen fehlgeschlagen');
+    }
     return response.json();
   },
 
   updateUser: async (token, id, data) => {
-    const response = await fetch(`${API_BASE}/admin/users/${id}`, {
+    const response = await apiFetch(`${API_BASE}/admin/users/${id}`, {
       method: 'PUT',
       headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Benutzer aktualisieren fehlgeschlagen' }));
+      throw new Error(error.message || 'Benutzer aktualisieren fehlgeschlagen');
+    }
     return response.json();
   },
 
   changeUserPassword: async (token, id, newPassword) => {
-    const response = await fetch(`${API_BASE}/admin/users/${id}/password`, {
+    const response = await apiFetch(`${API_BASE}/admin/users/${id}/password`, {
       method: 'PUT',
       headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
       body: JSON.stringify({ newPassword }),
     });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Passwort ändern fehlgeschlagen' }));
+      throw new Error(error.message || 'Passwort ändern fehlgeschlagen');
+    }
     return response.json();
   },
 
   deleteUser: async (token, id) => {
-    const response = await fetch(`${API_BASE}/admin/users/${id}`, {
+    const response = await apiFetch(`${API_BASE}/admin/users/${id}`, {
       method: 'DELETE',
       headers: authHeaders(token),
     });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Benutzer löschen fehlgeschlagen' }));
+      throw new Error(error.message || 'Benutzer löschen fehlgeschlagen');
+    }
     return response.json();
   },
 
   // Admin: Auto-translate with DeepL
   autoTranslate: async (token, data) => {
-    const response = await fetch(`${API_BASE}/admin/translations/auto-translate`, {
+    const response = await apiFetch(`${API_BASE}/admin/translations/auto-translate`, {
       method: 'POST',
       headers: {
         ...authHeaders(token),

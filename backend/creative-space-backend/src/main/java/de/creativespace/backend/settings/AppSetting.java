@@ -28,4 +28,8 @@ public class AppSetting {
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt = LocalDateTime.now();
+
+    /** Optimistic Locking: verhindert, dass zwei gleichzeitige Updates sich stillschweigend überschreiben */
+    @Version
+    private Long version;
 }

@@ -167,6 +167,13 @@ function ContactInbox() {
                       <div className="inbox-item-email">{contact.email}</div>
                       <div className="inbox-item-subject">{contact.subject || contact.message?.substring(0, 50)}</div>
                     </div>
+                    {contact.notificationFailed && (
+                      <i
+                        className="fas fa-triangle-exclamation inbox-notify-failed"
+                        title="Benachrichtigung fehlgeschlagen"
+                        data-testid={`notify-failed-${contact.id}`}
+                      ></i>
+                    )}
                     {!contact.read && <div className="inbox-unread-dot"></div>}
                   </div>
                 ))}

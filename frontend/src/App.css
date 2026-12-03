@@ -1342,7 +1342,7 @@
    12. FOOTER
 =========================================== */
 footer {
-  background: #0f172a;
+  background: var(--brand-bg-dark);
   color: white;
   padding: 5rem 0 2rem;
 }

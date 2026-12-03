@@ -63,6 +63,7 @@
 }
 
 [data-theme='dark'] {
+  color-scheme: dark;
   --bg-color: var(--brand-bg-dark);
   --card-bg: var(--brand-surface-dark);
   --text-color: var(--brand-text-dark);

@@ -9,7 +9,7 @@ function parse(flat, key, fallback) {
   try {
     return JSON.parse(val);
   } catch {
-    return val;
+    return fallback;
   }
 }
 
@@ -88,6 +88,7 @@ const ContentContext = createContext(EMPTY_CONTENT);
 
 export function ContentProvider({ children }) {
   const [content, setContent] = useState(EMPTY_CONTENT);
+  const [loadError, setLoadError] = useState(false);
   const { i18n } = useTranslation();
   const currentLang = (i18n.resolvedLanguage || i18n.language || 'de').split('-')[0];
 
@@ -97,7 +98,10 @@ export function ContentProvider({ children }) {
     const loadContent = async () => {
       try {
         const baseResponse = await api.fetchContent('de');
-        if (!baseResponse.success || !baseResponse.data) return;
+        if (!baseResponse.success || !baseResponse.data) {
+          if (mounted) setLoadError(true);
+          return;
+        }
 
         const baseData = { ...baseResponse.data };
 
@@ -125,9 +129,11 @@ export function ContentProvider({ children }) {
 
         if (mounted) {
           setContent(buildContent(baseData));
+          setLoadError(false);
         }
       } catch (error) {
         console.warn('Failed to load content from backend', error);
+        if (mounted) setLoadError(true);
       }
     };
 
@@ -138,7 +144,43 @@ export function ContentProvider({ children }) {
     };
   }, [currentLang]);
 
-  return <ContentContext.Provider value={content}>{children}</ContentContext.Provider>;
+  return (
+    <ContentContext.Provider value={{ ...content, loadError }}>
+      {loadError && (
+        <div
+          role="alert"
+          data-testid="content-load-error-banner"
+          style={{
+            background: '#fef3c7',
+            color: '#92400e',
+            textAlign: 'center',
+            padding: '0.6rem 1rem',
+            fontSize: '0.85rem',
+            borderBottom: '1px solid #fde68a',
+          }}
+        >
+          Inhalte konnten nicht geladen werden – einige Bereiche sind evtl. leer.{' '}
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            style={{
+              marginLeft: '0.5rem',
+              textDecoration: 'underline',
+              background: 'none',
+              border: 'none',
+              color: 'inherit',
+              cursor: 'pointer',
+              font: 'inherit',
+              padding: 0,
+            }}
+          >
+            Erneut versuchen
+          </button>
+        </div>
+      )}
+      {children}
+    </ContentContext.Provider>
+  );
 }
 
 export function useContent() {

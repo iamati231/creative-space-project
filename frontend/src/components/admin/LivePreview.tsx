@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { TOP_THEME_TEMPLATES } from '../../config/themeTemplates';
 import { byContentFlowOrder, getContentSection } from '../../utils/contentFlow';
+import { looksLikeJson, tryParseJson } from '../../utils/translationUtils';
 import './LivePreview.css';
 
 const DEVICES = [
@@ -68,6 +69,7 @@ function LivePreview() {
   const [presets, setPresets] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [saveError, setSaveError] = useState(''); // persists until dismissed or next successful save
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [iframeKey, setIframeKey] = useState(0);
   const [previewDark, setPreviewDark] = useState(false);
@@ -271,13 +273,20 @@ function LivePreview() {
 
   const handleSave = async (key) => {
     if (!settings[key] && settings[key] !== '') return;
+    const value = settings[key];
+    if (looksLikeJson(value) && !tryParseJson(value)) {
+      setMessage(`Ungültiges JSON in "${key}" – nicht gespeichert`);
+      setTimeout(() => setMessage(''), 3000);
+      return;
+    }
     setSaving(true);
     try {
       await api.updateSetting(token, key, settings[key]);
       setMessage('Gespeichert');
+      setSaveError('');
       setTimeout(() => setMessage(''), 2000);
     } catch (e) {
-      setMessage('Fehler beim Speichern');
+      setSaveError(`Fehler beim Speichern von "${key}" – Änderung ist nur in der Vorschau sichtbar, nicht gespeichert.`);
     } finally {
       setSaving(false);
     }
@@ -286,15 +295,22 @@ function LivePreview() {
   const handleSaveAll = async () => {
     const keys = Object.keys(pendingRef.current);
     if (!keys.length) return;
+    const invalidKey = keys.find((key) => looksLikeJson(settings[key]) && !tryParseJson(settings[key]));
+    if (invalidKey) {
+      setMessage(`Ungültiges JSON in "${invalidKey}" – Speichern abgebrochen`);
+      setTimeout(() => setMessage(''), 3000);
+      return;
+    }
     setSaving(true);
     try {
       await Promise.all(keys.map(key => api.updateSetting(token, key, settings[key])));
       pendingRef.current = {};
       setMessage('Alle Änderungen gespeichert!');
+      setSaveError('');
       setTimeout(() => setMessage(''), 2500);
       setIframeKey(k => k + 1); // Reload iframe to get fresh data
     } catch (e) {
-      setMessage('Fehler beim Speichern');
+      setSaveError('Fehler beim Speichern – Änderungen sind nur in der Vorschau sichtbar, nicht gespeichert. Bitte erneut versuchen.');
     } finally {
       setSaving(false);
     }
@@ -362,10 +378,11 @@ function LivePreview() {
       await Promise.all(Object.entries(updates).map(([key, value]) => api.updateSetting(token, key, value)));
       pendingRef.current = {};
       setMessage(`Theme "${preset.label}" angewendet`);
+      setSaveError('');
       setTimeout(() => setMessage(''), 2500);
       setIframeKey(k => k + 1);
     } catch (e) {
-      setMessage('Fehler beim Anwenden');
+      setSaveError(`Fehler beim Anwenden von "${preset.label}" – Vorschau zeigt evtl. ungespeicherte Werte.`);
     } finally {
       setSaving(false);
     }
@@ -412,6 +429,19 @@ function LivePreview() {
           </button>
         </div>
         <div className="lp-actions">
+          {saveError && (
+            <span className="lp-message lp-message-error" data-testid="lp-save-error">
+              <i className="fas fa-exclamation-triangle"></i> {saveError}
+              <button
+                type="button"
+                className="lp-message-dismiss"
+                onClick={() => setSaveError('')}
+                aria-label="Fehlermeldung schließen"
+              >
+                ×
+              </button>
+            </span>
+          )}
           {message && <span className="lp-message">{message}</span>}
           <button
             className="lp-save-btn"

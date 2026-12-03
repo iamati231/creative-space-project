@@ -41,6 +41,24 @@
   border: 1px solid #a7f3d0;
 }
 
+.pb-message.pb-message-error {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+  justify-content: space-between;
+}
+
+.pb-message-dismiss {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+  margin-left: auto;
+  padding: 0 0.3rem;
+}
+
 .pb-grid {
   display: grid;
   grid-template-columns: 1fr 300px;

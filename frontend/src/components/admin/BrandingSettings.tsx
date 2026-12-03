@@ -525,7 +525,7 @@ function BrandingSettings() {
             <input
               type="file"
               id="logo-upload"
-              accept="image/png,image/jpeg,image/svg+xml"
+              accept="image/png,image/jpeg"
               onChange={(e) => e.target.files[0] && handleFileUpload(e.target.files[0], 'logo')}
               disabled={uploadingLogo}
               style={{ display: 'none' }}
@@ -549,7 +549,7 @@ function BrandingSettings() {
             >
               Logo entfernen
             </button>
-            <p className="upload-hint">PNG, JPG oder SVG • Max. 2 MB</p>
+            <p className="upload-hint">PNG oder JPG • Max. 2 MB</p>
           </div>
 
           <div className="form-group">
@@ -644,7 +644,7 @@ function BrandingSettings() {
             <input
               type="file"
               id="favicon-upload"
-              accept="image/x-icon,image/vnd.microsoft.icon,image/png,image/svg+xml"
+              accept="image/x-icon,image/vnd.microsoft.icon,image/png"
               onChange={(e) => e.target.files[0] && handleFileUpload(e.target.files[0], 'favicon')}
               disabled={uploadingFavicon}
               style={{ display: 'none' }}
@@ -668,7 +668,7 @@ function BrandingSettings() {
             >
               Favicon entfernen
             </button>
-            <p className="upload-hint">ICO, PNG oder SVG • 16x16 oder 32x32 px</p>
+            <p className="upload-hint">ICO oder PNG • 16x16 oder 32x32 px</p>
           </div>
         </div>
 

@@ -57,11 +57,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private String getClientIP(HttpServletRequest request) {
-        String xfHeader = request.getHeader("X-Forwarded-For");
-        if (xfHeader == null) {
-            return request.getRemoteAddr();
-        }
-        return xfHeader.split(",")[0];
+        // X-Forwarded-For is client-supplied and trivially spoofable without a trusted
+        // reverse proxy in front of this app; using it here let rate limits be bypassed.
+        return request.getRemoteAddr();
     }
 
     private Bucket resolveBucket(String key, String path) {
