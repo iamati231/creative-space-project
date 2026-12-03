@@ -105,6 +105,10 @@ public class SettingsController {
         }
         String oldValue = settingsService.getOrNull(key);
         String newValue = body.get("value");
+        String validationError = validateValue(key, newValue);
+        if (validationError != null) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(validationError));
+        }
         AppSetting updated;
         try {
             updated = body.containsKey("version")
@@ -130,8 +134,8 @@ public class SettingsController {
     private static final Set<String> SHADOW_STRENGTH_VALUES = Set.of("soft", "medium", "strong");
     private static final Pattern HEX_COLOR = Pattern.compile("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$");
 
-    /** Validierung an der API-Grenze für bekannte Hex-Farb- und Enum-Keys; andere Keys (Fonts, Spacing, JSON-Blobs) bleiben ungeprüft. */
-    private String validateBulkValue(String key, String value) {
+    /** Validierung an der API-Grenze für bekannte Hex-Farb- und Enum-Keys; andere Keys (Fonts, Spacing, JSON-Blobs) bleiben ungeprüft. Gilt für Einzel- und Bulk-Updates. */
+    private String validateValue(String key, String value) {
         if (value == null) {
             return "Wert für '" + key + "' fehlt";
         }
@@ -169,7 +173,7 @@ public class SettingsController {
             if (entry.getKey() == null || entry.getKey().isBlank()) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Leerer Key ist nicht erlaubt"));
             }
-            String error = validateBulkValue(entry.getKey(), entry.getValue() == null ? null : entry.getValue().value());
+            String error = validateValue(entry.getKey(), entry.getValue() == null ? null : entry.getValue().value());
             if (error != null) {
                 return ResponseEntity.badRequest().body(ApiResponse.error(error));
             }
@@ -183,7 +187,10 @@ public class SettingsController {
                     "Einstellung '" + e.getIdentifier() + "' wurde zwischenzeitlich von einer anderen Sitzung geändert. Bitte neu laden und erneut versuchen."));
         }
         try {
-            auditLogService.log("SETTING_BULK_UPDATE", "SETTING", String.join(",", updates.keySet()),
+            String keysJoined = String.join(",", updates.keySet());
+            // entity_id ist VARCHAR(255) - ein vollständiger Preset-Apply überschreitet das leicht.
+            String entityId = keysJoined.length() > 255 ? keysJoined.substring(0, 252) + "..." : keysJoined;
+            auditLogService.log("SETTING_BULK_UPDATE", "SETTING", entityId,
                     updates.size() + " Settings per Bulk-Update aktualisiert");
         } catch (Exception e) {
             log.warn("Audit-Log für SETTING_BULK_UPDATE fehlgeschlagen, Settings wurden trotzdem gespeichert", e);

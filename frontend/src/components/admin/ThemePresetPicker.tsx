@@ -14,6 +14,10 @@ type Props = {
   activeId: string;
   onApply: (preset: ThemePreset) => void;
   saving?: boolean;
+  /** Current saved settings - merged over the ACTIVE preset's own template so its card
+   * reflects any live dark-mode/link/CTA/focus-ring overrides instead of just the static
+   * preset values. Inactive cards intentionally keep showing their own template only. */
+  liveSettings?: Record<string, string>;
 };
 
 /**
@@ -22,34 +26,39 @@ type Props = {
  * site actually looks like), a light/dark switcher per card, and native <button>s for
  * keyboard operability + a visible focus ring (the browser's own - see ThemePresetPicker.css).
  */
-function ThemePresetPicker({ presets, activeId, onApply, saving }: Props) {
+function ThemePresetPicker({ presets, activeId, onApply, saving, liveSettings }: Props) {
   return (
     <div className="tpp-grid">
-      {presets.map((preset) => (
-        <ThemePresetCard
-          key={preset.id}
-          preset={preset}
-          isActive={String(preset.id).trim() === String(activeId || '').trim()}
-          onApply={onApply}
-          saving={saving}
-        />
-      ))}
+      {presets.map((preset) => {
+        const isActive = String(preset.id).trim() === String(activeId || '').trim();
+        return (
+          <ThemePresetCard
+            key={preset.id}
+            preset={preset}
+            isActive={isActive}
+            onApply={onApply}
+            saving={saving}
+            values={isActive && liveSettings ? { ...preset.values, ...liveSettings } : preset.values}
+          />
+        );
+      })}
     </div>
   );
 }
 
-function ThemePresetCard({ preset, isActive, onApply, saving }: {
+function ThemePresetCard({ preset, isActive, onApply, saving, values }: {
   preset: ThemePreset;
   isActive: boolean;
   onApply: (preset: ThemePreset) => void;
   saving?: boolean;
+  values?: Record<string, string>;
 }) {
   const [mode, setMode] = useState<'light' | 'dark'>('light');
-  const palette = resolvePalette(preset.values || {});
+  const palette = resolvePalette(values || {});
   const p = palette[mode];
   const textMuted = deriveTextMuted(mode, p.text, p.background);
   const border = deriveBorder(mode, p.background, p.text);
-  const fontName = (preset.values?.['branding.fontHeading'] || 'Sans-Serif').split(',')[0].trim();
+  const fontName = (values?.['branding.fontHeading'] || 'Sans-Serif').split(',')[0].trim();
 
   return (
     <div className={`tpp-card-wrap ${isActive ? 'active' : ''}`}>

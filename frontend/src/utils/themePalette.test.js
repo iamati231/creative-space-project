@@ -13,6 +13,7 @@ import {
   deriveBorder,
   MIN_CONTRAST_TEXT,
   MIN_CONTRAST_UI,
+  FONT_DEFAULTS,
 } from './themePalette';
 import { TOP_THEME_TEMPLATES } from '../config/themeTemplates';
 
@@ -75,6 +76,16 @@ describe('adjustForContrast', () => {
     const before = contrastRatio('#00d4ff', '#0a2540');
     const after = adjustForContrast('#00d4ff', '#0a2540', 4.5, 'auto');
     expect(contrastRatio(after, '#0a2540')).toBeGreaterThanOrEqual(before);
+  });
+
+  test('crosses over to darken when the input is already pure white (lightening further is a no-op)', () => {
+    const result = adjustForContrast('#ffffff', '#fde68a', MIN_CONTRAST_TEXT, 'auto');
+    expect(contrastRatio(result, '#fde68a')).toBeGreaterThanOrEqual(MIN_CONTRAST_TEXT);
+  });
+
+  test('crosses over to lighten when the input is already pure black (darkening further is a no-op)', () => {
+    const result = adjustForContrast('#000000', '#1e293b', MIN_CONTRAST_TEXT, 'auto');
+    expect(contrastRatio(result, '#1e293b')).toBeGreaterThanOrEqual(MIN_CONTRAST_TEXT);
   });
 });
 
@@ -162,6 +173,29 @@ describe('resolvePalette — dark background is brand-toned, not just derived fr
     const indigo = resolvePalette({ ...shared, 'branding.primaryColor': '#6366F1' });
     const teal = resolvePalette({ ...shared, 'branding.primaryColor': '#0D99D8' });
     expect(indigo.dark.background).not.toBe(teal.dark.background);
+  });
+});
+
+describe('resolvePalette — override values are validated, not passed through raw', () => {
+  test('a valid hex override (even without a leading #) is accepted and normalized', () => {
+    const withHash = resolvePalette({ 'branding.backgroundColorDark': '#123456' });
+    expect(withHash.dark.background).toBe('#123456');
+    const withoutHash = resolvePalette({ 'branding.backgroundColorDark': '0d99d8' });
+    expect(withoutHash.dark.background).toBe('#0d99d8');
+  });
+
+  test('an invalid override falls back to the computed value instead of being used verbatim', () => {
+    const withInvalid = resolvePalette({ 'branding.backgroundColorDark': 'not-a-color' });
+    expect(withInvalid.dark.background).toMatch(/^#[0-9a-f]{6}$/);
+    expect(withInvalid.dark.background).not.toBe('not-a-color');
+  });
+});
+
+describe('FONT_DEFAULTS', () => {
+  test('covers exactly the font keys a preset switch can leave unset', () => {
+    expect(Object.keys(FONT_DEFAULTS).sort()).toEqual(
+      ['branding.fontFamily', 'branding.fontHeading', 'branding.fontSizeBase'].sort()
+    );
   });
 });
 

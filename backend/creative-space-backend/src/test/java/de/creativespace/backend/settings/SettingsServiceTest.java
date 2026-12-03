@@ -55,4 +55,17 @@ class SettingsServiceTest {
 
         verify(repository, never()).save(any());
     }
+
+    @Test
+    void set_withExpectedVersion_onARowThatDoesNotExistYet_throwsConflict_andNeverSaves() {
+        SettingsService service = new SettingsService(repository, translationService);
+        when(repository.findById("brand-new.key")).thenReturn(Optional.empty());
+
+        // A fresh row has no version yet (null); a caller passing a real expectedVersion was
+        // wrong about the row already existing, so this must conflict rather than silently create it.
+        assertThrows(OptimisticLockingFailureException.class,
+                () -> service.set("brand-new.key", "value", 7L));
+
+        verify(repository, never()).save(any());
+    }
 }

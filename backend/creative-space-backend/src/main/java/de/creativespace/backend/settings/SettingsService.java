@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -62,7 +63,7 @@ public class SettingsService {
             s.setKey(key);
             return s;
         });
-        if (setting.getVersion() != null && !setting.getVersion().equals(expectedVersion)) {
+        if (!Objects.equals(setting.getVersion(), expectedVersion)) {
             throw new ObjectOptimisticLockingFailureException(AppSetting.class, key);
         }
         setting.setValue(value);

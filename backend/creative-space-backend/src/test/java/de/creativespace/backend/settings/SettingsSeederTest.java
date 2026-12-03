@@ -80,4 +80,15 @@ class SettingsSeederTest {
 
         verify(settingsService, never()).set(anyString(), anyString());
     }
+
+    @Test
+    void migrateThemeDefaults_whenStoredMigrationVersionIsNotNumeric_treatsAsZero_andDoesNotThrow() {
+        SettingsSeeder seeder = new SettingsSeeder(settingsService, appProperties);
+        when(settingsService.get("system.theme.migrationVersion", "0")).thenReturn("corrupted");
+        when(settingsService.get("branding.theme.active", "classic")).thenReturn("classic");
+
+        seeder.migrateThemeDefaults();
+
+        verify(settingsService).set("system.theme.migrationVersion", "1");
+    }
 }

@@ -5,7 +5,7 @@ import api from '../../services/api';
 import { mergePresetsWithBuiltins } from '../../config/themeTemplates';
 import { byContentFlowOrder, getContentSection } from '../../utils/contentFlow';
 import { looksLikeJson, tryParseJson } from '../../utils/translationUtils';
-import { resolvePalette, applyPaletteVars, resolveThemeStyle, THEME_OVERRIDE_KEYS } from '../../utils/themePalette';
+import { resolvePalette, applyPaletteVars, resolveThemeStyle, THEME_OVERRIDE_KEYS, FONT_DEFAULTS } from '../../utils/themePalette';
 import { toBulkPayload, mergeVersions } from '../../utils/settingsVersions';
 import ThemePresetPicker from './ThemePresetPicker';
 import './LivePreview.css';
@@ -81,18 +81,32 @@ function LivePreview() {
     loadSettings();
   }, []);
 
+  const fetchSettingsSnapshot = async () => {
+    const [brandingRes, contentRes] = await Promise.all([
+      api.getSettingsByCategory(token, 'BRANDING'),
+      api.getSettingsByCategory(token, 'CONTENT'),
+    ]);
+    const map: Record<string, string> = {};
+    const versionMap: Record<string, number> = {};
+    [...(brandingRes?.data || []), ...(contentRes?.data || [])].forEach((s: any) => {
+      map[s.key] = s.value;
+      versionMap[s.key] = s.version;
+    });
+    return { map, versionMap };
+  };
+
+  /** Re-syncs just the optimistic-lock versions with the server, e.g. after a failed save -
+   * without this, a retry keeps reusing the stale version and 409s forever. */
+  const refreshVersions = async () => {
+    try {
+      const { versionMap } = await fetchSettingsSnapshot();
+      setVersions(versionMap);
+    } catch {}
+  };
+
   const loadSettings = async () => {
     try {
-      const [brandingRes, contentRes] = await Promise.all([
-        api.getSettingsByCategory(token, 'BRANDING'),
-        api.getSettingsByCategory(token, 'CONTENT'),
-      ]);
-      const map = {};
-      const versionMap: Record<string, number> = {};
-      [...(brandingRes?.data || []), ...(contentRes?.data || [])].forEach((s: any) => {
-        map[s.key] = s.value;
-        versionMap[s.key] = s.version;
-      });
+      const { map, versionMap } = await fetchSettingsSnapshot();
       setSettings(map);
       setVersions(versionMap);
 
@@ -222,6 +236,7 @@ function LivePreview() {
       setIframeKey(k => k + 1); // Reload iframe to get fresh data
     } catch (e: any) {
       setSaveError(`Fehler beim Speichern: ${e?.message || 'unbekannter Fehler'} – Änderungen sind nur in der Vorschau sichtbar, nicht gespeichert.`);
+      await refreshVersions();
     } finally {
       setSaving(false);
     }
@@ -256,6 +271,7 @@ function LivePreview() {
     } catch (e: any) {
       setSettings(previousSettings);
       setSaveError(`Fehler beim Zurücksetzen: ${e?.message || 'unbekannter Fehler'} – vorheriger Zustand wiederhergestellt.`);
+      await refreshVersions();
     } finally {
       setSaving(false);
     }
@@ -268,10 +284,12 @@ function LivePreview() {
     if (!preset?.values) return;
     setSaving(true);
     const previousSettings = settings;
+    const previousPending = { ...pendingRef.current };
     try {
       const resetOverrides = Object.fromEntries(THEME_OVERRIDE_KEYS.map((k) => [k, '']));
       const updates: Record<string, string> = {
         ...resetOverrides,
+        ...FONT_DEFAULTS,
         ...(preset.values || {}),
         'branding.theme.active': String(preset.id),
         'branding.theme.mode': 'preset',
@@ -288,7 +306,9 @@ function LivePreview() {
       setIframeKey(k => k + 1);
     } catch (e: any) {
       setSettings(previousSettings);
+      pendingRef.current = previousPending;
       setSaveError(`Fehler beim Anwenden von "${preset.label}": ${e?.message || 'unbekannter Fehler'} – vorheriger Zustand wiederhergestellt.`);
+      await refreshVersions();
     } finally {
       setSaving(false);
     }
@@ -471,7 +491,7 @@ function ThemeTab({ presets, settings, onApplyPreset, onResetColors, saving }) {
         Klick auf ein Preset um es sofort anzuwenden.
         {activePreset && <> Aktiv: <strong>{activePreset.label}</strong></>}
       </p>
-      <ThemePresetPicker presets={presets} activeId={activeId} onApply={onApplyPreset} saving={saving} />
+      <ThemePresetPicker presets={presets} activeId={activeId} onApply={onApplyPreset} saving={saving} liveSettings={settings} />
     </div>
   );
 }

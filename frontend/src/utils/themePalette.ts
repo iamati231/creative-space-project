@@ -47,6 +47,19 @@ export const THEME_OVERRIDE_KEYS = [
   'branding.ctaTextColor', 'branding.ctaTextColorDark',
   'branding.focusRingColor', 'branding.focusRingColorDark',
 ];
+
+/**
+ * Font keys aren't color overrides - there's no resolvePalette fallback for them, so
+ * resetting to "" (like THEME_OVERRIDE_KEYS) would be silently skipped by the falsy-guarded
+ * CSS var writers in ThemeContext/LivePreview and leave the previous preset's font stuck. A
+ * preset that doesn't set its own fonts falls back to these instead (same values seeded in
+ * SettingsSeeder.seedBranding()).
+ */
+export const FONT_DEFAULTS: Record<string, string> = {
+  'branding.fontFamily': 'Inter, system-ui, sans-serif',
+  'branding.fontHeading': 'Poppins, sans-serif',
+  'branding.fontSizeBase': '16px',
+};
 const GRADIENT_ANGLE = 135;
 const GRADIENT_SAMPLES_PER_SEGMENT = 20;
 
@@ -156,8 +169,15 @@ export function adjustForContrastAgainstAll(
 ): string {
   const normalized = normalizeHex(hex, '#000000');
   const targets = againstHexList.map((h) => normalizeHex(h, '#ffffff'));
-  const dir: 'lighten' | 'darken' =
+  let dir: 'lighten' | 'darken' =
     direction === 'auto' ? (luminance(normalized) >= luminance(targets[0]) ? 'lighten' : 'darken') : direction;
+  // 'auto' picks a direction by comparing luminance, but if the input is already at that
+  // direction's extreme (pure white/black), pushing further is a no-op - cross over to the
+  // other direction instead so contrast can still improve.
+  if (direction === 'auto') {
+    if (dir === 'lighten' && normalized === WHITE) dir = 'darken';
+    else if (dir === 'darken' && normalized === BLACK) dir = 'lighten';
+  }
   return stepwiseAdjust(normalized, targets, minRatio, dir);
 }
 
@@ -285,7 +305,11 @@ export function deriveBorder(mode: 'light' | 'dark', background: string, text: s
 
 function overrideOrNull(values: SettingsValues, key: string): string | null {
   const v = values[key];
-  return v && v.trim() ? v.trim() : null;
+  const trimmed = v && v.trim();
+  if (!trimmed) return null;
+  // Validate like every other color in this file (normalizeHex) instead of passing raw,
+  // unchecked admin input straight into a CSS custom property.
+  return normalizeHex(trimmed, '') || null;
 }
 
 export function resolvePalette(values: SettingsValues): ResolvedPalette {

@@ -145,6 +145,7 @@
 }
 
 .lang-toggle:hover {
+  background: rgba(99, 102, 241, 0.1); /* color-mix() fallback for older browsers */
   background: color-mix(in srgb, var(--primary-color) 10%, transparent);
   border-color: var(--primary-color);
 }
@@ -353,12 +354,14 @@
 .btn-primary {
   background: var(--cta-background);
   color: var(--cta-text);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--primary-color) 40%, transparent);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); /* color-mix() fallback for older browsers */
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--cta-background) 40%, transparent);
 }
 
 .btn-primary:hover {
   transform: translateY(-3px);
-  box-shadow: 0 10px 25px color-mix(in srgb, var(--primary-color) 50%, transparent);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.22); /* color-mix() fallback for older browsers */
+  box-shadow: 0 10px 25px color-mix(in srgb, var(--cta-background) 50%, transparent);
   color: var(--cta-text);
 }
 
@@ -1104,7 +1107,8 @@
 
 .social-link:hover {
   transform: translateY(-4px);
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--primary-color) 40%, transparent);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18); /* color-mix() fallback for older browsers */
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--cta-background) 40%, transparent);
   color: var(--cta-text);
 }
 
@@ -1146,6 +1150,7 @@
 .form-group input:focus,
 .form-group textarea:focus {
   border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2); /* color-mix() fallback for older browsers */
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 20%, transparent);
 }
 
@@ -1214,13 +1219,16 @@
 .dropzone:hover,
 .dropzone.dragging {
   border-color: var(--primary-color);
+  background: rgba(99, 102, 241, 0.04); /* color-mix() fallback for older browsers */
   background: color-mix(in srgb, var(--primary-color) 4%, transparent);
 }
 
 .dropzone.dragging {
   border-color: var(--secondary-color);
+  background: rgba(139, 92, 246, 0.06); /* color-mix() fallback for older browsers */
   background: color-mix(in srgb, var(--secondary-color) 6%, transparent);
   transform: scale(1.01);
+  box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.1); /* color-mix() fallback for older browsers */
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary-color) 10%, transparent);
 }
 

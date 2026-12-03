@@ -84,6 +84,15 @@ describe('ThemePresetPicker', () => {
     expect(container.querySelector('.tpp-card .tpp-mode-toggle')).toBeNull();
   });
 
+  test('the active card reflects live saved overrides; inactive cards keep their own template', () => {
+    const liveSettings = { 'branding.primaryColor': '#FF0000' };
+    render(<ThemePresetPicker presets={presets} activeId="classic" onApply={jest.fn()} liveSettings={liveSettings} />);
+    const activeCard = screen.getByTestId('theme-preset-classic');
+    const inactiveCard = screen.getByTestId('theme-preset-ocean');
+    expect(within(activeCard).getByTitle('Primary')).toHaveStyle({ background: 'rgb(255, 0, 0)' });
+    expect(within(inactiveCard).getByTitle('Primary')).toHaveStyle({ background: 'rgb(3, 105, 161)' });
+  });
+
   test('the stylesheet never suppresses the focus-visible outline', () => {
     const css = fs.readFileSync(path.join(__dirname, 'ThemePresetPicker.css'), 'utf8');
     expect(css).not.toMatch(/outline\s*:\s*(none|0)\b/i);

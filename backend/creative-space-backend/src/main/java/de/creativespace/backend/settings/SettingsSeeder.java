@@ -66,7 +66,12 @@ public class SettingsSeeder implements CommandLineRunner {
      */
     // Package-private (not private) so SettingsSeederTest can exercise it directly.
     void migrateThemeDefaults() {
-        int version = Integer.parseInt(settingsService.get("system.theme.migrationVersion", "0"));
+        int version;
+        try {
+            version = Integer.parseInt(settingsService.get("system.theme.migrationVersion", "0"));
+        } catch (NumberFormatException e) {
+            version = 0;
+        }
         if (version >= CURRENT_THEME_MIGRATION_VERSION) {
             return;
         }

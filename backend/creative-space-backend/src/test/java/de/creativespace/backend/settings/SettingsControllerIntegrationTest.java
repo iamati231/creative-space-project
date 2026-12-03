@@ -3,6 +3,8 @@ package de.creativespace.backend.settings;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import de.creativespace.backend.AbstractIntegrationTest;
+import de.creativespace.backend.audit.AuditLog;
+import de.creativespace.backend.audit.AuditLogRepository;
 import de.creativespace.backend.auth.dto.LoginRequest;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -42,6 +44,9 @@ class SettingsControllerIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private SettingsService settingsService;
+
+    @Autowired
+    private AuditLogRepository auditLogRepository;
 
     // Plain instance, not an @Autowired bean - see AuthControllerIntegrationTest for why.
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -124,6 +129,41 @@ class SettingsControllerIntegrationTest extends AbstractIntegrationTest {
                 uniqueKey("primaryColor"), Map.of("value", "not-a-hex-color")));
 
         mockMvc.perform(put("/api/admin/settings/bulk")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateBulk_withManyKeys_truncatesAuditEntityId_andStillLogsIt() throws Exception {
+        String token = adminToken;
+        Map<String, Object> body = new java.util.HashMap<>();
+        for (int i = 0; i < 12; i++) {
+            body.put(uniqueKey("manykeys" + i), Map.of("value", "v" + i));
+        }
+
+        mockMvc.perform(put("/api/admin/settings/bulk")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk());
+
+        AuditLog entry = auditLogRepository.findTop200ByOrderByCreatedAtDesc().stream()
+                .filter(a -> "SETTING_BULK_UPDATE".equals(a.getAction()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("expected a SETTING_BULK_UPDATE audit entry"));
+        assertTrue(entry.getEntityId().length() <= 255,
+                "entity_id must fit its VARCHAR(255) column, was " + entry.getEntityId().length());
+    }
+
+    @Test
+    void update_singleKey_withInvalidHexColorValue_returns400() throws Exception {
+        String token = adminToken;
+        String key = uniqueKey("primaryColor");
+        String body = objectMapper.writeValueAsString(Map.of("value", "not-a-hex-color"));
+
+        mockMvc.perform(put("/api/admin/settings/" + key)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))

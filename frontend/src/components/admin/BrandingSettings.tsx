@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../services/api';
 import { TOP_THEME_TEMPLATES, mergePresetsWithBuiltins } from '../../config/themeTemplates';
-import { THEME_OVERRIDE_KEYS, resolvePalette } from '../../utils/themePalette';
+import { THEME_OVERRIDE_KEYS, FONT_DEFAULTS, resolvePalette } from '../../utils/themePalette';
 import { toBulkPayload, mergeVersions, VersionMap } from '../../utils/settingsVersions';
 import MediaPickerModal from './MediaPickerModal';
 import ThemePresetPicker from './ThemePresetPicker';
@@ -99,6 +99,19 @@ function BrandingSettings() {
     }
   };
 
+  /** Re-syncs just the optimistic-lock versions with the server, e.g. after a failed save -
+   * without this, a retry keeps reusing the stale version and 409s forever. */
+  const refreshVersions = async () => {
+    try {
+      const response = await api.getSettingsByCategory(token, 'BRANDING');
+      if (response.success && response.data) {
+        const versionMap: VersionMap = {};
+        response.data.forEach(item => { versionMap[item.key] = item.version; });
+        setVersions(versionMap);
+      }
+    } catch {}
+  };
+
   const handleChange = (key: string, value: string) => {
     setSettings(prev => ({ ...prev, [key]: value }));
   };
@@ -109,7 +122,10 @@ function BrandingSettings() {
 
     try {
       const valueToSave = explicitValue ?? settings[key];
-      await api.updateSetting(token, key, valueToSave);
+      const result = await api.updateSetting(token, key, valueToSave);
+      if (result?.data?.version != null) {
+        setVersions(prev => ({ ...prev, [key]: result.data.version }));
+      }
       if (explicitValue !== undefined) {
         setSettings(prev => ({ ...prev, [key]: explicitValue }));
       }
@@ -230,6 +246,7 @@ function BrandingSettings() {
       const resetOverrides = Object.fromEntries(THEME_OVERRIDE_KEYS.map((k) => [k, '']));
       const updates = {
         ...resetOverrides,
+        ...FONT_DEFAULTS,
         ...preset.values,
         'branding.theme.active': preset.id,
         'branding.theme.mode': 'preset',
@@ -244,6 +261,7 @@ function BrandingSettings() {
     } catch (error: any) {
       setSettings(previousSettings);
       setMessage(`❌ Theme konnte nicht angewendet werden: ${error?.message || 'unbekannter Fehler'}`);
+      await refreshVersions();
     } finally {
       setSaving(false);
     }
@@ -292,6 +310,7 @@ function BrandingSettings() {
               activeId={(settings['branding.theme.active'] || '').trim()}
               onApply={applyThemePreset}
               saving={saving}
+              liveSettings={settings}
             />
           </div>
         )}

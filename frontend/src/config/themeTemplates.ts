@@ -241,9 +241,13 @@ export const TOP_THEME_TEMPLATES: ThemeTemplate[] = [
 ];
 
 /**
- * Merges stored (DB) presets with the built-in templates, field-wise: an old/incomplete
- * DB preset (e.g. pre-overhaul JSON missing newer fields) no longer wholesale-replaces the
- * built-in — it only overrides the fields it actually has, so installs self-heal automatically.
+ * Merges stored (DB) presets with the built-in templates, field-wise. For a stored entry
+ * whose id matches a built-in, the SHIPPED definition always wins for any field it defines -
+ * a stored copy only fills in fields the built-in doesn't have. This is a one-way heal, not a
+ * customization point: otherwise stale pre-fix colors left over from an older app version
+ * (e.g. before a WCAG-contrast correction) would keep shadowing the corrected built-in
+ * default forever. A genuinely custom preset (an id with no built-in match) passes through
+ * unchanged.
  */
 export function mergePresetsWithBuiltins(storedPresets: any[]): ThemeTemplate[] {
   const byId = new Map<string, ThemeTemplate>();
@@ -253,7 +257,7 @@ export function mergePresetsWithBuiltins(storedPresets: any[]): ThemeTemplate[] 
     if (!id) return;
     const builtin = byId.get(id);
     byId.set(id, builtin
-      ? { ...builtin, ...preset, values: { ...(builtin.values || {}), ...(preset.values || {}) } }
+      ? { ...preset, ...builtin, values: { ...(preset.values || {}), ...(builtin.values || {}) } }
       : preset);
   });
 
