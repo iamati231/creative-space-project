@@ -25,6 +25,8 @@
   --cta-text-dark: #ffffff;
   --focus-ring-light: var(--primary-color-light);
   --focus-ring-dark: var(--primary-color-dark);
+  --border-light: #e2e8f0;
+  --border-dark: color-mix(in srgb, var(--brand-bg-dark) 60%, var(--brand-text-dark));
 
   /* Active values – CSS controls which variant is used; JS never sets these inline */
   --primary-color:   var(--primary-color-light);
@@ -70,7 +72,7 @@
   --card-bg: var(--brand-surface-light);
   --text-color: var(--brand-text-light);
   --text-muted: color-mix(in srgb, var(--brand-text-light) 70%, #94a3b8);
-  --border-color: #e2e8f0;
+  --border-color: var(--border-light);
   --primary-color:   var(--primary-color-light);
   --secondary-color: var(--secondary-color-light);
   --accent-color:    var(--accent-color-light);
@@ -87,7 +89,7 @@
   --card-bg: var(--brand-surface-dark);
   --text-color: var(--brand-text-dark);
   --text-muted: color-mix(in srgb, var(--brand-text-dark) 60%, var(--brand-bg-dark));
-  --border-color: color-mix(in srgb, var(--brand-bg-dark) 60%, var(--brand-text-dark));
+  --border-color: var(--border-dark);
   --dark-color: #f1f5f9;
   --light-color: #0f172a;
   --shadow-sm: 0 2px 8px rgba(0,0,0,0.3);

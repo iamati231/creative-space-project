@@ -164,12 +164,23 @@ export const LEGACY_THEME_ID_MAP: Record<string, string> = {
   'calm-mint-rose': 'forest',
 };
 
+/** Every field a built-in template may legitimately carry in `values` - derived from the
+ *  templates themselves so it never drifts out of sync with them. A stored (DB) preset's
+ *  `values` are filtered through this before merging, so an old/foreign key some installation
+ *  happens to have stored under a preset id - `branding.colorMode`, a retired functional color
+ *  override, or any other unrelated setting - can never ride along (Issue #22 review point #6:
+ *  a theme switch must never change color mode or overwrite unrelated settings). */
+const ALLOWED_PRESET_VALUE_KEYS: Set<string> = new Set(
+  TOP_THEME_TEMPLATES.flatMap((t) => Object.keys(t.values))
+);
+
 /**
  * Merges stored (DB) presets with the built-in templates, field-wise. For a stored entry
  * whose id matches a built-in, the SHIPPED definition always wins for any field it defines -
- * a stored copy only fills in fields the built-in doesn't have. This is a one-way heal, not a
- * customization point: otherwise stale pre-fix colors left over from an older app version
- * would keep shadowing the corrected built-in default forever.
+ * a stored copy only fills in fields the built-in doesn't have, and only among the allowed
+ * preset-value keys above. This is a one-way heal, not a customization point: otherwise stale
+ * pre-fix colors left over from an older app version would keep shadowing the corrected
+ * built-in default forever.
  *
  * A stored entry whose id has NO built-in match is dropped, never passed through - Issue #22
  * requires exactly 5 selectable presets, always, regardless of what old/duplicate/extra preset
@@ -187,8 +198,34 @@ export function mergePresetsWithBuiltins(storedPresets: any[]): ThemeTemplate[] 
 
   return TOP_THEME_TEMPLATES.map((builtin) => {
     const stored = storedById.get(builtin.id);
-    return stored
-      ? { ...stored, ...builtin, values: { ...(stored.values || {}), ...(builtin.values || {}) } }
-      : builtin;
+    if (!stored) return builtin;
+    const allowedStoredValues = Object.fromEntries(
+      Object.entries(stored.values || {}).filter(([key]) => ALLOWED_PRESET_VALUE_KEYS.has(key))
+    );
+    return { ...stored, ...builtin, values: { ...allowedStoredValues, ...(builtin.values || {}) } };
   });
+}
+
+/**
+ * Resolves the active preset's own values via the merge above - never a hardcoded duplicate
+ * default or a raw, unmerged read of branding.theme.presets. Shared by the runtime
+ * (ThemeContext), the admin Live Preview and BrandingSettings so an unknown/legacy active id
+ * resolves the SAME way everywhere: it safely falls back to the first built-in (Classic Indigo)
+ * as a base to fill gaps, rather than returning {} or exposing a 6th selectable preset. Actual
+ * saved branding.* values always win over this fallback wherever the caller layers them on top.
+ */
+export function resolveActivePresetValues(brandingData: Record<string, string | undefined>): Record<string, string> {
+  const active = String(brandingData?.['branding.theme.active'] || 'classic').trim();
+  const rawPresets = String(brandingData?.['branding.theme.presets'] || '').trim();
+  let stored: any[] = [];
+  if (rawPresets) {
+    try {
+      const parsed = JSON.parse(rawPresets);
+      if (Array.isArray(parsed)) stored = parsed;
+    } catch {}
+  }
+
+  const merged = mergePresetsWithBuiltins(stored);
+  const preset = merged.find((p) => String(p?.id || '').trim() === active);
+  return (preset || merged[0])?.values || {};
 }

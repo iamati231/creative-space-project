@@ -10,7 +10,6 @@ import {
   resolveCtaFill,
   resolvePalette,
   deriveTextMuted,
-  deriveBorder,
   MIN_CONTRAST_TEXT,
   MIN_CONTRAST_UI,
   FONT_DEFAULTS,
@@ -205,12 +204,10 @@ describe.each(TOP_THEME_TEMPLATES)('preset: $id', (preset) => {
   test('footer (always on the resolved dark background) passes at every opacity tier used', () => {
     const bg = palette.dark.background;
     expect(contrastRatio('#ffffff', bg)).toBeGreaterThanOrEqual(MIN_CONTRAST_TEXT);
+    // Every footer text tier (including the former 40%-opacity fine-print tier,
+    // bumped to 60% - see Issue #22 review point #9) is normal body text and must
+    // clear the real 4.5:1 text minimum, not just the 3:1 UI minimum.
     expect(contrastRatio(mixHex('#ffffff', 60, bg), bg)).toBeGreaterThanOrEqual(MIN_CONTRAST_TEXT);
-    // 40%-opacity white is inherently a faint/tertiary tier (fine print, not body
-    // text): mixing 40% white into ANY background tops out around 3.8:1 against
-    // that same background, so it can never clear the 4.5:1 text minimum — hold
-    // it to the UI minimum instead, which it clears with margin on every preset.
-    expect(contrastRatio(mixHex('#ffffff', 40, bg), bg)).toBeGreaterThanOrEqual(MIN_CONTRAST_UI);
   });
 
   describe.each(['light', 'dark'])('%s mode', (mode) => {
@@ -244,11 +241,15 @@ describe.each(TOP_THEME_TEMPLATES)('preset: $id', (preset) => {
       stops.forEach((s) => expect(contrastRatio(p.ctaText, s)).toBeGreaterThanOrEqual(MIN_CONTRAST_TEXT));
     });
 
-    test('border (dark mode only; light is a fixed design-system gray) is distinguishable from its surroundings', () => {
-      if (mode === 'light') return;
+    test('border is distinguishable from both background and surface', () => {
       const p = palette[mode];
-      const border = deriveBorder(mode, p.background, p.text);
-      expect(contrastRatio(border, p.background)).toBeGreaterThanOrEqual(MIN_CONTRAST_UI);
+      expect(contrastRatio(p.border, p.background)).toBeGreaterThanOrEqual(MIN_CONTRAST_UI);
+      expect(contrastRatio(p.border, p.surface)).toBeGreaterThanOrEqual(MIN_CONTRAST_UI);
+    });
+
+    test('link passes against surface too', () => {
+      const p = palette[mode];
+      expect(contrastRatio(p.link, p.surface)).toBeGreaterThanOrEqual(MIN_CONTRAST_TEXT);
     });
 
     test('decorative brand colors (gradient-clipped stat/icon text) read against background and surface', () => {

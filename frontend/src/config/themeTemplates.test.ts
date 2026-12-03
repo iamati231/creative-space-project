@@ -34,19 +34,20 @@ describe('mergePresetsWithBuiltins', () => {
     expect(merged.map((p) => p.id)).toEqual(TOP_THEME_TEMPLATES.map((p) => p.id));
   });
 
-  test('a stored field the built-in does not define is still preserved (forward-compat)', () => {
+  test('a stored field outside the built-in value keys is dropped, never passed through (Issue #22 point #6)', () => {
     const builtin = TOP_THEME_TEMPLATES.find((p) => p.id === 'classic')!;
     const stored = {
       id: 'classic',
       label: builtin.label,
       description: builtin.description,
-      values: { 'branding.someNewOverride': '#abcdef' },
+      values: { 'branding.someNewOverride': '#abcdef', 'branding.colorMode': 'dark' },
     };
 
     const merged = mergePresetsWithBuiltins([stored]);
     const result = merged.find((p) => p.id === 'classic')!;
 
-    expect(result.values['branding.someNewOverride']).toBe('#abcdef');
+    expect(result.values['branding.someNewOverride']).toBeUndefined();
+    expect(result.values['branding.colorMode']).toBeUndefined();
     expect(result.values['branding.primaryColor']).toBe(builtin.values['branding.primaryColor']);
   });
 });

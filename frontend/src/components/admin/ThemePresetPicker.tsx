@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { resolvePalette, deriveTextMuted, deriveBorder } from '../../utils/themePalette';
+import { resolvePalette, deriveTextMuted } from '../../utils/themePalette';
 import './ThemePresetPicker.css';
 
 export type ThemePreset = {
@@ -57,7 +57,7 @@ function ThemePresetCard({ preset, isActive, onApply, saving, values }: {
   const palette = resolvePalette(values || {});
   const p = palette[mode];
   const textMuted = deriveTextMuted(mode, p.text, p.background);
-  const border = deriveBorder(mode, p.background, p.text);
+  const border = p.border;
   const fontName = (values?.['branding.fontHeading'] || 'Sans-Serif').split(',')[0].trim();
 
   return (

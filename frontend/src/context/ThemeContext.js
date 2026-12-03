@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
-import { resolvePalette, applyPaletteVars, resolveThemeStyle } from '../utils/themePalette';
-import { mergePresetsWithBuiltins } from '../config/themeTemplates';
+import { resolvePalette, applyPaletteVars, resolveThemeStyle, normalizeSectionSpacing, ensureGoogleFontLoaded } from '../utils/themePalette';
+import { resolveActivePresetValues } from '../config/themeTemplates';
 
 const ThemeContext = createContext({
   branding: null,
@@ -182,53 +182,8 @@ export function ThemeProvider({ children }) {
   );
 }
 
-function normalizeSectionSpacing(value) {
-  const normalized = String(value || '').trim();
-  if (!normalized || normalized === '100px') return 'var(--section-spacing)';
-  return normalized;
-}
-
-// Resolves the active preset's own values via the SAME merge function BrandingSettings/
-// LivePreview/ThemePresetPicker use - never a hardcoded duplicate default or a raw,
-// unmerged read of branding.theme.presets (that was a parallel register that could drift
-// from the canonical 5-theme catalog in themeTemplates.ts). An unknown/legacy active id
-// safely falls back to the first built-in (Classic Indigo) rather than returning {}.
-function resolveActivePresetValues(brandingData) {
-  const active = String(brandingData?.['branding.theme.active'] || 'classic').trim();
-  const rawPresets = String(brandingData?.['branding.theme.presets'] || '').trim();
-  let stored = [];
-  if (rawPresets) {
-    try {
-      const parsed = JSON.parse(rawPresets);
-      if (Array.isArray(parsed)) stored = parsed;
-    } catch {}
-  }
-
-  const merged = mergePresetsWithBuiltins(stored);
-  const preset = merged.find((p) => String(p?.id || '').trim() === active);
-  return (preset || merged[0])?.values || {};
-}
-
 export function useTheme() {
   return useContext(ThemeContext);
-}
-
-function ensureGoogleFontLoaded(fontStack) {
-  if (!fontStack) return;
-  const firstFont = fontStack.split(',')[0]?.trim().replace(/^['"]|['"]$/g, '');
-  if (!firstFont) return;
-
-  const googleFonts = ['Inter', 'Poppins', 'Montserrat', 'Roboto', 'Open Sans', 'Lato', 'Nunito', 'Playfair Display', 'Merriweather', 'Source Sans 3', 'Rubik', 'DM Sans', 'Work Sans', 'Raleway', 'Fira Sans', 'Oswald'];
-  if (!googleFonts.includes(firstFont)) return;
-
-  const id = `google-font-${firstFont.toLowerCase().replace(/\s+/g, '-')}`;
-  if (document.getElementById(id)) return;
-
-  const link = document.createElement('link');
-  link.id = id;
-  link.rel = 'stylesheet';
-  link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(firstFont).replace(/%20/g, '+')}:wght@300;400;500;600;700&display=swap`;
-  document.head.appendChild(link);
 }
 
 /** Sets data-theme on the document root based on the saved colorMode setting. */

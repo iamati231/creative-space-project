@@ -21,6 +21,7 @@ export type ColorRole = {
   ctaBackground: string;
   ctaText: string;
   focusRing: string;
+  border: string;
 };
 
 export type ModePalette = BrandColors & ColorRole;
@@ -294,11 +295,16 @@ export function deriveTextMuted(mode: 'light' | 'dark', text: string, background
   return mode === 'light' ? mixHex(text, 70, '#94a3b8') : mixHex(text, 60, background);
 }
 
-export function deriveBorder(mode: 'light' | 'dark', background: string, text: string): string {
-  // 70/30 (the original hand-authored #0f172a/#1e293b-era ratio) caps out around 2.6:1
-  // against a realistically dark background — mathematically short of the 3:1 UI
-  // minimum regardless of preset. 60/40 clears it with margin on every preset.
-  return mode === 'light' ? '#e2e8f0' : mixHex(background, 60, text);
+/**
+ * Validated against BOTH background and surface (a fixed light-mode gray or a
+ * background-only dark-mode mix previously passed bg but not surface - see Issue
+ * #22 review point #8). Seeded from a background/text mix so the border stays on
+ * the preset's own hue instead of a generic gray, then adjusted until it clears
+ * MIN_CONTRAST_UI against both surfaces.
+ */
+export function deriveBorder(mode: 'light' | 'dark', background: string, surface: string, text: string): string {
+  const seed = mode === 'light' ? mixHex(background, 72, text) : mixHex(background, 60, text);
+  return adjustForContrastAgainstAll([background, surface], seed, MIN_CONTRAST_UI, 'auto');
 }
 
 // ── Full palette resolution ──────────────────────────────────────────────────
@@ -369,9 +375,9 @@ export function resolvePalette(values: SettingsValues): ResolvedPalette {
     accent: overrideOrNull(values, 'branding.accentColorDark') ?? adjustForContrast(rawAccent, dark.background, MIN_CONTRAST_TEXT, 'auto'),
   };
 
-  // ── link — defaults to primary, validated independently against background ──
-  const lightLink = overrideOrNull(values, 'branding.linkColor') ?? adjustForContrast(lightBrand.primary, light.background, MIN_CONTRAST_TEXT, 'auto');
-  const darkLink = overrideOrNull(values, 'branding.linkColorDark') ?? adjustForContrast(darkBrand.primary, dark.background, MIN_CONTRAST_TEXT, 'auto');
+  // ── link — defaults to primary, validated against BOTH background and surface ──
+  const lightLink = overrideOrNull(values, 'branding.linkColor') ?? adjustForContrastAgainstAll([light.background, light.surface], lightBrand.primary, MIN_CONTRAST_TEXT, 'auto');
+  const darkLink = overrideOrNull(values, 'branding.linkColorDark') ?? adjustForContrastAgainstAll([dark.background, dark.surface], darkBrand.primary, MIN_CONTRAST_TEXT, 'auto');
 
   // ── CTA fill — gradient-aware, validated across every sampled point ─────────
   const lightCtaOverrideBg = overrideOrNull(values, 'branding.ctaBackgroundColor');
@@ -399,10 +405,48 @@ export function resolvePalette(values: SettingsValues): ResolvedPalette {
     overrideOrNull(values, 'branding.focusRingColorDark') ??
     adjustForContrastAgainstAll([dark.background, dark.surface], darkBrand.primary, MIN_CONTRAST_UI, 'auto');
 
+  const lightBorder = deriveBorder('light', light.background, light.surface, light.text);
+  const darkBorder = deriveBorder('dark', dark.background, dark.surface, dark.text);
+
   return {
-    light: { ...light, ...lightBrand, link: lightLink, ...lightCta, focusRing: lightFocusRing },
-    dark: { ...dark, ...darkBrand, link: darkLink, ...darkCta, focusRing: darkFocusRing },
+    light: { ...light, ...lightBrand, link: lightLink, ...lightCta, focusRing: lightFocusRing, border: lightBorder },
+    dark: { ...dark, ...darkBrand, link: darkLink, ...darkCta, focusRing: darkFocusRing, border: darkBorder },
   };
+}
+
+/** `branding.aboutSpacing`/servicesSpacing/etc. are seeded with the literal placeholder
+ *  "100px" (same as the CSS default) when never customized - treat that as "no override,
+ *  keep tracking --section-spacing" instead of pinning the section to 100px forever,
+ *  which would silently stop following layoutVariant changes. Shared by the runtime and
+ *  Live Preview so both resolve a not-yet-customized section spacing identically. */
+export function normalizeSectionSpacing(value: string | undefined): string {
+  const normalized = String(value || '').trim();
+  if (!normalized || normalized === '100px') return 'var(--section-spacing)';
+  return normalized;
+}
+
+const GOOGLE_FONTS = [
+  'Inter', 'Poppins', 'Montserrat', 'Roboto', 'Open Sans', 'Lato', 'Nunito', 'Playfair Display',
+  'Merriweather', 'Source Sans 3', 'Rubik', 'DM Sans', 'Work Sans', 'Raleway', 'Fira Sans', 'Oswald',
+];
+
+/** Injects a Google Fonts `<link>` into the given document (defaults to the real `document`,
+ *  pass `iframe.contentDocument` for Live Preview) so a not-yet-saved font pick actually
+ *  renders instead of silently falling back to the browser default (Issue #22 review point
+ *  #12) - each target document tracks its own already-loaded fonts independently. */
+export function ensureGoogleFontLoaded(fontStack: string | undefined, targetDoc: Document | null = typeof document !== 'undefined' ? document : null): void {
+  if (!fontStack || !targetDoc) return;
+  const firstFont = fontStack.split(',')[0]?.trim().replace(/^['"]|['"]$/g, '');
+  if (!firstFont || !GOOGLE_FONTS.includes(firstFont)) return;
+
+  const id = `google-font-${firstFont.toLowerCase().replace(/\s+/g, '-')}`;
+  if (targetDoc.getElementById(id)) return;
+
+  const link = targetDoc.createElement('link');
+  link.id = id;
+  link.rel = 'stylesheet';
+  link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(firstFont).replace(/%20/g, '+')}:wght@300;400;500;600;700&display=swap`;
+  targetDoc.head.appendChild(link);
 }
 
 export function applyPaletteVars(setVar: (name: string, value: string) => void, palette: ResolvedPalette): void {
@@ -418,5 +462,6 @@ export function applyPaletteVars(setVar: (name: string, value: string) => void, 
     setVar(`--cta-background-${mode}`, p.ctaBackground);
     setVar(`--cta-text-${mode}`, p.ctaText);
     setVar(`--focus-ring-${mode}`, p.focusRing);
+    setVar(`--border-${mode}`, p.border);
   });
 }
