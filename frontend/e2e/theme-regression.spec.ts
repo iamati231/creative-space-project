@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import { test, expect, Page } from '@playwright/test';
 
@@ -114,6 +115,11 @@ test.describe('Theme catalog regression (Issue #22)', () => {
   // closed") concentrated in the later tests of this sequence even after retries, which
   // points at memory/listener accumulation in one long-lived page over many navigations.
   test.beforeAll(async ({ browser }) => {
+    // The `browser` fixture applies this describe block's `test.use({ storageState })`
+    // to its own newPage() too, so without a file to read yet, logging in to CREATE that
+    // file would itself fail with ENOENT. An empty placeholder (= no cookies/localStorage,
+    // same as a fresh session) unblocks it; the real login below overwrites it.
+    fs.writeFileSync(AUTH_STATE_PATH, JSON.stringify({ cookies: [], origins: [] }));
     const setupPage = await browser.newPage();
     await login(setupPage);
     await setupPage.context().storageState({ path: AUTH_STATE_PATH });
