@@ -77,12 +77,16 @@ jobs:
       # CI-only values: this .env never leaves the runner and is discarded with it.
       - name: Create CI .env for docker-compose
         run: |
-          cat <<'EOF' > .env
+          # JwtUtil base64-decodes this value and uses the raw bytes as an HMAC
+          # key (see JwtUtil.java), so it must be valid Base64 decoding to >=32
+          # bytes - a plain hyphenated string isn't valid Base64 and fails here.
+          JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
+          cat <<EOF > .env
           DB_NAME=creative_space_ci
           DB_USER=postgres
           DB_PASSWORD=postgres
           CORS_ORIGINS=http://localhost:3000
-          JWT_SECRET=ci-only-jwt-secret-0123456789abcdef
+          JWT_SECRET=$JWT_SECRET
           JWT_EXPIRATION=3600000
           ADMIN_USERNAME=e2e-ci-admin
           ADMIN_EMAIL=e2e-ci-admin@example.invalid
