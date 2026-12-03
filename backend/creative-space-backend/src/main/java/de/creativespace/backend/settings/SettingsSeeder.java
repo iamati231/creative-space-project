@@ -5,6 +5,8 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 
 /**
  * Legt Default-Settings beim Start an, sofern sie noch nicht in der DB existieren.
@@ -22,11 +24,13 @@ public class SettingsSeeder implements CommandLineRunner {
     }
 
     /**
-     * Aktuelle Migrationsnummer für {@link #migrateThemeDefaults()}. Hochzählen, wenn ein neuer
-     * Eintrag zu THEME_COLOR_FIXES hinzukommt, damit bereits migrierte Installationen den neuen
-     * Fix trotzdem einmalig anwenden.
+     * Aktuelle Migrationsnummer für {@link #migrateThemeDefaults()}. Hochzählen, wenn eine neue,
+     * versionierte Migrationsstufe hinzukommt, damit bereits (teilweise) migrierte Installationen
+     * die neue Stufe trotzdem einmalig anwenden. Jede Stufe ist über ihr eigenes {@code if (version < N)}
+     * einzeln gated, sodass ein Upgrade von JEDER älteren Version (inkl. 0, vor Issue #20) in einem
+     * einzigen run() alle noch ausstehenden Stufen der Reihe nach anwendet.
      */
-    private static final int CURRENT_THEME_MIGRATION_VERSION = 1;
+    private static final int CURRENT_THEME_MIGRATION_VERSION = 2;
 
     /** Ein per Issue #20 korrigierter Preset-Default (alter Wert vor der Kontrastkorrektur → neuer Wert). */
     private record ColorFix(String presetId, String settingKey, String oldDefault, String newDefault) {}
@@ -44,6 +48,66 @@ public class SettingsSeeder implements CommandLineRunner {
             new ColorFix("forest",             "branding.secondaryColor", "#22C55E", "#1CA34E")
     );
 
+    /** The 6 base color roles of a theme, light values only. */
+    private record RoleDefaults(String primary, String secondary, String accent,
+                                 String background, String surface, String text) {}
+
+    /** Maps a role to its light/dark setting keys, for iterating RoleDefaults generically. */
+    private record RoleMapping(String lightKey, String darkKey, Function<RoleDefaults, String> accessor) {}
+
+    private static final List<RoleMapping> THEME_ROLES = List.of(
+            new RoleMapping("branding.primaryColor",    "branding.primaryColorDark",    RoleDefaults::primary),
+            new RoleMapping("branding.secondaryColor",  "branding.secondaryColorDark",  RoleDefaults::secondary),
+            new RoleMapping("branding.accentColor",     "branding.accentColorDark",     RoleDefaults::accent),
+            new RoleMapping("branding.backgroundColor", "branding.backgroundColorDark", RoleDefaults::background),
+            new RoleMapping("branding.surfaceColor",    "branding.surfaceColorDark",    RoleDefaults::surface),
+            new RoleMapping("branding.textColor",       "branding.textColorDark",       RoleDefaults::text)
+    );
+
+    // Shipped light-color defaults of the 13 former preset ids (Issue #20 state, i.e. AFTER the
+    // THEME_COLOR_FIXES above) - the reference migrateThemeCatalogV2() uses to detect "this role
+    // was never customized". Mirrors the old TOP_THEME_TEMPLATES content frontend-side verbatim.
+    private static final Map<String, RoleDefaults> LEGACY_THEME_DEFAULTS = Map.ofEntries(
+            Map.entry("classic",            new RoleDefaults("#6366F1", "#8B5CF6", "#EC4899", "#F8FAFC", "#FFFFFF", "#0F172A")),
+            Map.entry("tech-blue-magenta",   new RoleDefaults("#0A2540", "#009AB9", "#FF007F", "#F8FAFC", "#EEF4FF", "#0A2540")),
+            Map.entry("minimal-black-red",   new RoleDefaults("#000000", "#1A1A1A", "#E63946", "#FFFFFF", "#F5F5F5", "#000000")),
+            Map.entry("navy-beige-orange",   new RoleDefaults("#002B5B", "#1A4A8A", "#F2A900", "#FAF8F5", "#F4E1D2", "#002B5B")),
+            Map.entry("conversion-classic",  new RoleDefaults("#002B5B", "#1A3A70", "#FF6B35", "#FAF9F6", "#FFFFFF", "#0F172A")),
+            Map.entry("neon-energy",         new RoleDefaults("#4A00E0", "#8B00FF", "#FF007F", "#0D0D0D", "#1A0A2E", "#F5F5F5")),
+            Map.entry("pastel-turquoise",    new RoleDefaults("#1A9E9E", "#2EA297", "#FF69B4", "#FFFCF5", "#F0FFFE", "#1A3A3A")),
+            Map.entry("fresh-peach-forest",  new RoleDefaults("#013220", "#1CA34E", "#FFA500", "#FFF8F2", "#F0FFF4", "#1A2B1A")),
+            Map.entry("calm-mint-rose",      new RoleDefaults("#2D7D56", "#63967D", "#FF9AAB", "#F0FFF8", "#FFF0F5", "#1A3A2A")),
+            Map.entry("ocean",               new RoleDefaults("#0D99D8", "#12A191", "#22C55E", "#F8FAFC", "#FFFFFF", "#0F172A")),
+            Map.entry("sunset",              new RoleDefaults("#E66A14", "#EF4444", "#F59E0B", "#F8FAFC", "#FFFFFF", "#0F172A")),
+            Map.entry("forest",              new RoleDefaults("#16A34A", "#1CA34E", "#84CC16", "#F8FAFC", "#FFFFFF", "#0F172A")),
+            Map.entry("minimal",             new RoleDefaults("#334155", "#64748B", "#0EA5E9", "#F8FAFC", "#FFFFFF", "#0F172A"))
+    );
+
+    /** The 5 canonical Issue #22 themes - light and dark defaults. Mirrors frontend themeTemplates.ts. */
+    private static final Map<String, RoleDefaults> NEW_THEME_LIGHT = Map.of(
+            "classic", new RoleDefaults("#4338CA", "#7C3AED", "#DB2777", "#F8FAFC", "#FFFFFF", "#0F172A"),
+            "ocean",   new RoleDefaults("#075985", "#0F766E", "#0891B2", "#F0F7FA", "#FFFFFF", "#102A43"),
+            "minimal", new RoleDefaults("#18181B", "#71717A", "#B91C1C", "#FAFAFA", "#FFFFFF", "#18181B"),
+            "sunset",  new RoleDefaults("#9A3412", "#A16207", "#B45309", "#FAF6EF", "#F1E7DA", "#35251D"),
+            "forest",  new RoleDefaults("#166534", "#4D7C0F", "#A16207", "#F2F7F1", "#FFFFFF", "#18352A")
+    );
+    private static final Map<String, RoleDefaults> NEW_THEME_DARK = Map.of(
+            "classic", new RoleDefaults("#A5B4FC", "#C4B5FD", "#F472B6", "#111326", "#20233A", "#F1F5F9"),
+            "ocean",   new RoleDefaults("#7DD3FC", "#5EEAD4", "#22D3EE", "#081C29", "#122D3C", "#E0F2FE"),
+            "minimal", new RoleDefaults("#E4E4E7", "#A1A1AA", "#F87171", "#101012", "#222225", "#FAFAFA"),
+            "sunset",  new RoleDefaults("#FDBA74", "#E7C49A", "#FB923C", "#211710", "#35261D", "#F5E9DA"),
+            "forest",  new RoleDefaults("#86EFAC", "#BEF264", "#FCD34D", "#101E17", "#1D3025", "#EDF7EC")
+    );
+
+    /** Old preset id -> one of the 5 canonical ids that replaces it. Mirrors frontend LEGACY_THEME_ID_MAP. */
+    private static final Map<String, String> LEGACY_THEME_ID_MAP = Map.ofEntries(
+            Map.entry("classic", "classic"), Map.entry("neon-energy", "classic"),
+            Map.entry("ocean", "ocean"), Map.entry("tech-blue-magenta", "ocean"), Map.entry("pastel-turquoise", "ocean"),
+            Map.entry("minimal", "minimal"), Map.entry("minimal-black-red", "minimal"),
+            Map.entry("sunset", "sunset"), Map.entry("navy-beige-orange", "sunset"), Map.entry("conversion-classic", "sunset"),
+            Map.entry("forest", "forest"), Map.entry("fresh-peach-forest", "forest"), Map.entry("calm-mint-rose", "forest")
+    );
+
     @Override
     public void run(String... args) {
         seedMail();
@@ -57,12 +121,9 @@ public class SettingsSeeder implements CommandLineRunner {
     }
 
     /**
-     * Einmalige, idempotente Korrektur für bereits aktive Installationen: Issue #20 hat die
-     * Default-Farben einiger Presets angepasst (WCAG-Kontrast). Für das aktuell aktive Preset wird
-     * pro betroffenem Key geprüft, ob der gespeicherte Wert noch exakt dem ALTEN Default entspricht
-     * (= nie vom Benutzer angepasst) - nur dann wird er auf den neuen Default aktualisiert. Weicht er
-     * ab, ist es eine echte Benutzeranpassung und bleibt unverändert. Gate über
-     * system.theme.migrationVersion macht wiederholte Läufe wirkungslos.
+     * Runs every still-outstanding, versioned theme migration step exactly once, in order, gated
+     * by system.theme.migrationVersion - so an installation upgrading from ANY older version
+     * (fresh, V1-only, or pre-Issue-#20) applies exactly the steps it's missing in one pass.
      */
     // Package-private (not private) so SettingsSeederTest can exercise it directly.
     void migrateThemeDefaults() {
@@ -76,6 +137,23 @@ public class SettingsSeeder implements CommandLineRunner {
             return;
         }
 
+        if (version < 1) {
+            migrateThemeDefaultsV1();
+        }
+        if (version < 2) {
+            migrateThemeCatalogV2();
+        }
+        settingsService.set("system.theme.migrationVersion", String.valueOf(CURRENT_THEME_MIGRATION_VERSION));
+    }
+
+    /**
+     * Einmalige, idempotente Korrektur für bereits aktive Installationen: Issue #20 hat die
+     * Default-Farben einiger Presets angepasst (WCAG-Kontrast). Für das aktuell aktive Preset wird
+     * pro betroffenem Key geprüft, ob der gespeicherte Wert noch exakt dem ALTEN Default entspricht
+     * (= nie vom Benutzer angepasst) - nur dann wird er auf den neuen Default aktualisiert. Weicht er
+     * ab, ist es eine echte Benutzeranpassung und bleibt unverändert.
+     */
+    private void migrateThemeDefaultsV1() {
         String activePreset = settingsService.get("branding.theme.active", "classic");
         for (ColorFix fix : THEME_COLOR_FIXES) {
             if (!fix.presetId().equals(activePreset)) continue;
@@ -84,7 +162,39 @@ public class SettingsSeeder implements CommandLineRunner {
                 settingsService.set(fix.settingKey(), fix.newDefault());
             }
         }
-        settingsService.set("system.theme.migrationVersion", String.valueOf(CURRENT_THEME_MIGRATION_VERSION));
+    }
+
+    /**
+     * Issue #22: collapses the 13 legacy preset ids into the 5 canonical ones. Always remaps the
+     * active preset id (so the Theme Picker never has to resolve an id that no longer exists),
+     * and independently per color role, upgrades that role's value to the new theme's default
+     * (light AND the newly-introduced dark override) ONLY when it still matches the exact old
+     * shipped default for the role's ORIGINAL legacy id. A role that was genuinely customized -
+     * or an active id that was never one of the 13 built-ins (a real custom preset) - is left
+     * completely untouched; there is nothing safe to migrate it to.
+     */
+    private void migrateThemeCatalogV2() {
+        String oldActiveId = settingsService.get("branding.theme.active", "classic").trim();
+        String newActiveId = LEGACY_THEME_ID_MAP.getOrDefault(oldActiveId, oldActiveId);
+        if (!newActiveId.equals(oldActiveId)) {
+            settingsService.set("branding.theme.active", newActiveId);
+        }
+
+        RoleDefaults oldDefaults = LEGACY_THEME_DEFAULTS.get(oldActiveId);
+        RoleDefaults newLight = NEW_THEME_LIGHT.get(newActiveId);
+        RoleDefaults newDark = NEW_THEME_DARK.get(newActiveId);
+        if (oldDefaults == null || newLight == null || newDark == null) {
+            return; // unknown/custom active id - nothing to compare against, leave all colors untouched
+        }
+
+        for (RoleMapping role : THEME_ROLES) {
+            String oldDefaultValue = role.accessor().apply(oldDefaults);
+            String current = settingsService.getOrNull(role.lightKey());
+            if (oldDefaultValue.equalsIgnoreCase(current)) {
+                settingsService.set(role.lightKey(), role.accessor().apply(newLight));
+                settingsService.set(role.darkKey(), role.accessor().apply(newDark));
+            }
+        }
     }
 
     // ── MAIL ────────────────────────────────────────────────────────────────────
@@ -141,29 +251,36 @@ public class SettingsSeeder implements CommandLineRunner {
         // Theme-Presets
         init("branding.theme.mode", "preset", "BRANDING", "Theme-Modus: preset | custom");
         init("branding.theme.active", "classic", "BRANDING", "Aktiv gewähltes Theme-Preset");
-        // The 13 built-in presets live in the frontend's themeTemplates.ts and are merged in
+        // The 5 built-in presets live in the frontend's themeTemplates.ts and are merged in
         // (mergePresetsWithBuiltins) field-wise over whatever is stored here - this key is only
         // a place to persist genuine custom presets an admin creates, never a second built-in
-        // registry to keep in sync by hand (see Issue #20).
+        // registry to keep in sync by hand (see Issue #20 / #22).
         init("branding.theme.presets", "[]", "BRANDING", "Vom Admin angelegte Custom-Presets als JSON (leer = nur eingebaute Presets)");
-        // Farben (CSS Custom Properties)
-        init("branding.primaryColor",     "#6366f1", "BRANDING", "Primärfarbe (Buttons, Links, Highlights)");
-        init("branding.secondaryColor",   "#8b5cf6", "BRANDING", "Sekundärfarbe (Akzente, Hover-Effekte)");
-        init("branding.accentColor",      "#ec4899", "BRANDING", "Akzentfarbe (CTAs, besondere Elemente)");
+        // Farben (CSS Custom Properties) - Classic Indigo (Issue #22), das Default-Theme für
+        // frische Installationen (branding.theme.active = "classic" s.u.).
+        init("branding.primaryColor",     "#4338CA", "BRANDING", "Primärfarbe (Buttons, Links, Highlights)");
+        init("branding.secondaryColor",   "#7C3AED", "BRANDING", "Sekundärfarbe (Akzente, Hover-Effekte)");
+        init("branding.accentColor",      "#DB2777", "BRANDING", "Akzentfarbe (CTAs, besondere Elemente)");
         init("branding.backgroundColor",  "#F8FAFC", "BRANDING", "Hintergrundfarbe");
         init("branding.surfaceColor",     "#FFFFFF", "BRANDING", "Oberflächen-Farbe (Cards, Panels)");
         init("branding.textColor",        "#0F172A", "BRANDING", "Textfarbe");
         init("branding.textMutedColor",   "#475569", "BRANDING", "Gedämpfte Textfarbe (Sekundärtext)");
 
-        // Dark-Mode-Overrides + funktionale Rollen (leer = kein Override, Resolver berechnet den Wert;
-        // siehe themePalette.ts). Niemals mit einem berechneten Default seeden, sonst zählt ein frisch
-        // angelegter Key fälschlich als echter Override.
-        init("branding.primaryColorDark",      "", "BRANDING", "Override: Primärfarbe im Dark Mode (leer = automatisch berechnet)");
-        init("branding.secondaryColorDark",    "", "BRANDING", "Override: Sekundärfarbe im Dark Mode (leer = automatisch berechnet)");
-        init("branding.accentColorDark",       "", "BRANDING", "Override: Akzentfarbe im Dark Mode (leer = automatisch berechnet)");
-        init("branding.backgroundColorDark",   "", "BRANDING", "Override: Hintergrundfarbe im Dark Mode (leer = automatisch berechnet)");
-        init("branding.surfaceColorDark",      "", "BRANDING", "Override: Oberflächenfarbe im Dark Mode (leer = automatisch berechnet)");
-        init("branding.textColorDark",         "", "BRANDING", "Override: Textfarbe im Dark Mode (leer = automatisch berechnet)");
+        // Dark-Mode-Overrides für die 6 Basisfarben: Classic Indigo definiert eine bewusst
+        // gestaltete, eigenständige Dark-Palette (Issue #22) statt sie automatisch aus Light
+        // abzuleiten - diese 6 Werte sind daher (anders als die funktionalen Rollen darunter)
+        // ein echter, beabsichtigter Default, kein Platzhalter.
+        init("branding.primaryColorDark",      "#A5B4FC", "BRANDING", "Override: Primärfarbe im Dark Mode (leer = automatisch berechnet)");
+        init("branding.secondaryColorDark",    "#C4B5FD", "BRANDING", "Override: Sekundärfarbe im Dark Mode (leer = automatisch berechnet)");
+        init("branding.accentColorDark",       "#F472B6", "BRANDING", "Override: Akzentfarbe im Dark Mode (leer = automatisch berechnet)");
+        init("branding.backgroundColorDark",   "#111326", "BRANDING", "Override: Hintergrundfarbe im Dark Mode (leer = automatisch berechnet)");
+        init("branding.surfaceColorDark",      "#20233A", "BRANDING", "Override: Oberflächenfarbe im Dark Mode (leer = automatisch berechnet)");
+        init("branding.textColorDark",         "#F1F5F9", "BRANDING", "Override: Textfarbe im Dark Mode (leer = automatisch berechnet)");
+
+        // Funktionale Rollen (Link/CTA/Fokus) bleiben leer: diese werden bewusst über die
+        // bestehende Theme-Engine aus den Farben oben berechnet (siehe themePalette.ts), nie
+        // hartkodiert - ein berechneter Default hier würde nur sich selbst duplizieren und bei
+        // jeder Resolver-Anpassung stillschweigend veralten.
         init("branding.linkColor",             "", "BRANDING", "Override: Link-Farbe Light Mode (leer = automatisch berechnet)");
         init("branding.linkColorDark",         "", "BRANDING", "Override: Link-Farbe Dark Mode (leer = automatisch berechnet)");
         init("branding.ctaBackgroundColor",    "", "BRANDING", "Override: CTA-Hintergrund Light Mode (leer = automatisch berechnet)");
@@ -175,7 +292,7 @@ public class SettingsSeeder implements CommandLineRunner {
 
         // Typografie
         init("branding.fontFamily",       "Inter, system-ui, sans-serif", "BRANDING", "Haupt-Schriftart");
-        init("branding.fontHeading",      "Poppins, sans-serif",          "BRANDING", "Überschriften-Schriftart");
+        init("branding.fontHeading",      "Inter, system-ui, sans-serif", "BRANDING", "Überschriften-Schriftart");
         init("branding.fontSizeBase",     "16px",                         "BRANDING", "Basis-Schriftgröße (z.B. 16px)");
 
         init("branding.layoutVariant", "comfortable", "BRANDING", "Layout-Variante: comfortable | compact | spacious");
@@ -189,7 +306,7 @@ public class SettingsSeeder implements CommandLineRunner {
         init("branding.containerMaxWidth", "1200px", "BRANDING", "Maximale Container-Breite");
         init("branding.contentGap", "2rem", "BRANDING", "Abstand zwischen Content-Elementen");
         init("branding.cardPadding", "2.5rem", "BRANDING", "Standard Innenabstand für Cards");
-        init("branding.radiusBase", "15px", "BRANDING", "Standard Border-Radius");
+        init("branding.radiusBase", "10px", "BRANDING", "Standard Border-Radius");
         init("branding.shadowStrength", "medium", "BRANDING", "Schattenstärke: soft | medium | strong");
     }
 

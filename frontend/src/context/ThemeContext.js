@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
 import { resolvePalette, applyPaletteVars, resolveThemeStyle } from '../utils/themePalette';
+import { mergePresetsWithBuiltins } from '../config/themeTemplates';
 
 const ThemeContext = createContext({
   branding: null,
@@ -187,35 +188,25 @@ function normalizeSectionSpacing(value) {
   return normalized;
 }
 
+// Resolves the active preset's own values via the SAME merge function BrandingSettings/
+// LivePreview/ThemePresetPicker use - never a hardcoded duplicate default or a raw,
+// unmerged read of branding.theme.presets (that was a parallel register that could drift
+// from the canonical 5-theme catalog in themeTemplates.ts). An unknown/legacy active id
+// safely falls back to the first built-in (Classic Indigo) rather than returning {}.
 function resolveActivePresetValues(brandingData) {
-  const fallbackClassic = {
-    'branding.primaryColor': '#6366F1',
-    'branding.secondaryColor': '#8B5CF6',
-    'branding.accentColor': '#EC4899',
-    'branding.backgroundColor': '#F8FAFC',
-    'branding.surfaceColor': '#FFFFFF',
-    'branding.textColor': '#0F172A',
-    'branding.fontFamily': 'Inter, system-ui, sans-serif',
-    'branding.fontHeading': 'Poppins, sans-serif',
-    'branding.fontSizeBase': '16px',
-    'branding.layoutVariant': 'comfortable',
-    'branding.shadowStrength': 'medium',
-  };
-
   const active = String(brandingData?.['branding.theme.active'] || 'classic').trim();
   const rawPresets = String(brandingData?.['branding.theme.presets'] || '').trim();
-  if (!rawPresets) {
-    return active === 'classic' ? fallbackClassic : {};
+  let stored = [];
+  if (rawPresets) {
+    try {
+      const parsed = JSON.parse(rawPresets);
+      if (Array.isArray(parsed)) stored = parsed;
+    } catch {}
   }
 
-  try {
-    const parsed = JSON.parse(rawPresets);
-    if (!Array.isArray(parsed)) return active === 'classic' ? fallbackClassic : {};
-    const preset = parsed.find((p) => String(p?.id || '').trim() === active);
-    if (preset?.values && typeof preset.values === 'object') return preset.values;
-  } catch {}
-
-  return active === 'classic' ? fallbackClassic : {};
+  const merged = mergePresetsWithBuiltins(stored);
+  const preset = merged.find((p) => String(p?.id || '').trim() === active);
+  return (preset || merged[0])?.values || {};
 }
 
 export function useTheme() {

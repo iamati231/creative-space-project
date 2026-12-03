@@ -57,7 +57,7 @@ export const THEME_OVERRIDE_KEYS = [
  */
 export const FONT_DEFAULTS: Record<string, string> = {
   'branding.fontFamily': 'Inter, system-ui, sans-serif',
-  'branding.fontHeading': 'Poppins, sans-serif',
+  'branding.fontHeading': 'Inter, system-ui, sans-serif',
   'branding.fontSizeBase': '16px',
 };
 const GRADIENT_ANGLE = 135;
