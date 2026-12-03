@@ -10,14 +10,22 @@ type CustomSectionData = {
   button?: { label: string; href: string };
 };
 
-const CustomSection: React.FC<{ section: CustomSectionData }> = ({ section }) => {
+type CustomSectionProps = {
+  section: CustomSectionData;
+  /** Position index in the rendered block order — used to alternate background color. */
+  sectionIndex?: number;
+};
+
+const CustomSection: React.FC<CustomSectionProps> = ({ section, sectionIndex }) => {
   if (!section) return null;
 
   const template = section.template || 'text';
   const heading = typeof section.heading === 'string' ? section.heading.trim() : '';
+  // Even positions → section-alt (bg-color), odd positions → default (card-bg)
+  const altClass = typeof sectionIndex === 'number' && sectionIndex % 2 === 0 ? ' section-alt' : '';
 
   return (
-    <section id={section.id} className="custom-section">
+    <section id={section.id} className={`custom-section${altClass}`}>
       <div className="container">
         <h2 className="section-title">{section.title}</h2>
         <div className="custom-section-body">

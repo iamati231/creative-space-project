@@ -14,9 +14,9 @@ const DEVICES = [
 ];
 
 const CSS_VARS = {
-  'branding.primaryColor': '--primary-color',
-  'branding.secondaryColor': '--secondary-color',
-  'branding.accentColor': '--accent-color',
+  'branding.primaryColor': '--primary-color-light',
+  'branding.secondaryColor': '--secondary-color-light',
+  'branding.accentColor': '--accent-color-light',
   'branding.fontFamily': '--font-family',
   'branding.fontHeading': '--font-heading',
   'branding.fontSizeBase': '--font-size-base',
@@ -72,6 +72,7 @@ function LivePreview() {
   const [saveError, setSaveError] = useState(''); // persists until dismissed or next successful save
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [iframeKey, setIframeKey] = useState(0);
+  const [previewDark, setPreviewDark] = useState(false);
   const pendingRef = useRef<Record<string, string>>({});
 
   useEffect(() => {
@@ -100,10 +101,21 @@ function LivePreview() {
       if (!map['branding.theme.active']) {
         setSettings(prev => ({ ...prev, 'branding.theme.active': 'classic' }));
       }
+      // Sync preview dark state with saved colorMode
+      if (map['branding.colorMode'] === 'dark') setPreviewDark(true);
     } catch (e) {
       console.error(e);
     }
   };
+
+  const applyIframeDarkMode = useCallback((dark: boolean) => {
+    try {
+      const iframe = iframeRef.current as any;
+      if (iframe?.contentDocument) {
+        iframe.contentDocument.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      }
+    } catch {}
+  }, []);
 
   const applyToIframe = useCallback((cssVar, value) => {
     try {
@@ -171,20 +183,37 @@ function LivePreview() {
   };
 
   const applyThemeColorSet = useCallback((nextSettings) => {
-    const bgLight = normalizeHex(nextSettings['branding.backgroundColor'], '#f8fafc');
-    const bgDark = mixHex(bgLight, '#020617', 0.2);
-    const surfaceLight = normalizeHex(nextSettings['branding.surfaceColor'], '#ffffff');
-    const surfaceDark = mixHex(surfaceLight, '#0f172a', 0.22);
-    const textPreferred = normalizeHex(nextSettings['branding.textColor'], '#0f172a');
-    const textLight = ensureReadableText(bgLight, textPreferred);
-    const textDark = ensureReadableText(bgDark, textPreferred);
+    const bgLight      = normalizeHex(nextSettings['branding.backgroundColor'], '#f8fafc');
+    const surfaceLight = normalizeHex(nextSettings['branding.surfaceColor'],     '#ffffff');
+    const textPreferred = normalizeHex(nextSettings['branding.textColor'],       '#0f172a');
+    const textLight    = ensureReadableText(bgLight, textPreferred);
 
-    applyToIframe('--brand-bg-light', bgLight);
-    applyToIframe('--brand-bg-dark', bgDark);
-    applyToIframe('--brand-surface-light', surfaceLight);
-    applyToIframe('--brand-surface-dark', surfaceDark);
-    applyToIframe('--brand-text-light', textLight);
-    applyToIframe('--brand-text-dark', textDark);
+    // Swap principle (matches ThemeContext):
+    // dark bg  = light text color  (brand's dark/neutral tone)
+    // dark text = light bg color   (brand's light/neutral tone)
+    // dark surface: slightly elevated above dark bg (mix toward surfaceLight ~18%)
+    const bgDark      = textLight;
+    const textDark    = bgLight;
+    const surfaceDark = mixHex(textLight, surfaceLight, 0.18); // 82% dark + 18% surface
+
+    // Brand colors — lightened for dark-bg readability
+    const primary   = normalizeHex(nextSettings['branding.primaryColor'],   '#6366f1');
+    const secondary = normalizeHex(nextSettings['branding.secondaryColor'], '#8b5cf6');
+    const accent    = normalizeHex(nextSettings['branding.accentColor'],    '#ec4899');
+
+    applyToIframe('--brand-bg-light',        bgLight);
+    applyToIframe('--brand-bg-dark',         bgDark);
+    applyToIframe('--brand-surface-light',   surfaceLight);
+    applyToIframe('--brand-surface-dark',    surfaceDark);
+    applyToIframe('--brand-text-light',      textLight);
+    applyToIframe('--brand-text-dark',       textDark);
+    // Set -light and -dark variants; CSS theme.css switches --primary-color via data-theme
+    applyToIframe('--primary-color-light',   primary);
+    applyToIframe('--secondary-color-light', secondary);
+    applyToIframe('--accent-color-light',    accent);
+    applyToIframe('--primary-color-dark',    lightenForDarkPreview(primary,   bgDark));
+    applyToIframe('--secondary-color-dark',  lightenForDarkPreview(secondary, bgDark));
+    applyToIframe('--accent-color-dark',     lightenForDarkPreview(accent,    bgDark));
   }, [applyToIframe]);
 
   const applyLayoutTokens = useCallback((layout) => {
@@ -216,11 +245,18 @@ function LivePreview() {
     if (key === 'branding.shadowStrength') {
       applyToIframe('--card-shadow', SHADOW_MAP[value] || SHADOW_MAP.medium);
     }
+    if (key === 'branding.colorMode') {
+      const dark = value === 'dark';
+      setPreviewDark(dark);
+      applyIframeDarkMode(dark);
+    }
   };
 
   const handleIframeLoad = () => {
     setIframeLoaded(true);
     applyThemeColorSet(settings);
+    // Apply color mode (dark/light) to the iframe preview
+    applyIframeDarkMode(previewDark);
     // Apply all current settings to iframe
     Object.entries(settings).forEach(([key, value]) => {
       if (COLOR_KEYS.has(key)) return;
@@ -275,6 +311,40 @@ function LivePreview() {
       setIframeKey(k => k + 1); // Reload iframe to get fresh data
     } catch (e) {
       setSaveError('Fehler beim Speichern – Änderungen sind nur in der Vorschau sichtbar, nicht gespeichert. Bitte erneut versuchen.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const COLOR_PRESET_KEYS = [
+    'branding.primaryColor',
+    'branding.secondaryColor',
+    'branding.accentColor',
+    'branding.backgroundColor',
+    'branding.surfaceColor',
+    'branding.textColor',
+  ];
+
+  /** Resets only the 6 color keys of the active preset — leaves tokens untouched. */
+  const resetPresetColors = async (preset) => {
+    if (!preset?.values) return;
+    setSaving(true);
+    try {
+      const colorUpdates: Record<string, string> = {};
+      COLOR_PRESET_KEYS.forEach(key => {
+        if (preset.values[key]) colorUpdates[key] = preset.values[key];
+      });
+      if (!Object.keys(colorUpdates).length) return;
+      setSettings(prev => ({ ...prev, ...colorUpdates }));
+      applyThemeColorSet({ ...settings, ...colorUpdates });
+      COLOR_PRESET_KEYS.forEach(key => {
+        if (colorUpdates[key] && CSS_VARS[key]) applyToIframe(CSS_VARS[key], colorUpdates[key]);
+      });
+      await Promise.all(Object.entries(colorUpdates).map(([k, v]) => api.updateSetting(token, k, v)));
+      setMessage(`Farben auf „${preset.label}" zurückgesetzt`);
+      setTimeout(() => setMessage(''), 2500);
+    } catch {
+      setMessage('Fehler beim Zurücksetzen');
     } finally {
       setSaving(false);
     }
@@ -344,6 +414,19 @@ function LivePreview() {
               <i className={`fas ${d.icon}`}></i>
             </button>
           ))}
+          <div className="lp-device-divider" />
+          <button
+            className={`lp-device-btn${previewDark ? ' active' : ''}`}
+            title={previewDark ? 'Light Mode Vorschau' : 'Dark Mode Vorschau'}
+            data-testid="lp-dark-toggle"
+            onClick={() => {
+              const next = !previewDark;
+              setPreviewDark(next);
+              applyIframeDarkMode(next);
+            }}
+          >
+            <i className={`fas fa-${previewDark ? 'sun' : 'moon'}`}></i>
+          </button>
         </div>
         <div className="lp-actions">
           {saveError && (
@@ -384,18 +467,18 @@ function LivePreview() {
               <i className="fas fa-palette"></i> Theme
             </button>
             <button
-              className={`lp-tab ${activeTab === 'tokens' ? 'active' : ''}`}
-              onClick={() => setActiveTab('tokens')}
-              data-testid="lp-tab-tokens"
-            >
-              <i className="fas fa-sliders-h"></i> Tokens
-            </button>
-            <button
               className={`lp-tab ${activeTab === 'colors' ? 'active' : ''}`}
               onClick={() => setActiveTab('colors')}
               data-testid="lp-tab-colors"
             >
               <i className="fas fa-fill-drip"></i> Farben
+            </button>
+            <button
+              className={`lp-tab ${activeTab === 'tokens' ? 'active' : ''}`}
+              onClick={() => setActiveTab('tokens')}
+              data-testid="lp-tab-tokens"
+            >
+              <i className="fas fa-sliders-h"></i> Tokens
             </button>
             <button
               className={`lp-tab ${activeTab === 'content' ? 'active' : ''}`}
@@ -408,7 +491,7 @@ function LivePreview() {
 
           <div className="lp-panel-content">
             {activeTab === 'theme' && (
-              <ThemeTab presets={presets} settings={settings} onApplyPreset={applyPreset} saving={saving} />
+              <ThemeTab presets={presets} settings={settings} onApplyPreset={applyPreset} onResetColors={resetPresetColors} saving={saving} />
             )}
             {activeTab === 'colors' && (
               <ColorsTab settings={settings} onChange={handleChange} onSave={handleSave} saving={saving} />
@@ -461,12 +544,31 @@ function LivePreview() {
   );
 }
 
-function ThemeTab({ presets, settings, onApplyPreset, saving }) {
+function ThemeTab({ presets, settings, onApplyPreset, onResetColors, saving }) {
   const activeId = settings['branding.theme.active'] || 'classic';
+  const activePreset = presets.find(p => String(p.id) === String(activeId));
+
   return (
     <div className="lp-section">
-      <h3 className="lp-section-title"><i className="fas fa-swatchbook"></i> Theme Presets</h3>
-      <p className="lp-section-desc">Klick auf ein Preset um es sofort anzuwenden.</p>
+      <div className="lp-theme-tab-header">
+        <h3 className="lp-section-title" style={{ margin: 0 }}>
+          <i className="fas fa-swatchbook"></i> Theme Presets
+        </h3>
+        {activePreset && (
+          <button
+            className="lp-reset-btn"
+            onClick={() => onResetColors(activePreset)}
+            disabled={saving}
+            title={`Nur Farben von „${activePreset.label}" zurücksetzen`}
+          >
+            <i className="fas fa-undo-alt"></i> Farben zurücksetzen
+          </button>
+        )}
+      </div>
+      <p className="lp-section-desc">
+        Klick auf ein Preset um es sofort anzuwenden.
+        {activePreset && <> Aktiv: <strong>{activePreset.label}</strong></>}
+      </p>
       <div className="lp-preset-grid">
         {presets.map(preset => (
           <div
@@ -548,6 +650,8 @@ function ColorsTab({ settings, onChange, onSave, saving }) {
 
 function TokensTab({ settings, onChange, onSave, saving }) {
   const generalFields = [
+    { key: 'branding.colorMode', label: 'Farbmodus', options: ['auto', 'light', 'dark'],
+      hint: 'auto = Systemeinstellung · light = immer hell · dark = immer dunkel' },
     { key: 'branding.layoutVariant', label: 'Layout', options: ['compact', 'comfortable', 'spacious'] },
     { key: 'branding.containerMaxWidth', label: 'Container-Breite', options: ['960px', '1080px', '1200px', '1280px', '1440px'] },
     { key: 'branding.contentGap', label: 'Content-Abstand', options: ['1rem', '1.5rem', '2rem', '2.5rem', '3rem'] },
@@ -573,7 +677,7 @@ function TokensTab({ settings, onChange, onSave, saving }) {
     <div className="lp-section">
       <h3 className="lp-section-title"><i className="fas fa-sliders-h"></i> Design Tokens</h3>
       <p className="lp-section-desc">Allgemeine Tokens</p>
-      {generalFields.map(f => (
+      {generalFields.map((f: any) => (
         <div key={f.key} className="lp-field">
           <label>{f.label}</label>
           <div className="lp-row">
@@ -590,6 +694,7 @@ function TokensTab({ settings, onChange, onSave, saving }) {
               <i className="fas fa-check"></i>
             </button>
           </div>
+          {f.hint && <p className="lp-field-hint">{f.hint}</p>}
         </div>
       ))}
 
@@ -686,6 +791,47 @@ function ContentTab({ settings, onChange, onSave, saving }) {
 }
 
 export default LivePreview;
+
+/**
+ * Lightens a hex color until it guarantees WCAG AA contrast (4.5:1) against
+ * a typical dark background. Iteratively mixes toward #f8fafc.
+ */
+function lightenForDarkPreview(hex: string, darkBgHex: string | null = null): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return hex;
+
+  const toLinear = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const calcLum = (r: number, g: number, b: number) => 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  const contrastRatio = (l1: number, l2: number) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+
+  // Use actual dark bg luminance if available, otherwise conservative estimate
+  let darkBgLum = 0.025;
+  if (darkBgHex) {
+    const dc = darkBgHex.replace('#', '');
+    if (dc.length === 6) {
+      darkBgLum = calcLum(parseInt(dc.slice(0, 2), 16), parseInt(dc.slice(2, 4), 16), parseInt(dc.slice(4, 6), 16));
+    }
+  }
+
+  if (contrastRatio(calcLum(r, g, b), darkBgLum) >= 4.5) return hex; // already passes AA
+
+  // Iteratively mix toward #f8fafc (20 steps = 5% increments)
+  const tr = 248, tg = 250, tb = 252;
+  for (let step = 1; step <= 20; step++) {
+    const t = step / 20;
+    const nr = Math.round(r + (tr - r) * t);
+    const ng = Math.round(g + (tg - g) * t);
+    const nb = Math.round(b + (tb - b) * t);
+    if (contrastRatio(calcLum(nr, ng, nb), darkBgLum) >= 4.5) {
+      return `#${nr.toString(16).padStart(2, '0')}${ng.toString(16).padStart(2, '0')}${nb.toString(16).padStart(2, '0')}`;
+    }
+  }
+  return '#f8fafc'; // guaranteed-readable fallback
+}
 
 function mergeAndOrderPresets(storedPresets: any[]) {
   const byId = new Map<string, any>();

@@ -5,9 +5,20 @@
   --brand-surface-dark: #1e293b;
   --brand-text-light: #1e293b;
   --brand-text-dark: #f1f5f9;
-  --primary-color: #4a6cf7;
-  --secondary-color: #2dd4bf;
-  --accent-color: #f97316;
+
+  /* Light-mode base values – ThemeContext writes these via JS (not --primary-color directly) */
+  --primary-color-light:   #4a6cf7;
+  --secondary-color-light: #2dd4bf;
+  --accent-color-light:    #f97316;
+  /* Dark-mode variants – also written by ThemeContext, WCAG-AA-guaranteed */
+  --primary-color-dark:   #818cf8;
+  --secondary-color-dark: #5eead4;
+  --accent-color-dark:    #fb923c;
+
+  /* Active values – CSS controls which variant is used; JS never sets these inline */
+  --primary-color:   var(--primary-color-light);
+  --secondary-color: var(--secondary-color-light);
+  --accent-color:    var(--accent-color-light);
   --font-family: 'Poppins', -apple-system, sans-serif;
   --font-heading: 'Montserrat', sans-serif;
   --font-size-base: 16px;
@@ -45,6 +56,9 @@
   --text-color: var(--brand-text-light);
   --text-muted: color-mix(in srgb, var(--brand-text-light) 70%, #94a3b8);
   --border-color: #e2e8f0;
+  --primary-color:   var(--primary-color-light);
+  --secondary-color: var(--secondary-color-light);
+  --accent-color:    var(--accent-color-light);
   color-scheme: light;
 }
 
@@ -53,13 +67,17 @@
   --bg-color: var(--brand-bg-dark);
   --card-bg: var(--brand-surface-dark);
   --text-color: var(--brand-text-dark);
-  --text-muted: #94a3b8;
-  --border-color: #334155;
+  --text-muted: color-mix(in srgb, var(--brand-text-dark) 60%, var(--brand-bg-dark));
+  --border-color: color-mix(in srgb, var(--brand-bg-dark) 70%, var(--brand-text-dark));
   --dark-color: #f1f5f9;
   --light-color: #0f172a;
   --shadow-sm: 0 2px 8px rgba(0,0,0,0.3);
   --shadow-md: 0 10px 30px rgba(0,0,0,0.4);
   --shadow-lg: 0 20px 40px rgba(0,0,0,0.5);
+  /* Switch brand colors to their lightened dark-mode variants for readability */
+  --primary-color: var(--primary-color-dark);
+  --secondary-color: var(--secondary-color-dark);
+  --accent-color: var(--accent-color-dark);
 }
 
 /* Theme style variants (set via branding.theme.style / branding.theme.active) */

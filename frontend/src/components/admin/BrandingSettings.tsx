@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../services/api';
 import { TOP_THEME_TEMPLATES } from '../../config/themeTemplates';
+import MediaPickerModal from './MediaPickerModal';
 import './BrandingSettings.css';
 
 type SettingsMap = Record<string, string>;
@@ -25,6 +26,7 @@ function BrandingSettings() {
   const [uploadingFavicon, setUploadingFavicon] = useState(false);
   const [logoBroken, setLogoBroken] = useState(false);
   const [faviconBroken, setFaviconBroken] = useState(false);
+  const [pickerTarget, setPickerTarget] = useState<'logo' | 'favicon' | null>(null);
 
   const fontOptions = [
     { label: 'Inter (Google)', value: 'Inter, system-ui, sans-serif' },
@@ -111,16 +113,22 @@ function BrandingSettings() {
   const handleSave = async (key: string, explicitValue?: string) => {
     setSaving(true);
     setMessage('');
-    
+
     try {
       const valueToSave = explicitValue ?? settings[key];
       await api.updateSetting(token, key, valueToSave);
       if (explicitValue !== undefined) {
         setSettings(prev => ({ ...prev, [key]: explicitValue }));
       }
+
+      // Fallback-Text (branding.logoText) and header brand name must stay in sync
+      if (key === 'branding.logoText') {
+        await api.updateSetting(token, 'content.header.brand', valueToSave);
+      }
+
       setMessage('✅ Gespeichert');
       setTimeout(() => setMessage(''), 3000);
-      
+
       // Theme neu laden
       reloadTheme();
     } catch (error) {
@@ -166,7 +174,8 @@ function BrandingSettings() {
   const handleRemoveAsset = async (type: 'logo' | 'favicon') => {
     const key = type === 'logo' ? 'branding.logoUrl' : 'branding.faviconUrl';
     try {
-      await api.deleteAssetByType(token, type);
+      // Nur das Setting leeren – Datei bleibt in der Media Library erhalten
+      await api.updateSetting(token, key, '');
       setSettings(prev => ({ ...prev, [key]: '' }));
       if (type === 'logo') setLogoBroken(false);
       else setFaviconBroken(false);
@@ -179,6 +188,24 @@ function BrandingSettings() {
   };
 
 
+
+  const handlePickFromLibrary = async (url: string) => {
+    if (!pickerTarget) return;
+    const key = pickerTarget === 'logo' ? 'branding.logoUrl' : 'branding.faviconUrl';
+    try {
+      await api.updateSetting(token, key, url);
+      setSettings(prev => ({ ...prev, [key]: url }));
+      if (pickerTarget === 'logo') setLogoBroken(false);
+      else setFaviconBroken(false);
+      setMessage(`✅ ${pickerTarget === 'logo' ? 'Logo' : 'Favicon'} aus Media Library übernommen`);
+      setTimeout(() => setMessage(''), 3000);
+      reloadTheme();
+    } catch {
+      setMessage('❌ Fehler beim Übernehmen');
+    } finally {
+      setPickerTarget(null);
+    }
+  };
 
   const setThemeMode = async (mode: 'preset' | 'custom') => {
     setSaving(true);
@@ -257,7 +284,23 @@ function BrandingSettings() {
 
         {themePresets.length > 0 && !isCustomMode && (
           <div className="settings-section">
-            <h2><i className="fas fa-swatchbook"></i> Theme-Auswahl</h2>
+            <div className="section-header-row">
+              <h2><i className="fas fa-swatchbook"></i> Theme-Auswahl</h2>
+              {(() => {
+                const activeId = (settings['branding.theme.active'] || '').trim();
+                const activePreset = themePresets.find(p => String(p.id).trim() === activeId);
+                return activePreset ? (
+                  <button
+                    className="btn-secondary btn-sm"
+                    disabled={saving}
+                    onClick={() => applyThemePreset(activePreset)}
+                    title={`„${activePreset.label}" auf Preset-Standardwerte zurücksetzen`}
+                  >
+                    <i className="fas fa-undo-alt"></i> Zurücksetzen
+                  </button>
+                ) : null;
+              })()}
+            </div>
             <div className="theme-preset-grid">
               {themePresets.map((preset) => {
                 const p = preset.values?.['branding.primaryColor'] || '#6366f1';
@@ -315,7 +358,23 @@ function BrandingSettings() {
 
         {isCustomMode && (
         <div className="settings-section">
-          <h2><i className="fas fa-sliders-h"></i> Design-Tokens</h2>
+          <div className="section-header-row">
+            <h2><i className="fas fa-sliders-h"></i> Design-Tokens</h2>
+            {(() => {
+              const activeId = (settings['branding.theme.active'] || '').trim();
+              const activePreset = themePresets.find(p => String(p.id).trim() === activeId);
+              return activePreset ? (
+                <button
+                  className="btn-secondary btn-sm"
+                  disabled={saving}
+                  onClick={() => applyThemePreset(activePreset)}
+                  title={`Alle Anpassungen verwerfen und „${activePreset.label}" wiederherstellen`}
+                >
+                  <i className="fas fa-undo-alt"></i> Auf „{activePreset.label}" zurücksetzen
+                </button>
+              ) : null;
+            })()}
+          </div>
 
           <div className="form-group">
             <label>Layout-Variante</label>
@@ -476,6 +535,14 @@ function BrandingSettings() {
             </label>
             <button
               type="button"
+              className="btn-pick-library"
+              onClick={() => setPickerTarget('logo')}
+              title="Aus Media Library auswählen"
+            >
+              <i className="fas fa-photo-video"></i> Aus Bibliothek
+            </button>
+            <button
+              type="button"
               className="btn-remove"
               onClick={() => handleRemoveAsset('logo')}
               disabled={!settings['branding.logoUrl']}
@@ -587,6 +654,14 @@ function BrandingSettings() {
             </label>
             <button
               type="button"
+              className="btn-pick-library"
+              onClick={() => setPickerTarget('favicon')}
+              title="Aus Media Library auswählen"
+            >
+              <i className="fas fa-photo-video"></i> Aus Bibliothek
+            </button>
+            <button
+              type="button"
               className="btn-remove"
               onClick={() => handleRemoveAsset('favicon')}
               disabled={!settings['branding.faviconUrl']}
@@ -596,6 +671,14 @@ function BrandingSettings() {
             <p className="upload-hint">ICO oder PNG • 16x16 oder 32x32 px</p>
           </div>
         </div>
+
+        <MediaPickerModal
+          open={pickerTarget !== null}
+          onClose={() => setPickerTarget(null)}
+          onSelect={handlePickFromLibrary}
+          title={pickerTarget === 'logo' ? 'Logo aus Media Library wählen' : 'Favicon aus Media Library wählen'}
+          resolveAssetUrl={resolveAssetUrl}
+        />
 
         {!mediaOnlyMode && isCustomMode && (<>
         {/* Farben */}

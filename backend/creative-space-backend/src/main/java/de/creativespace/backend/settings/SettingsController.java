@@ -100,11 +100,13 @@ public class SettingsController {
         if (!body.containsKey("value")) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Feld 'value' fehlt im Request-Body"));
         }
+        String oldValue = settingsService.getOrNull(key);
+        String newValue = body.get("value");
         AppSetting updated;
         try {
             updated = body.containsKey("version")
-                    ? settingsService.set(key, body.get("value"), Long.valueOf(body.get("version")))
-                    : settingsService.set(key, body.get("value"));
+                    ? settingsService.set(key, newValue, Long.valueOf(body.get("version")))
+                    : settingsService.set(key, newValue);
         } catch (NumberFormatException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Feld 'version' muss eine Zahl sein"));
         } catch (OptimisticLockingFailureException e) {
@@ -112,7 +114,7 @@ public class SettingsController {
                     "Einstellung wurde zwischenzeitlich von einer anderen Sitzung geändert. Bitte neu laden und erneut versuchen."));
         }
         try {
-            auditLogService.log("SETTING_UPDATE", "SETTING", key, "Setting aktualisiert");
+            auditLogService.log("SETTING_UPDATE", "SETTING", key, "Setting aktualisiert", oldValue, newValue);
         } catch (Exception e) {
             log.warn("Audit-Log für SETTING_UPDATE (key={}) fehlgeschlagen, Setting wurde trotzdem gespeichert", key, e);
         }
