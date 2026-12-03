@@ -65,3 +65,77 @@ jobs:
         run: yarn build
         env:
           CI: false
+
+  e2e:
+    name: E2E (Playwright against docker-compose)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # CI-only values: this .env never leaves the runner and is discarded with it.
+      - name: Create CI .env for docker-compose
+        run: |
+          cat <<'EOF' > .env
+          DB_NAME=creative_space_ci
+          DB_USER=postgres
+          DB_PASSWORD=postgres
+          CORS_ORIGINS=http://localhost:3000
+          JWT_SECRET=ci-only-jwt-secret-0123456789abcdef
+          JWT_EXPIRATION=3600000
+          ADMIN_USERNAME=e2e-ci-admin
+          ADMIN_EMAIL=e2e-ci-admin@example.invalid
+          ADMIN_PASSWORD=e2e-ci-password-only
+          MAIL_TO=test@example.invalid
+          MAIL_SENDER=test@example.invalid
+          UPLOAD_DIR=/app/uploads
+          DEEPL_API_KEY=
+          EOF
+
+      - name: Start stack (postgres, mailpit, backend, frontend)
+        run: docker compose up -d --build
+
+      - name: Wait for backend health
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8080/actuator/health > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          echo "Backend did not become healthy within 120s" >&2
+          docker compose logs backend
+          exit 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: yarn
+          cache-dependency-path: frontend/yarn.lock
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: yarn install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        working-directory: frontend
+        run: yarn playwright install --with-deps chromium
+
+      - name: Run E2E suite
+        working-directory: frontend
+        run: yarn e2e
+        env:
+          E2E_BASE_URL: http://localhost:3000
+          E2E_ADMIN_USERNAME: e2e-ci-admin
+          E2E_ADMIN_PASSWORD: e2e-ci-password-only
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
+
+      - name: Tear down stack
+        if: always()
+        run: docker compose down -v

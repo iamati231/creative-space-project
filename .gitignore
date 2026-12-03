@@ -33,6 +33,10 @@ frontend/.cache/
 frontend/.eslintcache
 frontend/.parcel-cache/
 
+# Playwright E2E
+frontend/playwright-report/
+frontend/test-results/
+
 # =========================
 # IDE / Editor
 # =========================

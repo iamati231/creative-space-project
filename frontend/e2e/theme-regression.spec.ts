@@ -1,0 +1,211 @@
+import { test, expect, Page, Browser } from '@playwright/test';
+
+// Requires a running backend/frontend (docker-compose, or `yarn start` against a local
+// backend) and an admin account whose credentials are supplied via env vars - never
+// hardcoded here. See .github/workflows/ci.yml for how CI provisions a dedicated,
+// CI-only test admin.
+const ADMIN_USERNAME = process.env.E2E_ADMIN_USERNAME || '';
+const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || '';
+
+const THEMES = ['classic', 'ocean', 'minimal', 'sunset', 'forest'] as const;
+const MODES = ['light', 'dark'] as const;
+
+// Deliberately independent of frontend/src/utils/themePalette.ts: this must catch a bug
+// in that module too, not just confirm it agrees with itself.
+function srgbToLinear(c: number): number {
+  const cs = c / 255;
+  return cs <= 0.03928 ? cs / 12.92 : Math.pow((cs + 0.055) / 1.055, 2.4);
+}
+
+function luminance(hex: string): number {
+  const h = hex.replace('#', '');
+  const r = parseInt(h.substring(0, 2), 16);
+  const g = parseInt(h.substring(2, 4), 16);
+  const b = parseInt(h.substring(4, 6), 16);
+  return 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(g) + 0.0722 * srgbToLinear(b);
+}
+
+function contrast(hexA: string, hexB: string): number {
+  const l1 = luminance(hexA) + 0.05;
+  const l2 = luminance(hexB) + 0.05;
+  return l1 > l2 ? l1 / l2 : l2 / l1;
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  return '#' + [r, g, b].map((n) => Math.round(n).toString(16).padStart(2, '0')).join('');
+}
+
+/** A solid "#rrggbb"/"rgb(...)" becomes a single-element array; a `linear-gradient(...)`
+ * becomes one element per stop - every stop must independently pass contrast, the same
+ * guarantee frontend/src/utils/themePalette.ts's resolveCtaFill is supposed to provide. */
+function toHexStops(color: string): string[] {
+  const colorPattern = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]+\)/g;
+  const matches = color.match(colorPattern);
+  if (!matches) throw new Error(`Cannot parse rendered color: "${color}"`);
+  return matches.map((m) => {
+    if (m.startsWith('#')) return m;
+    const nums = m.match(/[\d.]+/g)!.map(Number);
+    return rgbToHex(nums[0], nums[1], nums[2]);
+  });
+}
+
+// Known per-theme/mode primary color (frontend/src/config/themeTemplates.ts) - used only to
+// detect that an applied theme has actually propagated through the async branding fetch
+// before we read any other CSS variable, never as a stand-in for a real assertion.
+const EXPECTED_PRIMARY: Record<(typeof THEMES)[number], Record<(typeof MODES)[number], string>> = {
+  classic: { light: '#4338ca', dark: '#a5b4fc' },
+  ocean: { light: '#075985', dark: '#7dd3fc' },
+  minimal: { light: '#18181b', dark: '#e4e4e7' },
+  sunset: { light: '#9a3412', dark: '#fdba74' },
+  forest: { light: '#166534', dark: '#86efac' },
+};
+
+async function waitForThemeSettled(page: Page, themeId: (typeof THEMES)[number], mode: (typeof MODES)[number]) {
+  const expected = EXPECTED_PRIMARY[themeId][mode];
+  // Belt-and-suspenders: give the branding fetch a concrete signal to finish on before
+  // polling, rather than relying on the poll's own timeout to absorb that latency too.
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.waitForFunction(
+    ({ expected, mode }) => {
+      if (document.documentElement.getAttribute('data-theme') !== mode) return false;
+      const primary = getComputedStyle(document.documentElement).getPropertyValue('--primary-color').trim().toLowerCase();
+      return primary === expected;
+    },
+    { expected, mode },
+    { timeout: 20000 }
+  );
+}
+
+async function login(page: Page) {
+  await page.goto('/admin/login');
+  await page.getByTestId('admin-username-input').fill(ADMIN_USERNAME);
+  await page.getByTestId('admin-password-input').fill(ADMIN_PASSWORD);
+  await page.getByTestId('admin-login-submit').click();
+  await page.waitForURL('**/admin/dashboard');
+}
+
+async function applyTheme(page: Page, themeId: string) {
+  await page.goto('/admin/branding');
+  await page.getByTestId(`theme-preset-${themeId}`).click();
+  await expect(page.locator('.save-message')).toContainText('aktiviert', { timeout: 10000 });
+}
+
+async function readRootVars(page: Page, names: string[]): Promise<Record<string, string>> {
+  return page.evaluate((vars) => {
+    const style = getComputedStyle(document.documentElement);
+    const out: Record<string, string> = {};
+    for (const v of vars) out[v] = style.getPropertyValue(v).trim();
+    return out;
+  }, names);
+}
+
+test.describe('Theme catalog regression (Issue #22)', () => {
+  test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'E2E_ADMIN_USERNAME/E2E_ADMIN_PASSWORD not set');
+  test.describe.configure({ mode: 'serial' });
+
+  let browser: Browser;
+  let page: Page;
+
+  test.beforeAll(async ({ browser: b }) => {
+    browser = b;
+    page = await browser.newPage();
+    await login(page);
+  });
+
+  test.afterAll(async () => {
+    await page.close();
+  });
+
+  for (const themeId of THEMES) {
+    for (const mode of MODES) {
+      test(`${themeId} / ${mode}: WCAG contrast on the live site`, async () => {
+        await applyTheme(page, themeId);
+
+        // Set localStorage while still on /admin/branding, then navigate ONCE - a
+        // goto+reload pair is two overlapping hard navigations/mounts in a row and
+        // was an observed source of flakiness in this long-lived serial suite.
+        await page.evaluate((m) => localStorage.setItem('theme', m), mode);
+        await page.goto('/');
+        await waitForThemeSettled(page, themeId, mode);
+
+        const raw = await readRootVars(page, [
+          '--bg-color',
+          '--card-bg',
+          '--text-color',
+          '--border-color',
+          '--link-color',
+          '--cta-background',
+          '--cta-text',
+        ]);
+        for (const [k, v] of Object.entries(raw)) {
+          expect(v, `${k} must be set in the DOM`).not.toBe('');
+        }
+        const solidHex: Record<string, string> = {};
+        for (const k of ['--bg-color', '--card-bg', '--text-color', '--border-color', '--link-color', '--cta-text']) {
+          solidHex[k] = toHexStops(raw[k])[0];
+        }
+        const ctaBackgroundStops = toHexStops(raw['--cta-background']);
+
+        expect(contrast(solidHex['--text-color'], solidHex['--bg-color']), 'text vs background').toBeGreaterThanOrEqual(4.5);
+        expect(contrast(solidHex['--text-color'], solidHex['--card-bg']), 'text vs surface').toBeGreaterThanOrEqual(4.5);
+        expect(contrast(solidHex['--border-color'], solidHex['--bg-color']), 'border vs background').toBeGreaterThanOrEqual(3);
+        expect(contrast(solidHex['--border-color'], solidHex['--card-bg']), 'border vs surface').toBeGreaterThanOrEqual(3);
+        expect(contrast(solidHex['--link-color'], solidHex['--bg-color']), 'link vs background').toBeGreaterThanOrEqual(4.5);
+        expect(contrast(solidHex['--link-color'], solidHex['--card-bg']), 'link vs surface').toBeGreaterThanOrEqual(4.5);
+        for (const stop of ctaBackgroundStops) {
+          expect(contrast(solidHex['--cta-text'], stop), `CTA text vs CTA background stop ${stop}`).toBeGreaterThanOrEqual(4.5);
+        }
+
+        await test.info().attach(`${themeId}-${mode}`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        });
+      });
+    }
+  }
+});
+
+test.describe('Theme preset picker accessibility', () => {
+  test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'E2E_ADMIN_USERNAME/E2E_ADMIN_PASSWORD not set');
+
+  test('keyboard: Tab-reachable card activates on Enter and reports aria-pressed', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin/branding');
+
+    const oceanCard = page.getByTestId('theme-preset-ocean');
+    await oceanCard.focus();
+    await expect(oceanCard).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect(page.locator('.save-message')).toContainText('aktiviert');
+    await expect(oceanCard).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+test.describe('Live preview / runtime parity (Issue #22 point #11)', () => {
+  test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'E2E_ADMIN_USERNAME/E2E_ADMIN_PASSWORD not set');
+
+  test('an unsaved token change updates the iframe live but is never persisted', async ({ page }) => {
+    await login(page);
+    await applyTheme(page, 'classic');
+
+    await page.goto('/admin/live-preview');
+    await page.getByTestId('lp-tab-tokens').click();
+    const radiusSelect = page.locator('.lp-field', { hasText: 'Ecken-Rundung' }).locator('select');
+    const originalValue = await radiusSelect.inputValue();
+    await radiusSelect.selectOption('50px');
+
+    await expect(async () => {
+      const radius = await page
+        .locator('[data-testid="live-preview-iframe"]')
+        .evaluate((el: HTMLIFrameElement) => el.contentDocument?.documentElement.style.getPropertyValue('--radius-base'));
+      expect(radius?.trim()).toBe('50px');
+    }).toPass({ timeout: 5000 });
+
+    // Navigate away WITHOUT saving, then back - a fresh fetch must show the old value.
+    await page.goto('/admin/dashboard');
+    await page.goto('/admin/live-preview');
+    await page.getByTestId('lp-tab-tokens').click();
+    await expect(page.locator('.lp-field', { hasText: 'Ecken-Rundung' }).locator('select')).toHaveValue(originalValue);
+  });
+});
