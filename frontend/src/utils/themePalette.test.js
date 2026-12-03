@@ -148,6 +148,23 @@ describe('resolvePalette — safe fallback', () => {
   });
 });
 
+describe('resolvePalette — dark background is brand-toned, not just derived from textColor', () => {
+  test('every built-in preset gets a distinct dark background', () => {
+    // Regression guard: several presets share the exact same textColor (#0F172A) and have
+    // no explicit backgroundColorDark override. The dark background must still come from
+    // each preset's own primary brand color, not collapse into one shared generic navy.
+    const backgrounds = TOP_THEME_TEMPLATES.map((preset) => resolvePalette(preset.values).dark.background);
+    expect(new Set(backgrounds).size).toBe(TOP_THEME_TEMPLATES.length);
+  });
+
+  test('two presets sharing the same light textColor but a different primary diverge in dark mode', () => {
+    const shared = { 'branding.backgroundColor': '#F8FAFC', 'branding.surfaceColor': '#FFFFFF', 'branding.textColor': '#0F172A' };
+    const indigo = resolvePalette({ ...shared, 'branding.primaryColor': '#6366F1' });
+    const teal = resolvePalette({ ...shared, 'branding.primaryColor': '#0D99D8' });
+    expect(indigo.dark.background).not.toBe(teal.dark.background);
+  });
+});
+
 describe.each(TOP_THEME_TEMPLATES)('preset: $id', (preset) => {
   const palette = resolvePalette(preset.values);
 

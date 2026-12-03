@@ -307,7 +307,15 @@ export function resolvePalette(values: SettingsValues): ResolvedPalette {
   if (!sourceIsDark) {
     // Normal case: stored fields are the light mode. Derive dark via swap + validate.
     light = { background: rawBg, surface: rawSurface, text: adjustForContrast(rawText, rawBg, MIN_CONTRAST_TEXT, 'auto') };
-    const darkBgSeed = isDark(rawText) ? rawText : adjustForContrast(rawText, WHITE, MIN_CONTRAST_TEXT, 'darken');
+    // Seed from the preset's own primary brand color, not just rawText: several presets
+    // share the same generic dark text (#0F172A), which previously made their derived dark
+    // backgrounds collide into one indistinguishable navy regardless of the preset's actual
+    // brand hue (e.g. Classic Indigo and Ocean Breeze rendered an identical dark footer).
+    const brandTintedSeed = mixHex(rawPrimary, 55, rawText);
+    // The textMuted/border CSS mirrors below are fixed 60/40 color-mixes (theme.css can't
+    // self-correct at runtime), so the seed needs real headroom, not just the bare 4.5:1
+    // dark.text needs against it — 12:1 against white keeps that margin on every preset.
+    const darkBgSeed = adjustForContrast(brandTintedSeed, WHITE, 12, 'darken');
     const darkText = adjustForContrast(rawBg, darkBgSeed, MIN_CONTRAST_TEXT, 'auto');
     // A small lift (mostly seed, a hint of the preset's own surface tint) — 82/18
     // produced a ~6x luminance jump vs. a true-dark seed, which left textMuted/
