@@ -25,8 +25,9 @@ class AuthControllerIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @Autowired
-    private ObjectMapper objectMapper;
+    // Plain instance, not an @Autowired bean: Spring's auto-configured ObjectMapper bean is
+    // Jackson 3 (tools.jackson.databind), while this test (like ContactService) uses Jackson 2.
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Test
     void login_withCorrectCredentials_returnsUsableJwt() throws Exception {
