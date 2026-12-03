@@ -3,8 +3,9 @@ name: CI
 on:
   push:
     branches: [main, dev]
+  # No branches filter here: a stacked PR's base is another feature branch, not
+  # main/dev, and CI must still check the exact commit that will be merged.
   pull_request:
-    branches: [main, dev]
 
 jobs:
   backend:
