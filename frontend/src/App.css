@@ -562,7 +562,7 @@
 }
 
 [data-theme='dark'] .services {
-  background: #162032;
+  background: var(--card-bg);
 }
 
 .services-grid,
@@ -765,7 +765,7 @@
 }
 
 [data-theme='dark'] .blog {
-  background: #162032;
+  background: var(--card-bg);
 }
 
 .blog-grid {
@@ -1365,7 +1365,7 @@
    12. FOOTER
 =========================================== */
 footer {
-  background: #0f172a;
+  background: var(--brand-bg-dark);
   color: white;
   padding: 5rem 0 2rem;
 }
@@ -1487,11 +1487,6 @@ footer {
 [data-theme='dark'] .portfolio,
 [data-theme='dark'] .contact {
   background: var(--bg-color);
-}
-
-[data-theme='dark'] .services,
-[data-theme='dark'] .blog {
-  background: #162032;
 }
 
 [data-theme='dark'] .nav.active {
