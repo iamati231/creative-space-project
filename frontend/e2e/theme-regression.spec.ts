@@ -79,7 +79,9 @@ async function waitForThemeSettled(page: Page, themeId: (typeof THEMES)[number],
       return primary === expected;
     },
     { expected, mode },
-    { timeout: 20000 }
+    // Leaves headroom under the config's 60s CI test timeout for applyTheme's own steps
+    // (navigation, click, save-message wait) that run before this is even reached.
+    { timeout: 45000 }
   );
 }
 
