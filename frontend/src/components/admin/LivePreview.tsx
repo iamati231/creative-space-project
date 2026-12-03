@@ -2,9 +2,12 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
-import { TOP_THEME_TEMPLATES } from '../../config/themeTemplates';
+import { mergePresetsWithBuiltins } from '../../config/themeTemplates';
 import { byContentFlowOrder, getContentSection } from '../../utils/contentFlow';
 import { looksLikeJson, tryParseJson } from '../../utils/translationUtils';
+import { resolvePalette, applyPaletteVars, resolveThemeStyle, THEME_OVERRIDE_KEYS } from '../../utils/themePalette';
+import { toBulkPayload, mergeVersions } from '../../utils/settingsVersions';
+import ThemePresetPicker from './ThemePresetPicker';
 import './LivePreview.css';
 
 const DEVICES = [
@@ -13,10 +16,9 @@ const DEVICES = [
   { id: 'mobile', label: 'Mobil', icon: 'fa-mobile-alt', width: '390px' },
 ];
 
+// Primary/secondary/accent are NOT listed here — resolvePalette derives their
+// light AND dark variants (plus link/cta/focus-ring) as part of the full palette.
 const CSS_VARS = {
-  'branding.primaryColor': '--primary-color-light',
-  'branding.secondaryColor': '--secondary-color-light',
-  'branding.accentColor': '--accent-color-light',
   'branding.fontFamily': '--font-family',
   'branding.fontHeading': '--font-heading',
   'branding.fontSizeBase': '--font-size-base',
@@ -32,8 +34,6 @@ const CSS_VARS = {
   'branding.contentGap': '--content-gap',
   'branding.cardPadding': '--card-padding',
 };
-const COLOR_KEYS = new Set(['branding.backgroundColor', 'branding.surfaceColor', 'branding.textColor']);
-
 const SHADOW_MAP = {
   soft: '0 2px 8px rgba(0,0,0,0.06)',
   medium: '0 10px 30px rgba(0,0,0,0.1)',
@@ -66,11 +66,13 @@ function LivePreview() {
   const [activeDevice, setActiveDevice] = useState('desktop');
   const [activeTab, setActiveTab] = useState('theme');
   const [settings, setSettings] = useState<Record<string, string>>({});
+  const [versions, setVersions] = useState<Record<string, number>>({});
   const [presets, setPresets] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [saveError, setSaveError] = useState(''); // persists until dismissed or next successful save
   const [iframeLoaded, setIframeLoaded] = useState(false);
+  const [iframeLoadCount, setIframeLoadCount] = useState(0);
   const [iframeKey, setIframeKey] = useState(0);
   const [previewDark, setPreviewDark] = useState(false);
   const pendingRef = useRef<Record<string, string>>({});
@@ -86,16 +88,20 @@ function LivePreview() {
         api.getSettingsByCategory(token, 'CONTENT'),
       ]);
       const map = {};
-      (brandingRes?.data || []).forEach(s => { map[s.key] = s.value; });
-      (contentRes?.data || []).forEach(s => { map[s.key] = s.value; });
+      const versionMap: Record<string, number> = {};
+      [...(brandingRes?.data || []), ...(contentRes?.data || [])].forEach((s: any) => {
+        map[s.key] = s.value;
+        versionMap[s.key] = s.version;
+      });
       setSettings(map);
+      setVersions(versionMap);
 
       try {
         const raw = map['branding.theme.presets'];
         const parsed = raw ? JSON.parse(raw) : [];
-        setPresets(mergeAndOrderPresets(Array.isArray(parsed) ? parsed : []));
+        setPresets(mergePresetsWithBuiltins(Array.isArray(parsed) ? parsed : []));
       } catch {
-        setPresets(mergeAndOrderPresets([]));
+        setPresets(mergePresetsWithBuiltins([]));
       }
 
       if (!map['branding.theme.active']) {
@@ -108,15 +114,6 @@ function LivePreview() {
     }
   };
 
-  const applyIframeDarkMode = useCallback((dark: boolean) => {
-    try {
-      const iframe = iframeRef.current as any;
-      if (iframe?.contentDocument) {
-        iframe.contentDocument.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-      }
-    } catch {}
-  }, []);
-
   const applyToIframe = useCallback((cssVar, value) => {
     try {
       const iframe = iframeRef.current;
@@ -126,96 +123,6 @@ function LivePreview() {
     } catch (e) {}
   }, []);
 
-  const normalizeHex = (value, fallback) => {
-    const raw = String(value || '').trim();
-    if (/^#[0-9a-fA-F]{6}$/.test(raw)) return raw.toLowerCase();
-    if (/^#[0-9a-fA-F]{3}$/.test(raw)) {
-      return `#${raw[1]}${raw[1]}${raw[2]}${raw[2]}${raw[3]}${raw[3]}`.toLowerCase();
-    }
-    return fallback;
-  };
-
-  const hexToRgb = (hex) => {
-    const normalized = normalizeHex(hex, '#000000');
-    const num = parseInt(normalized.slice(1), 16);
-    return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
-  };
-
-  const rgbToHex = ({ r, g, b }) => {
-    const toHex = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
-    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-  };
-
-  const mixHex = (hexA, hexB, ratio) => {
-    const a = hexToRgb(hexA);
-    const b = hexToRgb(hexB);
-    const t = Math.max(0, Math.min(1, ratio));
-    return rgbToHex({
-      r: a.r + (b.r - a.r) * t,
-      g: a.g + (b.g - a.g) * t,
-      b: a.b + (b.b - a.b) * t,
-    });
-  };
-
-  const luminance = (hex) => {
-    const { r, g, b } = hexToRgb(hex);
-    const lin = [r, g, b].map((c) => {
-      const v = c / 255;
-      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
-  };
-
-  const contrast = (a, b) => {
-    const la = luminance(a);
-    const lb = luminance(b);
-    const hi = Math.max(la, lb);
-    const lo = Math.min(la, lb);
-    return (hi + 0.05) / (lo + 0.05);
-  };
-
-  const ensureReadableText = (bg, preferred) => {
-    const pref = normalizeHex(preferred, '#0f172a');
-    if (contrast(bg, pref) >= 4.5) return pref;
-    const white = '#f8fafc';
-    const dark = '#0f172a';
-    return contrast(bg, white) >= contrast(bg, dark) ? white : dark;
-  };
-
-  const applyThemeColorSet = useCallback((nextSettings) => {
-    const bgLight      = normalizeHex(nextSettings['branding.backgroundColor'], '#f8fafc');
-    const surfaceLight = normalizeHex(nextSettings['branding.surfaceColor'],     '#ffffff');
-    const textPreferred = normalizeHex(nextSettings['branding.textColor'],       '#0f172a');
-    const textLight    = ensureReadableText(bgLight, textPreferred);
-
-    // Swap principle (matches ThemeContext):
-    // dark bg  = light text color  (brand's dark/neutral tone)
-    // dark text = light bg color   (brand's light/neutral tone)
-    // dark surface: slightly elevated above dark bg (mix toward surfaceLight ~18%)
-    const bgDark      = textLight;
-    const textDark    = bgLight;
-    const surfaceDark = mixHex(textLight, surfaceLight, 0.18); // 82% dark + 18% surface
-
-    // Brand colors — lightened for dark-bg readability
-    const primary   = normalizeHex(nextSettings['branding.primaryColor'],   '#6366f1');
-    const secondary = normalizeHex(nextSettings['branding.secondaryColor'], '#8b5cf6');
-    const accent    = normalizeHex(nextSettings['branding.accentColor'],    '#ec4899');
-
-    applyToIframe('--brand-bg-light',        bgLight);
-    applyToIframe('--brand-bg-dark',         bgDark);
-    applyToIframe('--brand-surface-light',   surfaceLight);
-    applyToIframe('--brand-surface-dark',    surfaceDark);
-    applyToIframe('--brand-text-light',      textLight);
-    applyToIframe('--brand-text-dark',       textDark);
-    // Set -light and -dark variants; CSS theme.css switches --primary-color via data-theme
-    applyToIframe('--primary-color-light',   primary);
-    applyToIframe('--secondary-color-light', secondary);
-    applyToIframe('--accent-color-light',    accent);
-    applyToIframe('--primary-color-dark',    lightenForDarkPreview(primary,   bgDark));
-    applyToIframe('--secondary-color-dark',  lightenForDarkPreview(secondary, bgDark));
-    applyToIframe('--accent-color-dark',     lightenForDarkPreview(accent,    bgDark));
-  }, [applyToIframe]);
-
   const applyLayoutTokens = useCallback((layout) => {
     const tokens = LAYOUT_TOKEN_MAP[layout] || LAYOUT_TOKEN_MAP.comfortable;
     applyToIframe('--section-spacing', tokens.sectionSpacing);
@@ -224,51 +131,48 @@ function LivePreview() {
     applyToIframe('--card-padding', tokens.cardPadding);
   }, [applyToIframe]);
 
+  /**
+   * Applies a full settings snapshot to the iframe in one pure, idempotent pass —
+   * same resolvePalette/applyPaletteVars used by the real runtime (ThemeContext),
+   * so the preview and the live site can never drift apart. Called from a single
+   * effect below (keyed on settings + iframe-load), so it converges to the same
+   * result regardless of whether the settings fetch or the iframe load wins the race.
+   */
+  const applyAllToIframe = useCallback((snapshot: Record<string, string>) => {
+    const iframe = iframeRef.current as any;
+    if (!iframe?.contentDocument) return;
+    const root = iframe.contentDocument.documentElement;
+
+    applyPaletteVars((name, value) => root.style.setProperty(name, value), resolvePalette(snapshot));
+    root.setAttribute('data-theme-style', resolveThemeStyle(snapshot));
+    root.setAttribute('data-theme', previewDark ? 'dark' : 'light');
+
+    Object.entries(CSS_VARS).forEach(([key, cssVar]) => {
+      if (snapshot[key]) root.style.setProperty(cssVar, snapshot[key]);
+    });
+    root.setAttribute('data-layout', snapshot['branding.layoutVariant'] || 'comfortable');
+    root.style.setProperty('--card-shadow', SHADOW_MAP[snapshot['branding.shadowStrength'] as keyof typeof SHADOW_MAP] || SHADOW_MAP.medium);
+    applyLayoutTokens(snapshot['branding.layoutVariant'] || 'comfortable');
+  }, [previewDark, applyLayoutTokens]);
+
+  // Re-applies on every settings change AND every actual iframe load (including
+  // forced reloads) — whichever finishes last "wins" with the latest snapshot.
+  useEffect(() => {
+    applyAllToIframe(settings);
+  }, [settings, iframeLoadCount, applyAllToIframe]);
+
   const handleChange = (key, value) => {
     const nextSettings = { ...settings, [key]: value };
     setSettings(nextSettings);
     pendingRef.current[key] = value;
-    if (COLOR_KEYS.has(key)) {
-      applyThemeColorSet(nextSettings);
-    } else if (CSS_VARS[key]) {
-      applyToIframe(CSS_VARS[key], value);
-    }
-    if (key === 'branding.layoutVariant') {
-      try {
-        const iframe = iframeRef.current;
-        if (iframe?.contentDocument) {
-          iframe.contentDocument.documentElement.setAttribute('data-layout', value);
-        }
-      } catch {}
-      applyLayoutTokens(value);
-    }
-    if (key === 'branding.shadowStrength') {
-      applyToIframe('--card-shadow', SHADOW_MAP[value] || SHADOW_MAP.medium);
-    }
     if (key === 'branding.colorMode') {
-      const dark = value === 'dark';
-      setPreviewDark(dark);
-      applyIframeDarkMode(dark);
+      setPreviewDark(value === 'dark');
     }
   };
 
   const handleIframeLoad = () => {
     setIframeLoaded(true);
-    applyThemeColorSet(settings);
-    // Apply color mode (dark/light) to the iframe preview
-    applyIframeDarkMode(previewDark);
-    // Apply all current settings to iframe
-    Object.entries(settings).forEach(([key, value]) => {
-      if (COLOR_KEYS.has(key)) return;
-      if (CSS_VARS[key]) applyToIframe(CSS_VARS[key], value);
-      if (key === 'branding.layoutVariant') {
-        try { iframeRef.current?.contentDocument?.documentElement?.setAttribute('data-layout', value); } catch {}
-      }
-      if (key === 'branding.shadowStrength') {
-        applyToIframe('--card-shadow', SHADOW_MAP[value as keyof typeof SHADOW_MAP] || SHADOW_MAP.medium);
-      }
-    });
-    applyLayoutTokens(settings['branding.layoutVariant'] || 'comfortable');
+    setIframeLoadCount((c) => c + 1);
   };
 
   const handleSave = async (key) => {
@@ -281,7 +185,10 @@ function LivePreview() {
     }
     setSaving(true);
     try {
-      await api.updateSetting(token, key, settings[key]);
+      const result = await api.updateSetting(token, key, settings[key]);
+      if (result?.data?.version != null) {
+        setVersions(prev => ({ ...prev, [key]: result.data.version }));
+      }
       setMessage('Gespeichert');
       setSaveError('');
       setTimeout(() => setMessage(''), 2000);
@@ -303,14 +210,18 @@ function LivePreview() {
     }
     setSaving(true);
     try {
-      await Promise.all(keys.map(key => api.updateSetting(token, key, settings[key])));
+      const updates: Record<string, string> = {};
+      keys.forEach((key) => { updates[key] = settings[key]; });
+      const result = await api.bulkUpdateSettings(token, toBulkPayload(updates, versions));
+      setVersions(prev => mergeVersions(prev, result?.data));
       pendingRef.current = {};
       setMessage('Alle Änderungen gespeichert!');
       setSaveError('');
       setTimeout(() => setMessage(''), 2500);
+      setIframeLoaded(false);
       setIframeKey(k => k + 1); // Reload iframe to get fresh data
-    } catch (e) {
-      setSaveError('Fehler beim Speichern – Änderungen sind nur in der Vorschau sichtbar, nicht gespeichert. Bitte erneut versuchen.');
+    } catch (e: any) {
+      setSaveError(`Fehler beim Speichern: ${e?.message || 'unbekannter Fehler'} – Änderungen sind nur in der Vorschau sichtbar, nicht gespeichert.`);
     } finally {
       setSaving(false);
     }
@@ -329,6 +240,7 @@ function LivePreview() {
   const resetPresetColors = async (preset) => {
     if (!preset?.values) return;
     setSaving(true);
+    const previousSettings = settings;
     try {
       const colorUpdates: Record<string, string> = {};
       COLOR_PRESET_KEYS.forEach(key => {
@@ -336,53 +248,47 @@ function LivePreview() {
       });
       if (!Object.keys(colorUpdates).length) return;
       setSettings(prev => ({ ...prev, ...colorUpdates }));
-      applyThemeColorSet({ ...settings, ...colorUpdates });
-      COLOR_PRESET_KEYS.forEach(key => {
-        if (colorUpdates[key] && CSS_VARS[key]) applyToIframe(CSS_VARS[key], colorUpdates[key]);
-      });
-      await Promise.all(Object.entries(colorUpdates).map(([k, v]) => api.updateSetting(token, k, v)));
+      const result = await api.bulkUpdateSettings(token, toBulkPayload(colorUpdates, versions));
+      setVersions(prev => mergeVersions(prev, result?.data));
       setMessage(`Farben auf „${preset.label}" zurückgesetzt`);
+      setSaveError('');
       setTimeout(() => setMessage(''), 2500);
-    } catch {
-      setMessage('Fehler beim Zurücksetzen');
+    } catch (e: any) {
+      setSettings(previousSettings);
+      setSaveError(`Fehler beim Zurücksetzen: ${e?.message || 'unbekannter Fehler'} – vorheriger Zustand wiederhergestellt.`);
     } finally {
       setSaving(false);
     }
   };
 
+  // Every known optional override key resets to "" first, then the preset's own values
+  // (if any) win - otherwise a *Dark/cta*/link*/focusRing* override left over from the
+  // PREVIOUS preset would silently keep applying to the new one.
   const applyPreset = async (preset) => {
     if (!preset?.values) return;
     setSaving(true);
+    const previousSettings = settings;
     try {
+      const resetOverrides = Object.fromEntries(THEME_OVERRIDE_KEYS.map((k) => [k, '']));
       const updates: Record<string, string> = {
+        ...resetOverrides,
         ...(preset.values || {}),
         'branding.theme.active': String(preset.id),
         'branding.theme.mode': 'preset',
       };
       setSettings(prev => ({ ...prev, ...updates }));
-      Object.entries(updates).forEach(([key, value]) => {
-        pendingRef.current[key] = value;
-        if (COLOR_KEYS.has(key)) {
-          applyThemeColorSet({ ...settings, ...updates });
-        } else if (CSS_VARS[key]) {
-          applyToIframe(CSS_VARS[key], value);
-        }
-        if (key === 'branding.layoutVariant') {
-          try { iframeRef.current?.contentDocument?.documentElement?.setAttribute('data-layout', value); } catch {}
-          applyLayoutTokens(value);
-        }
-        if (key === 'branding.shadowStrength') {
-          applyToIframe('--card-shadow', SHADOW_MAP[value as keyof typeof SHADOW_MAP] || SHADOW_MAP.medium);
-        }
-      });
-      await Promise.all(Object.entries(updates).map(([key, value]) => api.updateSetting(token, key, value)));
+      Object.keys(updates).forEach((key) => { pendingRef.current[key] = updates[key]; });
+      const result = await api.bulkUpdateSettings(token, toBulkPayload(updates, versions));
+      setVersions(prev => mergeVersions(prev, result?.data));
       pendingRef.current = {};
       setMessage(`Theme "${preset.label}" angewendet`);
       setSaveError('');
       setTimeout(() => setMessage(''), 2500);
+      setIframeLoaded(false);
       setIframeKey(k => k + 1);
-    } catch (e) {
-      setSaveError(`Fehler beim Anwenden von "${preset.label}" – Vorschau zeigt evtl. ungespeicherte Werte.`);
+    } catch (e: any) {
+      setSettings(previousSettings);
+      setSaveError(`Fehler beim Anwenden von "${preset.label}": ${e?.message || 'unbekannter Fehler'} – vorheriger Zustand wiederhergestellt.`);
     } finally {
       setSaving(false);
     }
@@ -419,11 +325,7 @@ function LivePreview() {
             className={`lp-device-btn${previewDark ? ' active' : ''}`}
             title={previewDark ? 'Light Mode Vorschau' : 'Dark Mode Vorschau'}
             data-testid="lp-dark-toggle"
-            onClick={() => {
-              const next = !previewDark;
-              setPreviewDark(next);
-              applyIframeDarkMode(next);
-            }}
+            onClick={() => setPreviewDark((prev) => !prev)}
           >
             <i className={`fas fa-${previewDark ? 'sun' : 'moon'}`}></i>
           </button>
@@ -512,7 +414,7 @@ function LivePreview() {
               <i className="fas fa-globe"></i>
               Live Vorschau – {currentDevice?.label}
             </span>
-            <button className="lp-reload-btn" onClick={() => setIframeKey(k => k + 1)} title="Neu laden">
+            <button className="lp-reload-btn" onClick={() => { setIframeLoaded(false); setIframeKey(k => k + 1); }} title="Neu laden">
               <i className="fas fa-sync-alt"></i>
             </button>
           </div>
@@ -569,31 +471,7 @@ function ThemeTab({ presets, settings, onApplyPreset, onResetColors, saving }) {
         Klick auf ein Preset um es sofort anzuwenden.
         {activePreset && <> Aktiv: <strong>{activePreset.label}</strong></>}
       </p>
-      <div className="lp-preset-grid">
-        {presets.map(preset => (
-          <div
-            key={preset.id}
-            className={`lp-preset-card ${activeId === preset.id ? 'active' : ''}`}
-            onClick={() => !saving && onApplyPreset(preset)}
-            data-testid={`lp-preset-${preset.id}`}
-          >
-            <div className="lp-preset-colors">
-              <span style={{ background: preset.values?.['branding.primaryColor'] }} />
-              <span style={{ background: preset.values?.['branding.secondaryColor'] }} />
-              <span style={{ background: preset.values?.['branding.accentColor'] }} />
-            </div>
-            <div className="lp-preset-info">
-              <strong>{preset.label}</strong>
-              <p>{preset.description}</p>
-            </div>
-            {activeId === preset.id && (
-              <div className="lp-preset-active-badge">
-                <i className="fas fa-check"></i>
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+      <ThemePresetPicker presets={presets} activeId={activeId} onApply={onApplyPreset} saving={saving} />
     </div>
   );
 }
@@ -791,62 +669,3 @@ function ContentTab({ settings, onChange, onSave, saving }) {
 }
 
 export default LivePreview;
-
-/**
- * Lightens a hex color until it guarantees WCAG AA contrast (4.5:1) against
- * a typical dark background. Iteratively mixes toward #f8fafc.
- */
-function lightenForDarkPreview(hex: string, darkBgHex: string | null = null): string {
-  const clean = hex.replace('#', '');
-  if (clean.length !== 6) return hex;
-
-  const toLinear = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-  const calcLum = (r: number, g: number, b: number) => 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
-  const contrastRatio = (l1: number, l2: number) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-
-  // Use actual dark bg luminance if available, otherwise conservative estimate
-  let darkBgLum = 0.025;
-  if (darkBgHex) {
-    const dc = darkBgHex.replace('#', '');
-    if (dc.length === 6) {
-      darkBgLum = calcLum(parseInt(dc.slice(0, 2), 16), parseInt(dc.slice(2, 4), 16), parseInt(dc.slice(4, 6), 16));
-    }
-  }
-
-  if (contrastRatio(calcLum(r, g, b), darkBgLum) >= 4.5) return hex; // already passes AA
-
-  // Iteratively mix toward #f8fafc (20 steps = 5% increments)
-  const tr = 248, tg = 250, tb = 252;
-  for (let step = 1; step <= 20; step++) {
-    const t = step / 20;
-    const nr = Math.round(r + (tr - r) * t);
-    const ng = Math.round(g + (tg - g) * t);
-    const nb = Math.round(b + (tb - b) * t);
-    if (contrastRatio(calcLum(nr, ng, nb), darkBgLum) >= 4.5) {
-      return `#${nr.toString(16).padStart(2, '0')}${ng.toString(16).padStart(2, '0')}${nb.toString(16).padStart(2, '0')}`;
-    }
-  }
-  return '#f8fafc'; // guaranteed-readable fallback
-}
-
-function mergeAndOrderPresets(storedPresets: any[]) {
-  const byId = new Map<string, any>();
-  TOP_THEME_TEMPLATES.forEach((preset) => byId.set(String(preset.id).trim(), preset));
-  storedPresets.forEach((preset) => {
-    const id = String(preset?.id || '').trim();
-    if (!id) return;
-    byId.set(id, preset);
-  });
-
-  const merged = Array.from(byId.values());
-  merged.sort((a, b) => {
-    if (a.id === 'classic') return -1;
-    if (b.id === 'classic') return 1;
-    return String(a.label || '').localeCompare(String(b.label || ''));
-  });
-  return merged;
-}

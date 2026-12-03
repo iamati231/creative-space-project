@@ -19,7 +19,6 @@ const BlogDetailPage: React.FC = () => {
         <div className="container">
           <h1>Artikel nicht gefunden</h1>
           <div style={{ display: 'flex', gap: '0.75rem' }}>
-            <Link to="/" className="btn btn-secondary">Zur Startseite</Link>
             <Link to="/" className="btn btn-primary">Zur Startseite</Link>
           </div>
         </div>

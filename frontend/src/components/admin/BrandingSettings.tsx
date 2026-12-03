@@ -1,10 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../services/api';
-import { TOP_THEME_TEMPLATES } from '../../config/themeTemplates';
+import { TOP_THEME_TEMPLATES, mergePresetsWithBuiltins } from '../../config/themeTemplates';
+import { THEME_OVERRIDE_KEYS, resolvePalette } from '../../utils/themePalette';
+import { toBulkPayload, mergeVersions, VersionMap } from '../../utils/settingsVersions';
 import MediaPickerModal from './MediaPickerModal';
+import ThemePresetPicker from './ThemePresetPicker';
 import './BrandingSettings.css';
 
 type SettingsMap = Record<string, string>;
@@ -19,6 +23,7 @@ function BrandingSettings() {
   const { token } = useAuth();
   const { reload: reloadTheme, resolveAssetUrl } = useTheme();
   const [settings, setSettings] = useState<SettingsMap>({});
+  const [versions, setVersions] = useState<VersionMap>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -27,6 +32,7 @@ function BrandingSettings() {
   const [logoBroken, setLogoBroken] = useState(false);
   const [faviconBroken, setFaviconBroken] = useState(false);
   const [pickerTarget, setPickerTarget] = useState<'logo' | 'favicon' | null>(null);
+  const [colorEditMode, setColorEditMode] = useState<'light' | 'dark'>('light');
 
   const fontOptions = [
     { label: 'Inter (Google)', value: 'Inter, system-ui, sans-serif' },
@@ -52,33 +58,17 @@ function BrandingSettings() {
   const fontSizes = ['14px', '15px', '16px', '17px', '18px', '20px'];
 
   const themePresets = useMemo(() => {
-    const mergeWithTopTemplates = (presets: ThemePreset[]) => {
-      const byId = new Map<string, ThemePreset>();
-
-      TOP_THEME_TEMPLATES.forEach((tpl) => {
-        byId.set(String(tpl.id).trim(), tpl);
-      });
-
-      presets.forEach((preset) => {
-        const id = String(preset?.id || '').trim();
-        if (!id) return;
-        byId.set(id, preset);
-      });
-
-      return Array.from(byId.values());
-    };
-
     try {
       const raw = settings['branding.theme.presets'];
       const normalized = typeof raw === 'string' ? raw.replace(/^\s*"+|"+\s*$/g, '').replace(/\\"/g, '"') : raw;
       const parsed = normalized ? (JSON.parse(normalized) as ThemePreset[]) : [];
-      return Array.isArray(parsed) && parsed.length > 0
-        ? mergeWithTopTemplates(parsed)
-        : TOP_THEME_TEMPLATES;
+      return mergePresetsWithBuiltins(Array.isArray(parsed) ? parsed : []);
     } catch {
       return TOP_THEME_TEMPLATES;
     }
   }, [settings]);
+
+  const resolvedPalette = useMemo(() => resolvePalette(settings), [settings]);
 
   useEffect(() => {
     loadSettings();
@@ -94,10 +84,13 @@ function BrandingSettings() {
       const response = await api.getSettingsByCategory(token, 'BRANDING');
       if (response.success && response.data) {
         const settingsMap = {};
+        const versionMap: VersionMap = {};
         response.data.forEach(item => {
           settingsMap[item.key] = item.value;
+          versionMap[item.key] = item.version;
         });
         setSettings(settingsMap);
+        setVersions(versionMap);
       }
     } catch (error) {
       console.error('Fehler beim Laden:', error);
@@ -223,30 +216,34 @@ function BrandingSettings() {
     }
   };
 
+  // Every known optional override key resets to "" first, then the preset's own values
+  // (if any) win - otherwise a *Dark/cta*/link*/focusRing* override left over from the
+  // PREVIOUS preset would silently keep applying to the new one.
   const applyThemePreset = async (preset: ThemePreset) => {
     if (!preset?.values) return;
 
     setSaving(true);
     setMessage('');
+    const previousSettings = settings;
 
     try {
+      const resetOverrides = Object.fromEntries(THEME_OVERRIDE_KEYS.map((k) => [k, '']));
       const updates = {
+        ...resetOverrides,
         ...preset.values,
         'branding.theme.active': preset.id,
         'branding.theme.mode': 'preset',
       };
 
-      for (const [key, value] of Object.entries(updates)) {
-        // eslint-disable-next-line no-await-in-loop
-        await api.updateSetting(token, key, value);
-      }
-
       setSettings((prev) => ({ ...prev, ...updates }));
-      setMessage(`✅ Theme \"${preset.label}\" aktiviert`);
+      const result = await api.bulkUpdateSettings(token, toBulkPayload(updates, versions));
+      setVersions((prev) => mergeVersions(prev, result?.data));
+      setMessage(`✅ Theme "${preset.label}" aktiviert`);
       setTimeout(() => setMessage(''), 3000);
       reloadTheme();
-    } catch (error) {
-      setMessage('❌ Theme konnte nicht angewendet werden');
+    } catch (error: any) {
+      setSettings(previousSettings);
+      setMessage(`❌ Theme konnte nicht angewendet werden: ${error?.message || 'unbekannter Fehler'}`);
     } finally {
       setSaving(false);
     }
@@ -263,7 +260,6 @@ function BrandingSettings() {
   }
 
   const isCustomMode = (settings['branding.theme.mode'] || 'preset') === 'custom';
-  const mediaOnlyMode = true;
 
   return (
     <AdminLayout>
@@ -272,8 +268,6 @@ function BrandingSettings() {
         <p className="page-subtitle">Logo- und Favicon-Einstellungen</p>
 
         {message && <div className="save-message">{message}</div>}
-        {!mediaOnlyMode && (
-        <>
         <div className="settings-section">
           <h2><i className="fas fa-adjust"></i> Theme-Modus</h2>
           <div className="theme-mode-switch">
@@ -286,72 +280,19 @@ function BrandingSettings() {
           <div className="settings-section">
             <div className="section-header-row">
               <h2><i className="fas fa-swatchbook"></i> Theme-Auswahl</h2>
-              {(() => {
-                const activeId = (settings['branding.theme.active'] || '').trim();
-                const activePreset = themePresets.find(p => String(p.id).trim() === activeId);
-                return activePreset ? (
-                  <button
-                    className="btn-secondary btn-sm"
-                    disabled={saving}
-                    onClick={() => applyThemePreset(activePreset)}
-                    title={`„${activePreset.label}" auf Preset-Standardwerte zurücksetzen`}
-                  >
-                    <i className="fas fa-undo-alt"></i> Zurücksetzen
-                  </button>
-                ) : null;
-              })()}
+              <Link to="/admin/live-preview" className="btn-secondary btn-sm">
+                <i className="fas fa-eye"></i> Live-Vorschau öffnen
+              </Link>
             </div>
-            <div className="theme-preset-grid">
-              {themePresets.map((preset) => {
-                const p = preset.values?.['branding.primaryColor'] || '#6366f1';
-                const s = preset.values?.['branding.secondaryColor'] || '#8b5cf6';
-                const a = preset.values?.['branding.accentColor'] || '#ec4899';
-                const isActive = (settings['branding.theme.active'] || '').trim() === String(preset.id).trim();
-                const fontName = (preset.values?.['branding.fontHeading'] || 'Sans-Serif').split(',')[0].trim();
-                return (
-                  <div key={preset.id} className={`theme-preset-card ${isActive ? 'active' : ''}`}>
-                    {isActive && <div className="tpc-active-badge"><i className="fas fa-check"></i> Aktiv</div>}
-                    {/* Mini Website Mockup */}
-                    <div className="tpc-mockup">
-                      <div className="tpcm-header" style={{ background: '#1e293b' }}>
-                        <div className="tpcm-logo" style={{ background: p }}></div>
-                        <div className="tpcm-nav"><span></span><span></span><span></span></div>
-                      </div>
-                      <div className="tpcm-hero" style={{ background: `linear-gradient(135deg, ${p}30, ${s}25)` }}>
-                        <div className="tpcm-title" style={{ background: p + 'bb' }}></div>
-                        <div className="tpcm-sub"></div>
-                        <div className="tpcm-btn" style={{ background: p }}></div>
-                      </div>
-                      <div className="tpcm-sections">
-                        <div className="tpcm-card" style={{ borderTopColor: p }}></div>
-                        <div className="tpcm-card" style={{ borderTopColor: s }}></div>
-                        <div className="tpcm-card" style={{ borderTopColor: a }}></div>
-                      </div>
-                      <div className="tpcm-footer" style={{ background: '#0f172a' }}></div>
-                    </div>
-                    {/* Info */}
-                    <div className="tpc-body">
-                      <div className="tpc-swatches">
-                        <span style={{ background: p }} title="Primary"></span>
-                        <span style={{ background: s }} title="Secondary"></span>
-                        <span style={{ background: a }} title="Accent"></span>
-                        <span className="tpc-font-badge">{fontName}</span>
-                      </div>
-                      <h3>{preset.label}</h3>
-                      <p>{preset.description}</p>
-                      <button
-                        className={`tpc-btn ${isActive ? 'active' : ''}`}
-                        disabled={saving || isActive}
-                        onClick={() => applyThemePreset(preset)}
-                        data-testid={`apply-preset-${preset.id}`}
-                      >
-                        {isActive ? <><i className="fas fa-check"></i> Aktiv</> : 'Anwenden'}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <p className="page-subtitle">
+              Klick auf ein Preset um es anzuwenden. Erneuter Klick auf das aktive Preset setzt es auf seine Standardwerte zurück.
+            </p>
+            <ThemePresetPicker
+              presets={themePresets}
+              activeId={(settings['branding.theme.active'] || '').trim()}
+              onApply={applyThemePreset}
+              saving={saving}
+            />
           </div>
         )}
 
@@ -500,8 +441,6 @@ function BrandingSettings() {
             </div>
           </div>
         </div>
-        )}
-        </>
         )}
 
         {/* Logo Upload */}
@@ -680,11 +619,18 @@ function BrandingSettings() {
           resolveAssetUrl={resolveAssetUrl}
         />
 
-        {!mediaOnlyMode && isCustomMode && (<>
+        {isCustomMode && (<>
         {/* Farben */}
         <div className="settings-section">
-          <h2><i className="fas fa-palette"></i> Farben</h2>
-          
+          <div className="section-header-row">
+            <h2><i className="fas fa-palette"></i> Farben</h2>
+            <div className="theme-mode-switch">
+              <button className={`btn-mode ${colorEditMode === 'light' ? 'active' : ''}`} onClick={() => setColorEditMode('light')}>Light</button>
+              <button className={`btn-mode ${colorEditMode === 'dark' ? 'active' : ''}`} onClick={() => setColorEditMode('dark')}>Dark</button>
+            </div>
+          </div>
+
+          {colorEditMode === 'light' ? (
           <div className="color-grid">
             <ColorField
               label="Primärfarbe"
@@ -693,7 +639,7 @@ function BrandingSettings() {
               onSave={() => handleSave('branding.primaryColor')}
               saving={saving}
             />
-            
+
             <ColorField
               label="Sekundärfarbe"
               value={settings['branding.secondaryColor'] || '#8b5cf6'}
@@ -701,7 +647,7 @@ function BrandingSettings() {
               onSave={() => handleSave('branding.secondaryColor')}
               saving={saving}
             />
-            
+
             <ColorField
               label="Akzentfarbe"
               value={settings['branding.accentColor'] || '#ec4899'}
@@ -709,7 +655,7 @@ function BrandingSettings() {
               onSave={() => handleSave('branding.accentColor')}
               saving={saving}
             />
-            
+
             <ColorField
               label="Hintergrundfarbe"
               value={settings['branding.backgroundColor'] || '#0f172a'}
@@ -717,7 +663,7 @@ function BrandingSettings() {
               onSave={() => handleSave('branding.backgroundColor')}
               saving={saving}
             />
-            
+
             <ColorField
               label="Oberflächenfarbe"
               value={settings['branding.surfaceColor'] || '#1e293b'}
@@ -725,7 +671,7 @@ function BrandingSettings() {
               onSave={() => handleSave('branding.surfaceColor')}
               saving={saving}
             />
-            
+
             <ColorField
               label="Textfarbe"
               value={settings['branding.textColor'] || '#f1f5f9'}
@@ -734,6 +680,68 @@ function BrandingSettings() {
               saving={saving}
             />
           </div>
+          ) : (
+          <div className="color-grid">
+            <ColorField
+              label="Primärfarbe (Dark)"
+              value={settings['branding.primaryColorDark'] || ''}
+              placeholder={resolvedPalette.dark.primary}
+              onChange={(val) => handleChange('branding.primaryColorDark', val)}
+              onSave={() => handleSave('branding.primaryColorDark')}
+              saving={saving}
+            />
+
+            <ColorField
+              label="Sekundärfarbe (Dark)"
+              value={settings['branding.secondaryColorDark'] || ''}
+              placeholder={resolvedPalette.dark.secondary}
+              onChange={(val) => handleChange('branding.secondaryColorDark', val)}
+              onSave={() => handleSave('branding.secondaryColorDark')}
+              saving={saving}
+            />
+
+            <ColorField
+              label="Akzentfarbe (Dark)"
+              value={settings['branding.accentColorDark'] || ''}
+              placeholder={resolvedPalette.dark.accent}
+              onChange={(val) => handleChange('branding.accentColorDark', val)}
+              onSave={() => handleSave('branding.accentColorDark')}
+              saving={saving}
+            />
+
+            <ColorField
+              label="Hintergrundfarbe (Dark)"
+              value={settings['branding.backgroundColorDark'] || ''}
+              placeholder={resolvedPalette.dark.background}
+              onChange={(val) => handleChange('branding.backgroundColorDark', val)}
+              onSave={() => handleSave('branding.backgroundColorDark')}
+              saving={saving}
+            />
+
+            <ColorField
+              label="Oberflächenfarbe (Dark)"
+              value={settings['branding.surfaceColorDark'] || ''}
+              placeholder={resolvedPalette.dark.surface}
+              onChange={(val) => handleChange('branding.surfaceColorDark', val)}
+              onSave={() => handleSave('branding.surfaceColorDark')}
+              saving={saving}
+            />
+
+            <ColorField
+              label="Textfarbe (Dark)"
+              value={settings['branding.textColorDark'] || ''}
+              placeholder={resolvedPalette.dark.text}
+              onChange={(val) => handleChange('branding.textColorDark', val)}
+              onSave={() => handleSave('branding.textColorDark')}
+              saving={saving}
+            />
+          </div>
+          )}
+          {colorEditMode === 'dark' && (
+            <p className="upload-hint">
+              Leere Felder übernehmen automatisch einen kontrastsicheren, aus den Light-Farben abgeleiteten Vorschlag (als Platzhalter sichtbar).
+            </p>
+          )}
         </div>
 
         {/* Schriftarten */}
@@ -803,14 +811,14 @@ function BrandingSettings() {
   );
 }
 
-function ColorField({ label, value, onChange, onSave, saving }) {
+function ColorField({ label, value, placeholder = '', onChange, onSave, saving }) {
   return (
     <div className="color-field">
       <label>{label}</label>
       <div className="color-input-group">
         <input
           type="color"
-          value={value}
+          value={value || placeholder || '#000000'}
           onChange={(e) => onChange(e.target.value)}
           className="color-picker"
         />
@@ -819,7 +827,7 @@ function ColorField({ label, value, onChange, onSave, saving }) {
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className="color-text"
-          placeholder="#000000"
+          placeholder={placeholder || '#000000'}
         />
         <button 
           onClick={onSave} 

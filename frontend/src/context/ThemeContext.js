@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
+import { resolvePalette, applyPaletteVars, resolveThemeStyle } from '../utils/themePalette';
 
 const ThemeContext = createContext({
   branding: null,
@@ -36,11 +37,9 @@ export function ThemeProvider({ children }) {
   const setColorMode = (mode) => {
     setColorModeState(mode);
     applyColorMode(document.documentElement, mode);
-    if (mode === 'auto') {
-      localStorage.removeItem('theme');
-    } else {
-      localStorage.setItem('theme', mode);
-    }
+    // A deliberate 'auto' choice is persisted as the literal string, distinct from
+    // "visitor never interacted" (no key at all) — see loadBranding's priority order.
+    localStorage.setItem('theme', mode);
   };
 
   // React to system color scheme changes when colorMode = 'auto'
@@ -78,44 +77,9 @@ export function ThemeProvider({ children }) {
     // Preset values provide defaults, but explicitly saved branding keys must win.
     const themed = { ...resolveActivePresetValues(brandingData), ...brandingData };
 
-    // ── Background / surface / text — swap principle for dark mode ───────────
-    // Design rule: dark-bg = light-text color, dark-text = light-bg color.
-    // This ensures authentic brand-specific dark themes (e.g. Navy bg → light text
-    // becomes the dark background; light bg becomes the dark text).
-    const bgHex      = themed['branding.backgroundColor'];
-    const surfaceHex = themed['branding.surfaceColor'];
-    const textHex    = themed['branding.textColor'];
-    // The actual dark background is textHex — pass it to lightenForDark so contrast
-    // is calculated against the REAL dark bg instead of a generic estimate.
-
-    if (bgHex)      root.style.setProperty('--brand-bg-light',      bgHex);
-    if (surfaceHex) root.style.setProperty('--brand-surface-light',  surfaceHex);
-    if (textHex)    root.style.setProperty('--brand-text-light',     textHex);
-
-    if (textHex) root.style.setProperty('--brand-bg-dark',   textHex);   // dark bg  = light text tone
-    if (bgHex)   root.style.setProperty('--brand-text-dark', bgHex);     // dark text = light bg tone
-    if (textHex && surfaceHex) {
-      // Dark surface: slightly elevated above dark-bg (≈18% surface influence)
-      root.style.setProperty('--brand-surface-dark', `color-mix(in srgb, ${textHex} 82%, ${surfaceHex})`);
-    }
-
-    // ── Brand colors + WCAG-AA-guaranteed dark-mode variants ─────────────────
-    // IMPORTANT: We set --primary-color-light and --primary-color-dark, NEVER
-    // --primary-color directly. CSS rules in theme.css do the switching based on
-    // data-theme. Setting --primary-color via inline style would override those rules
-    // due to higher specificity, breaking dark-mode color swapping entirely.
-    if (themed['branding.primaryColor']) {
-      root.style.setProperty('--primary-color-light', themed['branding.primaryColor']);
-      root.style.setProperty('--primary-color-dark',  lightenForDark(themed['branding.primaryColor'], textHex));
-    }
-    if (themed['branding.secondaryColor']) {
-      root.style.setProperty('--secondary-color-light', themed['branding.secondaryColor']);
-      root.style.setProperty('--secondary-color-dark',  lightenForDark(themed['branding.secondaryColor'], textHex));
-    }
-    if (themed['branding.accentColor']) {
-      root.style.setProperty('--accent-color-light', themed['branding.accentColor']);
-      root.style.setProperty('--accent-color-dark',  lightenForDark(themed['branding.accentColor'], textHex));
-    }
+    // ── Full light/dark palette (background/surface/text/brand/link/cta/focus) ──
+    // Single source of truth shared with LivePreview and ThemePresetPicker.
+    applyPaletteVars((name, value) => root.style.setProperty(name, value), resolvePalette(themed));
 
     if (themed['branding.fontFamily']) {
       ensureGoogleFontLoaded(themed['branding.fontFamily']);
@@ -217,19 +181,6 @@ export function ThemeProvider({ children }) {
   );
 }
 
-function resolveThemeStyle(brandingData) {
-  const explicit = String(brandingData?.['branding.theme.style'] || '').toLowerCase().trim();
-  const activePreset = String(brandingData?.['branding.theme.active'] || '').toLowerCase().trim();
-  const candidate = explicit || activePreset;
-
-  if (candidate.includes('minimal') || candidate.includes('clean')) return 'minimal';
-  if (candidate.includes('editorial')) return 'editorial';
-  if (candidate.includes('classic')) return 'minimal';
-  if (candidate.includes('vibrant') || candidate.includes('neon') || candidate.includes('bold')) return 'vibrant';
-
-  return 'default';
-}
-
 function normalizeSectionSpacing(value) {
   const normalized = String(value || '').trim();
   if (!normalized || normalized === '100px') return 'var(--section-spacing)';
@@ -300,52 +251,6 @@ function applyColorMode(root, colorMode) {
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     root.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
   }
-}
-
-/**
- * Returns a lightened hex color guaranteed to pass WCAG AA (4.5:1) against the
- * given dark background. Iteratively mixes toward #f8fafc in 20 steps.
- *
- * @param {string} hex        - The foreground color to lighten.
- * @param {string} [darkBgHex] - The actual dark background hex. When provided the
- *                               exact luminance is used; otherwise falls back to a
- *                               conservative estimate (~0.025).
- */
-function lightenForDark(hex, darkBgHex = null) {
-  const clean = String(hex || '').replace('#', '').trim();
-  if (clean.length !== 6) return hex;
-
-  const toLinear = (c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-  const calcLum  = (r, g, b) => 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
-  const contrastRatio = (l1, l2) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-
-  // Compute dark bg luminance from actual hex, or fall back to conservative estimate
-  let darkBgLum = 0.025;
-  if (darkBgHex) {
-    const dc = String(darkBgHex).replace('#', '').trim();
-    if (dc.length === 6) {
-      darkBgLum = calcLum(parseInt(dc.slice(0, 2), 16), parseInt(dc.slice(2, 4), 16), parseInt(dc.slice(4, 6), 16));
-    }
-  }
-
-  if (contrastRatio(calcLum(r, g, b), darkBgLum) >= 4.5) return hex; // already passes AA
-
-  // Iteratively mix toward #f8fafc (20 steps = 5% increments)
-  const tr = 248, tg = 250, tb = 252;
-  for (let step = 1; step <= 20; step++) {
-    const t = step / 20;
-    const nr = Math.round(r + (tr - r) * t);
-    const ng = Math.round(g + (tg - g) * t);
-    const nb = Math.round(b + (tb - b) * t);
-    if (contrastRatio(calcLum(nr, ng, nb), darkBgLum) >= 4.5) {
-      return `#${nr.toString(16).padStart(2, '0')}${ng.toString(16).padStart(2, '0')}${nb.toString(16).padStart(2, '0')}`;
-    }
-  }
-  return '#f8fafc'; // guaranteed-readable fallback
 }
 
 function resolveAssetUrl(url, withCacheBust = false) {
