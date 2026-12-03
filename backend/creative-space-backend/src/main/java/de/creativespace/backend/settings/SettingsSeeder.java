@@ -4,6 +4,8 @@ import de.creativespace.backend.config.AppProperties;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
 /**
  * Legt Default-Settings beim Start an, sofern sie noch nicht in der DB existieren.
  * Bestehende Werte werden NICHT überschrieben.
@@ -19,6 +21,29 @@ public class SettingsSeeder implements CommandLineRunner {
         this.appProperties = appProperties;
     }
 
+    /**
+     * Aktuelle Migrationsnummer für {@link #migrateThemeDefaults()}. Hochzählen, wenn ein neuer
+     * Eintrag zu THEME_COLOR_FIXES hinzukommt, damit bereits migrierte Installationen den neuen
+     * Fix trotzdem einmalig anwenden.
+     */
+    private static final int CURRENT_THEME_MIGRATION_VERSION = 1;
+
+    /** Ein per Issue #20 korrigierter Preset-Default (alter Wert vor der Kontrastkorrektur → neuer Wert). */
+    private record ColorFix(String presetId, String settingKey, String oldDefault, String newDefault) {}
+
+    // Nur die Keys, deren Default sich durch die WCAG-Kontrastkorrektur (Issue #20) tatsächlich
+    // geändert hat - alle anderen Presets/Felder sind unverändert, eine Migration dafür wäre ein No-op.
+    private static final List<ColorFix> THEME_COLOR_FIXES = List.of(
+            new ColorFix("tech-blue-magenta",  "branding.secondaryColor", "#00D4FF", "#009AB9"),
+            new ColorFix("pastel-turquoise",   "branding.secondaryColor", "#40E0D0", "#2EA297"),
+            new ColorFix("fresh-peach-forest", "branding.secondaryColor", "#22C55E", "#1CA34E"),
+            new ColorFix("calm-mint-rose",     "branding.secondaryColor", "#98E6C0", "#63967D"),
+            new ColorFix("ocean",              "branding.primaryColor",   "#0EA5E9", "#0D99D8"),
+            new ColorFix("ocean",              "branding.secondaryColor", "#14B8A6", "#12A191"),
+            new ColorFix("sunset",             "branding.primaryColor",   "#F97316", "#E66A14"),
+            new ColorFix("forest",             "branding.secondaryColor", "#22C55E", "#1CA34E")
+    );
+
     @Override
     public void run(String... args) {
         seedMail();
@@ -28,6 +53,33 @@ public class SettingsSeeder implements CommandLineRunner {
         seedBranding();
         seedSeo();
         seedContent();
+        migrateThemeDefaults();
+    }
+
+    /**
+     * Einmalige, idempotente Korrektur für bereits aktive Installationen: Issue #20 hat die
+     * Default-Farben einiger Presets angepasst (WCAG-Kontrast). Für das aktuell aktive Preset wird
+     * pro betroffenem Key geprüft, ob der gespeicherte Wert noch exakt dem ALTEN Default entspricht
+     * (= nie vom Benutzer angepasst) - nur dann wird er auf den neuen Default aktualisiert. Weicht er
+     * ab, ist es eine echte Benutzeranpassung und bleibt unverändert. Gate über
+     * system.theme.migrationVersion macht wiederholte Läufe wirkungslos.
+     */
+    // Package-private (not private) so SettingsSeederTest can exercise it directly.
+    void migrateThemeDefaults() {
+        int version = Integer.parseInt(settingsService.get("system.theme.migrationVersion", "0"));
+        if (version >= CURRENT_THEME_MIGRATION_VERSION) {
+            return;
+        }
+
+        String activePreset = settingsService.get("branding.theme.active", "classic");
+        for (ColorFix fix : THEME_COLOR_FIXES) {
+            if (!fix.presetId().equals(activePreset)) continue;
+            String current = settingsService.getOrNull(fix.settingKey());
+            if (fix.oldDefault().equalsIgnoreCase(current)) {
+                settingsService.set(fix.settingKey(), fix.newDefault());
+            }
+        }
+        settingsService.set("system.theme.migrationVersion", String.valueOf(CURRENT_THEME_MIGRATION_VERSION));
     }
 
     // ── MAIL ────────────────────────────────────────────────────────────────────
@@ -50,6 +102,7 @@ public class SettingsSeeder implements CommandLineRunner {
         init("site.name",    "CreativeSpace",              "SYSTEM", "Website-Name");
         init("site.tagline", "Kreativität trifft Innovation.", "SYSTEM", "Tagline / Slogan");
         init("site.url",     "http://localhost",           "SYSTEM", "Öffentliche URL der Website");
+        init("system.theme.migrationVersion", "0", "SYSTEM", "Interner Stand der Theme-Default-Migration (siehe migrateThemeDefaults)");
     }
 
     // ── CONTACT ─────────────────────────────────────────────────────────────────
@@ -83,14 +136,11 @@ public class SettingsSeeder implements CommandLineRunner {
         // Theme-Presets
         init("branding.theme.mode", "preset", "BRANDING", "Theme-Modus: preset | custom");
         init("branding.theme.active", "classic", "BRANDING", "Aktiv gewähltes Theme-Preset");
-        init("branding.theme.presets",
-                """
-                [{"id":"classic","label":"Classic Indigo","description":"Klarer Business-Look in Indigo","values":{"branding.primaryColor":"#6366f1","branding.secondaryColor":"#8b5cf6","branding.accentColor":"#ec4899","branding.fontFamily":"Inter, system-ui, sans-serif","branding.fontHeading":"Poppins, sans-serif","branding.fontSizeBase":"16px"}},
-                {"id":"ocean","label":"Ocean Breeze","description":"Frischer, moderner Look in Türkis/Blau","values":{"branding.primaryColor":"#0ea5e9","branding.secondaryColor":"#14b8a6","branding.accentColor":"#22c55e","branding.fontFamily":"DM Sans, sans-serif","branding.fontHeading":"Montserrat, sans-serif","branding.fontSizeBase":"16px"}},
-                {"id":"sunset","label":"Sunset Creative","description":"Warmes, kreatives Farbschema","values":{"branding.primaryColor":"#f97316","branding.secondaryColor":"#ef4444","branding.accentColor":"#f59e0b","branding.fontFamily":"Work Sans, sans-serif","branding.fontHeading":"Playfair Display, serif","branding.fontSizeBase":"17px","branding.layoutVariant":"comfortable"}},
-                {"id":"forest","label":"Forest Calm","description":"Natürliche, ruhige Grüntöne","values":{"branding.primaryColor":"#16a34a","branding.secondaryColor":"#22c55e","branding.accentColor":"#84cc16","branding.fontFamily":"Nunito, sans-serif","branding.fontHeading":"Merriweather, serif","branding.fontSizeBase":"16px","branding.layoutVariant":"comfortable"}},
-                {"id":"minimal","label":"Minimal Mono","description":"Reduziert, kontrastreich, kompakt","values":{"branding.primaryColor":"#334155","branding.secondaryColor":"#64748b","branding.accentColor":"#0ea5e9","branding.fontFamily":"Source Sans 3, sans-serif","branding.fontHeading":"Oswald, sans-serif","branding.fontSizeBase":"15px","branding.layoutVariant":"compact"}}]""",
-                "BRANDING", "Verfügbare Theme-Presets als JSON");
+        // The 13 built-in presets live in the frontend's themeTemplates.ts and are merged in
+        // (mergePresetsWithBuiltins) field-wise over whatever is stored here - this key is only
+        // a place to persist genuine custom presets an admin creates, never a second built-in
+        // registry to keep in sync by hand (see Issue #20).
+        init("branding.theme.presets", "[]", "BRANDING", "Vom Admin angelegte Custom-Presets als JSON (leer = nur eingebaute Presets)");
         // Farben (CSS Custom Properties)
         init("branding.primaryColor",     "#6366f1", "BRANDING", "Primärfarbe (Buttons, Links, Highlights)");
         init("branding.secondaryColor",   "#8b5cf6", "BRANDING", "Sekundärfarbe (Akzente, Hover-Effekte)");
@@ -99,6 +149,24 @@ public class SettingsSeeder implements CommandLineRunner {
         init("branding.surfaceColor",     "#FFFFFF", "BRANDING", "Oberflächen-Farbe (Cards, Panels)");
         init("branding.textColor",        "#0F172A", "BRANDING", "Textfarbe");
         init("branding.textMutedColor",   "#475569", "BRANDING", "Gedämpfte Textfarbe (Sekundärtext)");
+
+        // Dark-Mode-Overrides + funktionale Rollen (leer = kein Override, Resolver berechnet den Wert;
+        // siehe themePalette.ts). Niemals mit einem berechneten Default seeden, sonst zählt ein frisch
+        // angelegter Key fälschlich als echter Override.
+        init("branding.primaryColorDark",      "", "BRANDING", "Override: Primärfarbe im Dark Mode (leer = automatisch berechnet)");
+        init("branding.secondaryColorDark",    "", "BRANDING", "Override: Sekundärfarbe im Dark Mode (leer = automatisch berechnet)");
+        init("branding.accentColorDark",       "", "BRANDING", "Override: Akzentfarbe im Dark Mode (leer = automatisch berechnet)");
+        init("branding.backgroundColorDark",   "", "BRANDING", "Override: Hintergrundfarbe im Dark Mode (leer = automatisch berechnet)");
+        init("branding.surfaceColorDark",      "", "BRANDING", "Override: Oberflächenfarbe im Dark Mode (leer = automatisch berechnet)");
+        init("branding.textColorDark",         "", "BRANDING", "Override: Textfarbe im Dark Mode (leer = automatisch berechnet)");
+        init("branding.linkColor",             "", "BRANDING", "Override: Link-Farbe Light Mode (leer = automatisch berechnet)");
+        init("branding.linkColorDark",         "", "BRANDING", "Override: Link-Farbe Dark Mode (leer = automatisch berechnet)");
+        init("branding.ctaBackgroundColor",    "", "BRANDING", "Override: CTA-Hintergrund Light Mode (leer = automatisch berechnet)");
+        init("branding.ctaBackgroundColorDark","", "BRANDING", "Override: CTA-Hintergrund Dark Mode (leer = automatisch berechnet)");
+        init("branding.ctaTextColor",          "", "BRANDING", "Override: CTA-Textfarbe Light Mode (leer = automatisch berechnet)");
+        init("branding.ctaTextColorDark",      "", "BRANDING", "Override: CTA-Textfarbe Dark Mode (leer = automatisch berechnet)");
+        init("branding.focusRingColor",        "", "BRANDING", "Override: Fokusring Light Mode (leer = automatisch berechnet)");
+        init("branding.focusRingColorDark",    "", "BRANDING", "Override: Fokusring Dark Mode (leer = automatisch berechnet)");
 
         // Typografie
         init("branding.fontFamily",       "Inter, system-ui, sans-serif", "BRANDING", "Haupt-Schriftart");
