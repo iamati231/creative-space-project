@@ -36,6 +36,7 @@ frontend/.parcel-cache/
 # Playwright E2E
 frontend/playwright-report/
 frontend/test-results/
+frontend/e2e/.auth-state.json
 
 # =========================
 # IDE / Editor

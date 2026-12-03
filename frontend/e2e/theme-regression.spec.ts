@@ -1,4 +1,5 @@
-import { test, expect, Page, Browser } from '@playwright/test';
+import path from 'path';
+import { test, expect, Page } from '@playwright/test';
 
 // Requires a running backend/frontend (docker-compose, or `yarn start` against a local
 // backend) and an admin account whose credentials are supplied via env vars - never
@@ -6,6 +7,11 @@ import { test, expect, Page, Browser } from '@playwright/test';
 // CI-only test admin.
 const ADMIN_USERNAME = process.env.E2E_ADMIN_USERNAME || '';
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || '';
+
+// Holds the logged-in admin's storageState (cookies/localStorage) so the 10 serial theme
+// tests below can each get a fresh page without re-running the login UI flow 10 times.
+// Gitignored - it's a real auth token, even if only for a CI-only test admin.
+const AUTH_STATE_PATH = path.join(__dirname, '.auth-state.json');
 
 const THEMES = ['classic', 'ocean', 'minimal', 'sunset', 'forest'] as const;
 const MODES = ['light', 'dark'] as const;
@@ -103,22 +109,22 @@ test.describe('Theme catalog regression (Issue #22)', () => {
   test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'E2E_ADMIN_USERNAME/E2E_ADMIN_PASSWORD not set');
   test.describe.configure({ mode: 'serial' });
 
-  let browser: Browser;
-  let page: Page;
-
-  test.beforeAll(async ({ browser: b }) => {
-    browser = b;
-    page = await browser.newPage();
-    await login(page);
+  // A fresh page per test (Playwright's own `page` fixture) instead of one page shared
+  // across all 10 serial tests - CI crashes ("Target page, context or browser has been
+  // closed") concentrated in the later tests of this sequence even after retries, which
+  // points at memory/listener accumulation in one long-lived page over many navigations.
+  test.beforeAll(async ({ browser }) => {
+    const setupPage = await browser.newPage();
+    await login(setupPage);
+    await setupPage.context().storageState({ path: AUTH_STATE_PATH });
+    await setupPage.close();
   });
 
-  test.afterAll(async () => {
-    await page.close();
-  });
+  test.use({ storageState: AUTH_STATE_PATH });
 
   for (const themeId of THEMES) {
     for (const mode of MODES) {
-      test(`${themeId} / ${mode}: WCAG contrast on the live site`, async () => {
+      test(`${themeId} / ${mode}: WCAG contrast on the live site`, async ({ page }) => {
         await applyTheme(page, themeId);
 
         // Set localStorage while still on /admin/branding, then navigate ONCE - a
