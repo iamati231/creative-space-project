@@ -506,22 +506,20 @@ function ThemeTab({ presets, settings, onApplyPreset, onResetColors, saving }) {
         <h3 className="lp-section-title" style={{ margin: 0 }}>
           <i className="fas fa-swatchbook"></i> Theme Presets
         </h3>
-        {activePreset && (
-          <button
-            className="lp-reset-btn"
-            onClick={() => onResetColors(activePreset)}
-            disabled={saving}
-            title={`Nur Farben von „${activePreset.label}" zurücksetzen`}
-          >
-            <i className="fas fa-undo-alt"></i> Farben zurücksetzen
-          </button>
-        )}
       </div>
       <p className="lp-section-desc">
         Klick auf ein Preset um es sofort anzuwenden.
         {activePreset && <> Aktiv: <strong>{activePreset.label}</strong></>}
       </p>
-      <ThemePresetPicker presets={presets} activeId={activeId} onApply={onApplyPreset} saving={saving} liveSettings={settings} />
+      <ThemePresetPicker
+        presets={presets}
+        activeId={activeId}
+        onApply={onApplyPreset}
+        onReset={onResetColors}
+        saving={saving}
+        liveSettings={settings}
+        compact
+      />
     </div>
   );
 }

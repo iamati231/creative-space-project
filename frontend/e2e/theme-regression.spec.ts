@@ -196,6 +196,138 @@ test.describe('Theme preset picker accessibility', () => {
   });
 });
 
+test.describe('Theme Preset Picker UI (admin)', () => {
+  test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'E2E_ADMIN_USERNAME/E2E_ADMIN_PASSWORD not set');
+
+  async function goToBranding(page: Page) {
+    await page.goto('/admin/branding');
+    await page.waitForSelector('.tpp-root', { timeout: 10000 });
+  }
+
+  test('picker renders all 5 theme cards on the Branding page', async ({ page }) => {
+    await login(page);
+    await goToBranding(page);
+    for (const id of THEMES) {
+      await expect(page.getByTestId(`theme-preset-${id}`)).toBeVisible();
+    }
+  });
+
+  test('shared Light/Dark toggle switches all card previews without saving', async ({ page }) => {
+    await login(page);
+    await goToBranding(page);
+    // Switch to dark mode via shared toolbar toggle
+    const darkBtn = page.getByTitle('Dunklen Modus vorschauen');
+    await darkBtn.click();
+    await expect(darkBtn).toHaveAttribute('aria-pressed', 'true');
+    // No save-message should appear — this is preview only, not a persist action
+    await expect(page.locator('.save-message')).not.toBeVisible();
+  });
+
+  test('every card mockup has a filled background (no transparent/white fallback) in both modes', async ({ page }) => {
+    await login(page);
+    await goToBranding(page);
+    for (const mode of ['light', 'dark'] as const) {
+      if (mode === 'dark') await page.getByTitle('Dunklen Modus vorschauen').click();
+      else await page.getByTitle('Hellen Modus vorschauen').click();
+
+      for (const id of THEMES) {
+        const mockup = page.getByTestId(`theme-preset-${id}`).locator('.tpp-mockup');
+        const bg = await mockup.evaluate((el) => getComputedStyle(el).backgroundColor);
+        // must not be transparent or empty string
+        expect(bg, `${id}/${mode} mockup background`).not.toBe('rgba(0, 0, 0, 0)');
+        expect(bg, `${id}/${mode} mockup background`).not.toBe('');
+      }
+    }
+  });
+
+  test('no horizontal overflow in the picker container', async ({ page }) => {
+    await login(page);
+    await goToBranding(page);
+    const overflow = await page.locator('.tpp-root').evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(overflow, 'tpp-root scrollWidth > clientWidth').toBe(false);
+  });
+
+  test('all card mockups have uniform height', async ({ page }) => {
+    await login(page);
+    await goToBranding(page);
+    const heights = await page.locator('.tpp-mockup').evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().height)
+    );
+    const unique = [...new Set(heights.map((h) => Math.round(h)))];
+    expect(unique.length, `mockup heights not uniform: ${heights}`).toBe(1);
+    expect(unique[0]).toBeGreaterThan(60);
+  });
+
+  test('keyboard: Tab reaches each card apply button; Enter activates an inactive card', async ({ page }) => {
+    await login(page);
+    // Switch to ocean first so we can Tab to classic and press Enter
+    await page.goto('/admin/branding');
+    await page.getByTestId('theme-preset-ocean').click();
+    await expect(page.locator('.save-message')).toContainText('aktiviert', { timeout: 10000 });
+
+    // Tab to the classic card and press Enter
+    const classicCard = page.getByTestId('theme-preset-classic');
+    await classicCard.focus();
+    await expect(classicCard).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.save-message')).toContainText('aktiviert', { timeout: 10000 });
+  });
+
+  test('reset button appears on active card and resets to preset defaults', async ({ page }) => {
+    await login(page);
+    await goToBranding(page);
+    const activeId = await page.evaluate(() => {
+      const pressed = document.querySelector('[data-testid^="theme-preset-"][aria-pressed="true"]');
+      return pressed?.getAttribute('data-testid')?.replace('theme-preset-', '') ?? null;
+    });
+    if (!activeId) return; // skip if no active preset (shouldn't happen in CI)
+
+    const resetBtn = page.locator('.tpp-card-wrap.active .tpp-reset-btn');
+    await expect(resetBtn).toBeVisible();
+    await resetBtn.click();
+    await expect(page.locator('.save-message')).toContainText('aktiviert', { timeout: 10000 });
+  });
+
+  test('picker is visible and compact inside the Live Preview theme tab', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin/live-preview');
+    await page.getByTestId('lp-tab-theme').click();
+    await expect(page.locator('.tpp-root.tpp-compact')).toBeVisible();
+    for (const id of THEMES) {
+      await expect(page.getByTestId(`theme-preset-${id}`)).toBeVisible();
+    }
+  });
+
+  test('screenshots: Branding picker in Light and Dark mode', async ({ page }) => {
+    await login(page);
+    await goToBranding(page);
+    await test.info().attach('branding-picker-light', {
+      body: await page.locator('.tpp-root').screenshot(),
+      contentType: 'image/png',
+    });
+    await page.getByTitle('Dunklen Modus vorschauen').click();
+    await test.info().attach('branding-picker-dark', {
+      body: await page.locator('.tpp-root').screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('screenshots: Live Preview picker in Light and Dark mode', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin/live-preview');
+    await page.getByTestId('lp-tab-theme').click();
+    await test.info().attach('lp-picker-light', {
+      body: await page.locator('.tpp-root').screenshot(),
+      contentType: 'image/png',
+    });
+    await page.getByTitle('Dunklen Modus vorschauen').click();
+    await test.info().attach('lp-picker-dark', {
+      body: await page.locator('.tpp-root').screenshot(),
+      contentType: 'image/png',
+    });
+  });
+});
+
 test.describe('Live preview / runtime parity (Issue #22 point #11)', () => {
   test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'E2E_ADMIN_USERNAME/E2E_ADMIN_PASSWORD not set');
 

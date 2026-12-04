@@ -308,12 +308,13 @@ function BrandingSettings() {
               </Link>
             </div>
             <p className="page-subtitle">
-              Klick auf ein Preset um es anzuwenden. Erneuter Klick auf das aktive Preset setzt es auf seine Standardwerte zurück.
+              Klick auf ein Preset um es anzuwenden. Das aktive Preset über die Schaltfläche am Preset zurücksetzen.
             </p>
             <ThemePresetPicker
               presets={themePresets}
               activeId={(settings['branding.theme.active'] || '').trim()}
               onApply={applyThemePreset}
+              onReset={applyThemePreset}
               saving={saving}
               liveSettings={settings}
             />
