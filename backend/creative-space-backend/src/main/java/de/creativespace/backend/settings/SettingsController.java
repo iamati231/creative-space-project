@@ -7,10 +7,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 @RestController
 public class SettingsController {
@@ -102,6 +105,10 @@ public class SettingsController {
         }
         String oldValue = settingsService.getOrNull(key);
         String newValue = body.get("value");
+        String validationError = validateValue(key, newValue);
+        if (validationError != null) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(validationError));
+        }
         AppSetting updated;
         try {
             updated = body.containsKey("version")
@@ -119,6 +126,76 @@ public class SettingsController {
             log.warn("Audit-Log für SETTING_UPDATE (key={}) fehlgeschlagen, Setting wurde trotzdem gespeichert", key, e);
         }
         return ResponseEntity.ok(ApiResponse.ok("Einstellung aktualisiert", updated));
+    }
+
+    private static final Set<String> COLOR_MODE_VALUES = Set.of("light", "dark", "auto");
+    private static final Set<String> THEME_MODE_VALUES = Set.of("preset", "custom");
+    private static final Set<String> LAYOUT_VARIANT_VALUES = Set.of("comfortable", "compact", "spacious");
+    private static final Set<String> SHADOW_STRENGTH_VALUES = Set.of("soft", "medium", "strong");
+    private static final Pattern HEX_COLOR = Pattern.compile("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$");
+
+    /** Validierung an der API-Grenze für bekannte Hex-Farb- und Enum-Keys; andere Keys (Fonts, Spacing, JSON-Blobs) bleiben ungeprüft. Gilt für Einzel- und Bulk-Updates. */
+    private String validateValue(String key, String value) {
+        if (value == null) {
+            return "Wert für '" + key + "' fehlt";
+        }
+        if (key.endsWith("colorMode")) {
+            return COLOR_MODE_VALUES.contains(value) ? null : "Ungültiger Wert für '" + key + "': erwartet light|dark|auto";
+        }
+        if (key.endsWith("theme.mode")) {
+            return THEME_MODE_VALUES.contains(value) ? null : "Ungültiger Wert für '" + key + "': erwartet preset|custom";
+        }
+        if (key.endsWith("layoutVariant")) {
+            return LAYOUT_VARIANT_VALUES.contains(value) ? null : "Ungültiger Wert für '" + key + "': erwartet comfortable|compact|spacious";
+        }
+        if (key.endsWith("shadowStrength")) {
+            return SHADOW_STRENGTH_VALUES.contains(value) ? null : "Ungültiger Wert für '" + key + "': erwartet soft|medium|strong";
+        }
+        if (key.endsWith("Color") || key.endsWith("ColorDark")) {
+            return value.isEmpty() || HEX_COLOR.matcher(value).matches() ? null : "Ungültiger Hex-Farbwert für '" + key + "'";
+        }
+        return null;
+    }
+
+    /**
+     * Mehrere Settings atomar aktualisieren (alles oder nichts). PUT /api/admin/settings/bulk
+     * Body: { "key1": {"value": "...", "expectedVersion": 3}, "key2": {"value": "..."} }
+     * expectedVersion ist optional; wird sie mitgeschickt und ist sie nicht mehr aktuell, rollt
+     * die gesamte Transaktion zurück (409, mit Angabe des kollidierten Keys).
+     */
+    @PutMapping("/api/admin/settings/bulk")
+    public ResponseEntity<ApiResponse<Map<String, AppSetting>>> updateBulk(
+            @RequestBody Map<String, SettingsService.SettingUpdate> updates) {
+        if (updates == null || updates.isEmpty()) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("Keine Settings zum Aktualisieren übergeben"));
+        }
+        for (Map.Entry<String, SettingsService.SettingUpdate> entry : updates.entrySet()) {
+            if (entry.getKey() == null || entry.getKey().isBlank()) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("Leerer Key ist nicht erlaubt"));
+            }
+            String error = validateValue(entry.getKey(), entry.getValue() == null ? null : entry.getValue().value());
+            if (error != null) {
+                return ResponseEntity.badRequest().body(ApiResponse.error(error));
+            }
+        }
+
+        Map<String, AppSetting> updated;
+        try {
+            updated = settingsService.setAll(updates);
+        } catch (ObjectOptimisticLockingFailureException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(
+                    "Einstellung '" + e.getIdentifier() + "' wurde zwischenzeitlich von einer anderen Sitzung geändert. Bitte neu laden und erneut versuchen."));
+        }
+        try {
+            String keysJoined = String.join(",", updates.keySet());
+            // entity_id ist VARCHAR(255) - ein vollständiger Preset-Apply überschreitet das leicht.
+            String entityId = keysJoined.length() > 255 ? keysJoined.substring(0, 252) + "..." : keysJoined;
+            auditLogService.log("SETTING_BULK_UPDATE", "SETTING", entityId,
+                    updates.size() + " Settings per Bulk-Update aktualisiert");
+        } catch (Exception e) {
+            log.warn("Audit-Log für SETTING_BULK_UPDATE fehlgeschlagen, Settings wurden trotzdem gespeichert", e);
+        }
+        return ResponseEntity.ok(ApiResponse.ok("Settings aktualisiert", updated));
     }
 
     @PostMapping("/api/admin/settings/{key}/draft")

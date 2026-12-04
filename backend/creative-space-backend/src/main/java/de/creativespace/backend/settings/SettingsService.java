@@ -4,11 +4,14 @@ import de.creativespace.backend.translations.TranslationService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -60,12 +63,35 @@ public class SettingsService {
             s.setKey(key);
             return s;
         });
-        if (setting.getVersion() != null && !setting.getVersion().equals(expectedVersion)) {
+        if (!Objects.equals(setting.getVersion(), expectedVersion)) {
             throw new ObjectOptimisticLockingFailureException(AppSetting.class, key);
         }
         setting.setValue(value);
         setting.setUpdatedAt(LocalDateTime.now());
         return repository.save(setting);
+    }
+
+    /** Ein Eintrag für {@link #setAll}: neuer Wert + optional zuletzt gelesene Version. */
+    public record SettingUpdate(String value, Long expectedVersion) {}
+
+    /**
+     * Mehrere Settings atomar aktualisieren: entweder werden alle übernommen, oder (bei einem
+     * Versionskonflikt) keines. Jeder Eintrag läuft durch das bestehende, optimistic-lock-geschützte
+     * {@link #set(String, String, Long)} (bzw. {@link #set(String, String)} ohne expectedVersion) –
+     * ein Konflikt wirft ObjectOptimisticLockingFailureException, was die Transaktion vollständig
+     * zurückrollt (Spring-Default bei ungecheckter Exception).
+     */
+    @Transactional
+    public Map<String, AppSetting> setAll(Map<String, SettingUpdate> updates) {
+        Map<String, AppSetting> result = new LinkedHashMap<>();
+        for (Map.Entry<String, SettingUpdate> entry : updates.entrySet()) {
+            SettingUpdate update = entry.getValue();
+            AppSetting saved = update.expectedVersion() != null
+                    ? set(entry.getKey(), update.value(), update.expectedVersion())
+                    : set(entry.getKey(), update.value());
+            result.put(entry.getKey(), saved);
+        }
+        return result;
     }
 
     public AppSetting saveDraft(String key, String value) {

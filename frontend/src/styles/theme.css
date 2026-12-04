@@ -15,10 +15,25 @@
   --secondary-color-dark: #5eead4;
   --accent-color-dark:    #fb923c;
 
+  /* Functional roles – light/dark set by ThemeContext via resolvePalette(); same
+     light/dark + active pattern as the brand colors above. */
+  --link-color-light: var(--primary-color-light);
+  --link-color-dark: var(--primary-color-dark);
+  --cta-background-light: linear-gradient(135deg, var(--primary-color-light), var(--secondary-color-light));
+  --cta-background-dark: linear-gradient(135deg, var(--primary-color-dark), var(--secondary-color-dark));
+  --cta-text-light: #ffffff;
+  --cta-text-dark: #ffffff;
+  --focus-ring-light: var(--primary-color-light);
+  --focus-ring-dark: var(--primary-color-dark);
+
   /* Active values – CSS controls which variant is used; JS never sets these inline */
   --primary-color:   var(--primary-color-light);
   --secondary-color: var(--secondary-color-light);
   --accent-color:    var(--accent-color-light);
+  --link-color: var(--link-color-light);
+  --cta-background: var(--cta-background-light);
+  --cta-text: var(--cta-text-light);
+  --focus-ring: var(--focus-ring-light);
   --font-family: 'Poppins', -apple-system, sans-serif;
   --font-heading: 'Montserrat', sans-serif;
   --font-size-base: 16px;
@@ -59,6 +74,10 @@
   --primary-color:   var(--primary-color-light);
   --secondary-color: var(--secondary-color-light);
   --accent-color:    var(--accent-color-light);
+  --link-color: var(--link-color-light);
+  --cta-background: var(--cta-background-light);
+  --cta-text: var(--cta-text-light);
+  --focus-ring: var(--focus-ring-light);
   color-scheme: light;
 }
 
@@ -68,7 +87,7 @@
   --card-bg: var(--brand-surface-dark);
   --text-color: var(--brand-text-dark);
   --text-muted: color-mix(in srgb, var(--brand-text-dark) 60%, var(--brand-bg-dark));
-  --border-color: color-mix(in srgb, var(--brand-bg-dark) 70%, var(--brand-text-dark));
+  --border-color: color-mix(in srgb, var(--brand-bg-dark) 60%, var(--brand-text-dark));
   --dark-color: #f1f5f9;
   --light-color: #0f172a;
   --shadow-sm: 0 2px 8px rgba(0,0,0,0.3);
@@ -78,6 +97,20 @@
   --primary-color: var(--primary-color-dark);
   --secondary-color: var(--secondary-color-dark);
   --accent-color: var(--accent-color-dark);
+  --link-color: var(--link-color-dark);
+  --cta-background: var(--cta-background-dark);
+  --cta-text: var(--cta-text-dark);
+  --focus-ring: var(--focus-ring-dark);
+}
+
+/* Visible keyboard focus indicator, themed to the current palette's focus-ring role */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 /* Theme style variants (set via branding.theme.style / branding.theme.active) */
@@ -87,7 +120,6 @@
 }
 
 [data-theme-style='minimal'] .btn-primary {
-  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
   box-shadow: none;
 }
 
@@ -99,10 +131,6 @@
 [data-theme-style='vibrant'] .section-title::after {
   width: 72px;
   height: 5px;
-}
-
-[data-theme-style='vibrant'] .btn-primary {
-  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color), var(--accent-color));
 }
 
 [data-theme-style='editorial'] {

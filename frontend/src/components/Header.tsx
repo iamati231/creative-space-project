@@ -27,7 +27,19 @@ const Header: React.FC = () => {
 
   const [isSticky, setIsSticky] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const isDark = colorMode === 'dark';
+  const [systemPrefersDark, setSystemPrefersDark] = useState(
+    () => window.matchMedia('(prefers-color-scheme: dark)').matches
+  );
+  // 'auto' resolves to whatever the OS prefers (see ThemeContext's applyColorMode) - the
+  // toggle's own visual state must follow that resolution, not just the literal 'dark' value.
+  const isDark = colorMode === 'dark' || (colorMode === 'auto' && systemPrefersDark);
+  const NEXT_COLOR_MODE: Record<string, string> = { light: 'dark', dark: 'auto', auto: 'light' };
+  const COLOR_MODE_ICON: Record<string, string> = { light: 'fa-sun', dark: 'fa-moon', auto: 'fa-adjust' };
+  const COLOR_MODE_TITLE: Record<string, string> = {
+    light: 'Hellmodus aktiv – Klick für Dunkelmodus',
+    dark: 'Dunkelmodus aktiv – Klick für Automatisch',
+    auto: 'Automatisch (Systemeinstellung) – Klick für Hellmodus',
+  };
   const [logoBroken, setLogoBroken] = useState(false);
   const currentLang = (i18n.resolvedLanguage || i18n.language || 'de').split('-')[0];
   const isHomePage = location.pathname === '/';
@@ -48,6 +60,13 @@ const Header: React.FC = () => {
   useEffect(() => {
     setLogoBroken(false);
   }, [logo?.url]);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handler = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
 
   const scrollTo = (id: string) => {
     if (!isHomePage) {
@@ -125,12 +144,12 @@ const Header: React.FC = () => {
 
           <button
             className={`dark-mode-toggle ${isDark ? 'active' : ''}`}
-            onClick={() => setColorMode(isDark ? 'light' : 'dark')}
-            title={isDark ? 'Hellmodus' : 'Dunkelmodus'}
+            onClick={() => setColorMode(NEXT_COLOR_MODE[colorMode] || 'light')}
+            title={COLOR_MODE_TITLE[colorMode] || COLOR_MODE_TITLE.light}
           >
             <span className="toggle-track">
               <span className="toggle-thumb">
-                <i className={`fas ${isDark ? 'fa-sun' : 'fa-moon'}`}></i>
+                <i className={`fas ${COLOR_MODE_ICON[colorMode] || 'fa-sun'}`}></i>
               </span>
             </span>
           </button>

@@ -127,6 +127,25 @@ const api = {
     return response.json();
   },
 
+  // Admin: mehrere Settings atomar speichern (alles oder nichts). `updates` ist
+  // { [key]: { value, expectedVersion? } }. Bei einem Versionskonflikt (409) wird nichts
+  // gespeichert; payload.message nennt den kollidierten Key.
+  bulkUpdateSettings: async (token, updates) => {
+    const response = await apiFetch(`${API_BASE}/admin/settings/bulk`, {
+      method: 'PUT',
+      headers: {
+        ...authHeaders(token),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(updates),
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(payload?.message || 'Bulk-Update fehlgeschlagen');
+    }
+    return payload;
+  },
+
   saveSettingDraft: async (token, key, value) => {
     const response = await apiFetch(`${API_BASE}/admin/settings/${key}/draft`, {
       method: 'POST',
