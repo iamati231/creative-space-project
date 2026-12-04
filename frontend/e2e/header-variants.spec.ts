@@ -5,26 +5,38 @@
  * variant-specific rendering. Runs against a live stack
  * (docker-compose or `yarn start` with a running backend).
  *
- * header.variant is controlled via DOM attribute patching (setVariant).
- * We wait for `header.header[data-header-variant]` before patching — this
- * ensures React has already applied the settings API response, so no
- * subsequent re-render will overwrite our patch.
+ * Variant-specific visual tests inject `header.variant` via route
+ * interception on /api/public/settings before navigation, so React
+ * itself sets data-header-variant from the injected value. This is
+ * immune to re-render resets from the content API or any other
+ * concurrent state update.
  */
 import { test, expect, Page } from '@playwright/test';
 
 const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:3000';
+const SETTINGS_RE = /\/api\/public\/settings/;
 
-/** Wait until React has applied the variant from the settings API. */
+type Variant = 'classic' | 'floating' | 'minimal';
+
+/**
+ * Navigate with a specific header variant injected into the settings API.
+ * React reads the injected value and sets data-header-variant itself —
+ * no DOM patching, no race conditions with concurrent re-renders.
+ */
+async function gotoWithVariant(page: Page, variant: Variant, url = BASE_URL) {
+  await page.route(SETTINGS_RE, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json() as Record<string, string>;
+    await route.fulfill({ json: { ...body, 'header.variant': variant } });
+  });
+  await page.goto(url);
+  await page.waitForSelector(`header.header[data-header-variant="${variant}"]`, { timeout: 15_000 });
+}
+
+/** Wait until React has applied the variant from the real settings API. */
 async function waitForHeader(page: Page) {
   // data-header-variant is set after getSetting() returns — means settings API responded
   await page.waitForSelector('header.header[data-header-variant]', { timeout: 15_000 });
-}
-
-/** Force a header variant by patching the data attribute directly. */
-async function setVariant(page: Page, variant: 'classic' | 'floating' | 'minimal') {
-  await page.evaluate((v) => {
-    document.querySelector('header.header')?.setAttribute('data-header-variant', v);
-  }, variant);
 }
 
 // ── 1. Keyboard navigation & focus trap ───────────────────────────────────────
@@ -66,9 +78,7 @@ test.describe('Mobile menu keyboard', () => {
 // ── 2. Classic variant: always-solid background ───────────────────────────────
 test.describe('Classic variant', () => {
   test('header has solid background before scroll', async ({ page }) => {
-    await page.goto(BASE_URL);
-    await waitForHeader(page);
-    await setVariant(page, 'classic');
+    await gotoWithVariant(page, 'classic');
 
     const bgColor = await page.evaluate(() =>
       getComputedStyle(document.querySelector('header.header')!).backgroundColor
@@ -79,9 +89,7 @@ test.describe('Classic variant', () => {
   });
 
   test('nav link color is --text-color (not white) in Classic', async ({ page }) => {
-    await page.goto(BASE_URL);
-    await waitForHeader(page);
-    await setVariant(page, 'classic');
+    await gotoWithVariant(page, 'classic');
 
     const linkColor = await page.evaluate(() => {
       const link = document.querySelector<HTMLElement>('.nav ul li a');
@@ -95,9 +103,7 @@ test.describe('Classic variant', () => {
 // ── 3. Minimal variant: no background, hamburger always ───────────────────────
 test.describe('Minimal variant', () => {
   test('header background is transparent', async ({ page }) => {
-    await page.goto(BASE_URL);
-    await waitForHeader(page);
-    await setVariant(page, 'minimal');
+    await gotoWithVariant(page, 'minimal');
 
     const bgColor = await page.evaluate(() =>
       getComputedStyle(document.querySelector('header.header')!).backgroundColor
@@ -107,9 +113,7 @@ test.describe('Minimal variant', () => {
 
   test('desktop nav is hidden; hamburger is visible', async ({ page, viewport }) => {
     if ((viewport?.width ?? 1280) < 769) { test.skip(); return; }
-    await page.goto(BASE_URL);
-    await waitForHeader(page);
-    await setVariant(page, 'minimal');
+    await gotoWithVariant(page, 'minimal');
 
     const nav = page.locator('.nav:not(.active)').first();
     await expect(nav).not.toBeVisible();
@@ -122,9 +126,7 @@ test.describe('Minimal variant', () => {
 // ── 4. Floating variant: transparent initially ────────────────────────────────
 test.describe('Floating variant', () => {
   test('header background is transparent on homepage before scroll', async ({ page }) => {
-    await page.goto(BASE_URL);
-    await waitForHeader(page);
-    await setVariant(page, 'floating');
+    await gotoWithVariant(page, 'floating');
 
     const bgColor = await page.evaluate(() =>
       getComputedStyle(document.querySelector('header.header')!).backgroundColor
@@ -135,9 +137,7 @@ test.describe('Floating variant', () => {
 
 // ── 5. Contrast: Floating nav links must be readable on transparent hero ──────
 test('Floating nav links are white in transparent state (contrast against dark hero)', async ({ page }) => {
-  await page.goto(BASE_URL);
-  await waitForHeader(page);
-  await setVariant(page, 'floating');
+  await gotoWithVariant(page, 'floating');
 
   const linkColor = await page.evaluate(() => {
     const link = document.querySelector<HTMLElement>('.nav ul li a');
@@ -152,9 +152,7 @@ test.describe('No overflow at 320px', () => {
   for (const variant of ['classic', 'floating', 'minimal'] as const) {
     test(`no overflow — ${variant}`, async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 568 });
-      await page.goto(BASE_URL);
-      await waitForHeader(page);
-      await setVariant(page, variant);
+      await gotoWithVariant(page, variant);
 
       // Force a layout recalculation
       await page.evaluate(() => { void document.body.offsetHeight; });
