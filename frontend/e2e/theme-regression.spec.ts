@@ -69,9 +69,9 @@ const EXPECTED_PRIMARY: Record<(typeof THEMES)[number], Record<(typeof MODES)[nu
 
 async function waitForThemeSettled(page: Page, themeId: (typeof THEMES)[number], mode: (typeof MODES)[number]) {
   const expected = EXPECTED_PRIMARY[themeId][mode];
-  // Belt-and-suspenders: give the branding fetch a concrete signal to finish on before
-  // polling, rather than relying on the poll's own timeout to absorb that latency too.
-  await page.waitForLoadState('networkidle').catch(() => {});
+  // page.goto already waited for the 'load' event; a second networkidle wait was
+  // consuming the remaining test-timeout budget on slow CI runners. The waitForFunction
+  // below polls continuously, so it absorbs any remaining async ThemeContext work itself.
   await page.waitForFunction(
     ({ expected, mode }) => {
       if (document.documentElement.getAttribute('data-theme') !== mode) return false;
@@ -79,9 +79,9 @@ async function waitForThemeSettled(page: Page, themeId: (typeof THEMES)[number],
       return primary === expected;
     },
     { expected, mode },
-    // Leaves headroom under the config's 60s CI test timeout for applyTheme's own steps
-    // (navigation, click, save-message wait) that run before this is even reached.
-    { timeout: 45000 }
+    // 75s: leaves headroom under the 90s CI test timeout for applyTheme steps that
+    // run before this is called (navigation, click, save-message wait).
+    { timeout: 75000 }
   );
 }
 
