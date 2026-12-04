@@ -14,7 +14,7 @@
 import { test, expect, Page } from '@playwright/test';
 
 const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:3000';
-const SETTINGS_RE = /\/api\/public\/settings/;
+const SETTINGS_RE = /\/api\/public\/settings(?!\/)/;
 
 type Variant = 'classic' | 'floating' | 'minimal';
 
@@ -26,8 +26,9 @@ type Variant = 'classic' | 'floating' | 'minimal';
 async function gotoWithVariant(page: Page, variant: Variant, url = BASE_URL) {
   await page.route(SETTINGS_RE, async (route) => {
     const response = await route.fetch();
-    const body = await response.json() as Record<string, string>;
-    await route.fulfill({ json: { ...body, 'header.variant': variant } });
+    // Response is ApiResponse<Map<String,String>>: { success, data: { key: value } }
+    const body = await response.json();
+    await route.fulfill({ json: { ...body, data: { ...(body.data ?? {}), 'header.variant': variant } } });
   });
   await page.goto(url);
   await page.waitForSelector(`header.header[data-header-variant="${variant}"]`, { timeout: 15_000 });
