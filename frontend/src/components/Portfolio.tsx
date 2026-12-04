@@ -32,6 +32,8 @@ const Portfolio: React.FC = () => {
             {slides.map((slide: any, index: number) => (
               <div
                 key={index}
+                role="img"
+                aria-label={slide.title || slide.subtitle || `Portfolio item ${index + 1}`}
                 className={`slide ${index === currentSlide ? 'active' : ''}`}
                 style={{ backgroundImage: `url(${slide.bg})` }}
               >
