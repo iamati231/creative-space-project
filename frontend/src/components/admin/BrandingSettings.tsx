@@ -4,7 +4,7 @@ import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../services/api';
-import { TOP_THEME_TEMPLATES, mergePresetsWithBuiltins } from '../../config/themeTemplates';
+import { TOP_THEME_TEMPLATES, mergePresetsWithBuiltins, resolveActivePresetValues } from '../../config/themeTemplates';
 import { THEME_OVERRIDE_KEYS, FONT_DEFAULTS, resolvePalette } from '../../utils/themePalette';
 import { toBulkPayload, mergeVersions, VersionMap } from '../../utils/settingsVersions';
 import MediaPickerModal from './MediaPickerModal';
@@ -68,7 +68,12 @@ function BrandingSettings() {
     }
   }, [settings]);
 
-  const resolvedPalette = useMemo(() => resolvePalette(settings), [settings]);
+  // Same preset-default + explicit-override merge as the runtime/Live Preview, so an
+  // unknown/legacy active preset id resolves identically everywhere (review point #7).
+  const resolvedPalette = useMemo(
+    () => resolvePalette({ ...resolveActivePresetValues(settings), ...settings }),
+    [settings]
+  );
 
   useEffect(() => {
     loadSettings();
@@ -208,7 +213,7 @@ function BrandingSettings() {
       else setFaviconBroken(false);
       setMessage(`✅ ${pickerTarget === 'logo' ? 'Logo' : 'Favicon'} aus Media Library übernommen`);
       setTimeout(() => setMessage(''), 3000);
-      reloadTheme();
+      await reloadTheme();
     } catch {
       setMessage('❌ Fehler beim Übernehmen');
     } finally {
@@ -224,7 +229,7 @@ function BrandingSettings() {
       setSettings((prev) => ({ ...prev, 'branding.theme.mode': mode }));
       setMessage(`✅ Theme-Modus auf ${mode === 'preset' ? 'Preset' : 'Custom'} gesetzt`);
       setTimeout(() => setMessage(''), 2500);
-      reloadTheme();
+      await reloadTheme();
     } catch {
       setMessage('❌ Theme-Modus konnte nicht gespeichert werden');
     } finally {
@@ -257,7 +262,7 @@ function BrandingSettings() {
       setVersions((prev) => mergeVersions(prev, result?.data));
       setMessage(`✅ Theme "${preset.label}" aktiviert`);
       setTimeout(() => setMessage(''), 3000);
-      reloadTheme();
+      await reloadTheme();
     } catch (error: any) {
       setSettings(previousSettings);
       setMessage(`❌ Theme konnte nicht angewendet werden: ${error?.message || 'unbekannter Fehler'}`);
@@ -303,12 +308,13 @@ function BrandingSettings() {
               </Link>
             </div>
             <p className="page-subtitle">
-              Klick auf ein Preset um es anzuwenden. Erneuter Klick auf das aktive Preset setzt es auf seine Standardwerte zurück.
+              Klick auf ein Preset um es anzuwenden. Das aktive Preset über die Schaltfläche am Preset zurücksetzen.
             </p>
             <ThemePresetPicker
               presets={themePresets}
               activeId={(settings['branding.theme.active'] || '').trim()}
               onApply={applyThemePreset}
+              onReset={applyThemePreset}
               saving={saving}
               liveSettings={settings}
             />

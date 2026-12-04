@@ -1,0 +1,27 @@
+import { defineConfig, devices } from '@playwright/test';
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: false,
+  workers: 1,
+  // CI diagnostics confirmed containers stay healthy throughout - timeouts are caused by
+  // Playwright's test timeout closing the page mid-poll on slow shared CI runners, not by
+  // crashes. The serial theme suite runs 10 tests; later tests (8-10) run on a warmer, slower
+  // runner. 90s gives each test enough budget even after applyTheme's navigation steps.
+  timeout: process.env.CI ? 90_000 : 30_000,
+  retries: process.env.CI ? 2 : 0,
+  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
+  use: {
+    baseURL: process.env.E2E_BASE_URL || 'http://localhost:3000',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    // Avoids Chromium crashing under limited /dev/shm when memory is tight (the usual
+    // cause of "Target page, context or browser has been closed" in CI); falls back to
+    // /tmp instead. No downside outside memory-constrained environments.
+    launchOptions: { args: ['--disable-dev-shm-usage'] },
+  },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+  ],
+});

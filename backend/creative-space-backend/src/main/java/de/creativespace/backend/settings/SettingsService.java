@@ -39,6 +39,13 @@ public class SettingsService {
                 .orElse(null);
     }
 
+    /** Aktuelle Optimistic-Lock-Version eines Keys – liefert null wenn er noch nicht existiert. */
+    public Long getVersionOrNull(String key) {
+        return repository.findById(key)
+                .map(AppSetting::getVersion)
+                .orElse(null);
+    }
+
     /** Wert setzen oder aktualisieren */
     public AppSetting set(String key, String value) {
         AppSetting setting = repository.findById(key).orElseGet(() -> {

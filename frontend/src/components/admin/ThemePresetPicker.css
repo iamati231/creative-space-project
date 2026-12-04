@@ -1,124 +1,295 @@
-/* ── Preset grid ──────────────────────────────────────────── */
-.tpp-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 1rem;
+/* ── Root ────────────────────────────────────────────────── */
+.tpp-root {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }
 
-.tpp-card-wrap {
-  position: relative;
-}
-
-/* Deliberately no outline suppression anywhere in this file: the mode-toggle and the
-   card itself are real <button>s, so the browser's own :focus-visible ring already
-   makes both keyboard-operable without any custom focus styling to get wrong. */
-.tpp-mode-toggle {
-  position: absolute;
-  top: 0.6rem;
-  left: 0.6rem;
-  z-index: 2;
-  width: 26px;
-  height: 26px;
+/* ── Shared Light/Dark toolbar ───────────────────────────── */
+.tpp-toolbar {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 0.5rem;
+}
+
+.tpp-toolbar-label {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--admin-text-secondary, #64748b);
+}
+
+.tpp-mode-seg {
+  display: flex;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.tpp-mode-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.3rem 0.75rem;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
   border: none;
-  border-radius: 50%;
-  background: rgba(15, 23, 42, 0.55);
-  color: #fff;
-  font-size: 0.75rem;
+  background: transparent;
+  color: var(--admin-text-secondary, #64748b);
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
 }
 
-.tpp-mode-toggle:hover {
-  background: rgba(15, 23, 42, 0.8);
+.tpp-mode-btn.active {
+  background: var(--admin-accent, #4338ca);
+  color: #fff;
 }
 
+.tpp-mode-btn:hover:not(.active) {
+  background: var(--admin-bg-hover, rgba(0, 0, 0, 0.05));
+}
+
+/* Deliberately no outline suppression: browser's :focus-visible ring is correct. */
+
+/* ── Preset grid ─────────────────────────────────────────── */
+.tpp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1rem;
+  /* All cards in a row share the same height via align-items: stretch (grid default) */
+}
+
+.tpp-compact .tpp-grid {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.6rem;
+}
+
+/* ── Card wrapper ────────────────────────────────────────── */
+.tpp-card-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Apply button (the full card) ───────────────────────── */
 .tpp-card {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  flex: 1;         /* equal height in row via stretch */
   width: 100%;
   text-align: left;
   position: relative;
-  border: 2px solid var(--border-subtle);
-  border-radius: 14px;
+  border: 2px solid var(--admin-border, #e2e8f0);
+  border-radius: 12px;
   overflow: hidden;
-  background: var(--card-bg);
+  background: var(--card-bg, #fff);
   padding: 0;
-  cursor: pointer;
   font: inherit;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.tpp-card:disabled {
-  cursor: not-allowed;
-  opacity: 0.7;
+.tpp-card:not([disabled]):not([style*="cursor: default"]):hover {
+  border-color: var(--admin-accent, #4338ca);
+  box-shadow: 0 4px 16px rgba(67, 56, 202, 0.1);
 }
 
 .tpp-card-wrap.active .tpp-card {
-  border-color: var(--accent);
-  box-shadow: 0 8px 20px rgba(99, 102, 241, 0.18);
+  border-color: var(--admin-accent, #4338ca);
+  box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.14);
 }
 
+.tpp-card:disabled {
+  opacity: 0.65;
+}
+
+/* ── Active badge ────────────────────────────────────────── */
 .tpp-active-badge {
   position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
+  top: 0.5rem;
+  right: 0.5rem;
   z-index: 2;
-  padding: 0.25rem 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0.2rem 0.5rem;
   border-radius: 999px;
-  background: #eef2ff;
-  color: #4338ca;
-  font-size: 0.75rem;
+  background: rgba(67, 56, 202, 0.88);
+  color: #fff;
+  font-size: 0.68rem;
   font-weight: 700;
+  pointer-events: none;
 }
 
-/* ── Mini mockup - real resolved palette colors, set inline per card ─────── */
-.tpp-mockup { padding: 0.55rem; }
+/* ── Mini-website thumbnail ─────────────────────────────── */
+/*
+ * CRITICAL: these are <span> elements (inline by default).
+ * Without display:block the background fills only the inline width
+ * and child block children collapse to zero height in some browsers.
+ */
+.tpp-mockup {
+  display: block;
+  height: 120px;
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.tpp-compact .tpp-mockup {
+  height: 80px;
+}
+
 .tpp-mockup-header {
-  height: 16px;
-  border-radius: 6px 6px 0 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 0.35rem;
+  height: 20px;
+  padding: 0 0.5rem;
+  flex-shrink: 0;
 }
-.tpp-mockup-logo { width: 16px; height: 8px; border-radius: 999px; }
-.tpp-mockup-nav { display: flex; gap: 2px; }
-.tpp-mockup-nav span { width: 10px; height: 2px; border-radius: 999px; }
-.tpp-mockup-body { padding: 0.5rem; }
-.tpp-mockup-title { display: block; height: 6px; border-radius: 999px; margin-bottom: 0.25rem; width: 70%; }
-.tpp-mockup-text { display: block; height: 4px; border-radius: 999px; margin-bottom: 0.35rem; width: 90%; }
+
+.tpp-mockup-logo {
+  width: 18px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.tpp-mockup-nav {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.tpp-mockup-nav span {
+  display: block;
+  width: 12px;
+  height: 2.5px;
+  border-radius: 999px;
+}
+
+.tpp-mockup-body {
+  display: block;   /* CRITICAL FIX: same as .tpp-mockup */
+  padding: 0.45rem 0.5rem 0.3rem;
+}
+
+.tpp-mockup-title {
+  display: block;
+  height: 7px;
+  margin-bottom: 0.3rem;
+  width: 60%;
+}
+
+.tpp-mockup-subtitle {
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  margin-bottom: 0.4rem;
+  width: 82%;
+}
+
 .tpp-mockup-cta {
   display: inline-block;
-  height: 18px;
-  line-height: 18px;
-  border-radius: 999px;
-  padding: 0 0.6rem;
-  font-size: 0.6rem;
+  padding: 0.18rem 0.55rem;
+  font-size: 0.55rem;
   font-weight: 700;
+  line-height: 1.4;
 }
-.tpp-mockup-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35rem; margin-top: 0.5rem; }
-.tpp-mockup-cards span { display: block; height: 22px; border-radius: 4px; border-top: 3px solid; }
 
-/* ── Card info ────────────────────────────────────────────── */
-.tpp-body { display: block; padding: 0.85rem; }
-.tpp-label { display: block; margin: 0.4rem 0 0.2rem; color: var(--text-main); font-size: 1.05rem; }
-.tpp-desc {
-  display: block;
-  margin: 0 0 0.3rem;
-  font-size: 0.88rem;
-  color: var(--text-muted);
-  min-height: 2.4em;
+.tpp-mockup-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.3rem;
+  padding: 0 0.5rem 0.4rem;
 }
-.tpp-swatches { display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.45rem; }
-.tpp-swatches span { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.08); display: inline-block; }
+
+.tpp-mockup-cards span {
+  display: block;
+  height: 22px;
+  border-radius: 3px;
+}
+
+/* ── Card info (label / desc / swatches) ─────────────────── */
+.tpp-body {
+  display: block;
+  padding: 0.65rem 0.75rem 0.6rem;
+  flex: 1;
+}
+
+.tpp-swatches {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.4rem;
+}
+
+.tpp-swatches span {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  flex-shrink: 0;
+}
+
 .tpp-font-badge {
+  font-size: 0.68rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  background: var(--admin-bg-subtle, rgba(0, 0, 0, 0.06));
+  color: var(--admin-text-secondary, #64748b);
+  /* Override the width/height from .tpp-swatches span: */
   width: auto !important;
   height: auto !important;
-  border-radius: 999px;
-  padding: 0.15rem 0.45rem;
-  font-size: 0.72rem;
-  background: var(--admin-border-light);
-  color: var(--admin-text-secondary);
+  border: none;
+}
+
+.tpp-label {
+  display: block;
+  font-size: 0.93rem;
+  font-weight: 600;
+  color: var(--admin-text, #0f172a);
+  margin-bottom: 0.2rem;
+}
+
+.tpp-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.8rem;
+  color: var(--admin-text-secondary, #64748b);
+  /* Consistent minimum height so all cards line up evenly */
+  min-height: 2.2em;
+}
+
+/* ── Explicit reset button (sibling of .tpp-card, never nested) ─ */
+.tpp-reset-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.38rem 0.75rem;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--admin-text-secondary, #64748b);
+  background: transparent;
+  border: 1px solid var(--admin-border, #e2e8f0);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.tpp-reset-btn:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.07);
+  color: #dc2626;
+  border-color: rgba(220, 38, 38, 0.3);
+}
+
+.tpp-reset-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

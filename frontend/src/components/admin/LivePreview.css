@@ -241,30 +241,6 @@
   margin-bottom: 0.6rem;
 }
 
-.lp-reset-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.3rem 0.7rem;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  background: var(--panel-bg);
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 0.2s, border-color 0.2s, background 0.2s;
-  flex-shrink: 0;
-}
-
-.lp-reset-btn:hover:not(:disabled) {
-  color: var(--accent);
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.lp-reset-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* Preset cards themselves: see ThemePresetPicker.css (shared with BrandingSettings). */
 

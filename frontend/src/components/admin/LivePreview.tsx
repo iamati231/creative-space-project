@@ -2,10 +2,10 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
-import { mergePresetsWithBuiltins } from '../../config/themeTemplates';
+import { mergePresetsWithBuiltins, resolveActivePresetValues } from '../../config/themeTemplates';
 import { byContentFlowOrder, getContentSection } from '../../utils/contentFlow';
 import { looksLikeJson, tryParseJson } from '../../utils/translationUtils';
-import { resolvePalette, applyPaletteVars, resolveThemeStyle, THEME_OVERRIDE_KEYS, FONT_DEFAULTS } from '../../utils/themePalette';
+import { resolvePalette, applyPaletteVars, resolveThemeStyle, normalizeSectionSpacing, ensureGoogleFontLoaded, THEME_OVERRIDE_KEYS, FONT_DEFAULTS } from '../../utils/themePalette';
 import { toBulkPayload, mergeVersions } from '../../utils/settingsVersions';
 import ThemePresetPicker from './ThemePresetPicker';
 import './LivePreview.css';
@@ -23,13 +23,21 @@ const CSS_VARS = {
   'branding.fontHeading': '--font-heading',
   'branding.fontSizeBase': '--font-size-base',
   'branding.radiusBase': '--radius-base',
-  'branding.sectionSpacing': '--section-spacing',
   'branding.headerSpacing': '--spacing-header',
+};
+// Normalized (placeholder "100px" keeps tracking --section-spacing) the same way the
+// real runtime does - see normalizeSectionSpacing.
+const SECTION_SPACING_VARS: Record<string, string> = {
   'branding.aboutSpacing': '--spacing-about',
   'branding.servicesSpacing': '--spacing-services',
   'branding.portfolioSpacing': '--spacing-portfolio',
   'branding.blogSpacing': '--spacing-blog',
   'branding.contactSpacing': '--spacing-contact',
+};
+// These 4 are ALSO the layout-variant's own tokens (applyLayoutTokens) - applied as
+// overrides AFTER the layout base so an explicit value wins instead of being clobbered.
+const LAYOUT_OVERRIDE_VARS: Record<string, string> = {
+  'branding.sectionSpacing': '--section-spacing',
   'branding.containerMaxWidth': '--container-max-width',
   'branding.contentGap': '--content-gap',
   'branding.cardPadding': '--card-padding',
@@ -155,18 +163,40 @@ function LivePreview() {
   const applyAllToIframe = useCallback((snapshot: Record<string, string>) => {
     const iframe = iframeRef.current as any;
     if (!iframe?.contentDocument) return;
-    const root = iframe.contentDocument.documentElement;
+    const doc = iframe.contentDocument;
+    const root = doc.documentElement;
 
-    applyPaletteVars((name, value) => root.style.setProperty(name, value), resolvePalette(snapshot));
-    root.setAttribute('data-theme-style', resolveThemeStyle(snapshot));
+    // Same preset-default + explicit-override merge the real runtime (ThemeContext) uses,
+    // so an unknown/legacy active preset id and any not-yet-saved override resolve
+    // identically in preview and on the live site (Issue #22 review points #7/#11).
+    const themed = { ...resolveActivePresetValues(snapshot), ...snapshot };
+
+    applyPaletteVars((name, value) => root.style.setProperty(name, value), resolvePalette(themed));
+    root.setAttribute('data-theme-style', resolveThemeStyle(themed));
     root.setAttribute('data-theme', previewDark ? 'dark' : 'light');
 
+    // Load into the IFRAME's own document - a not-yet-saved font pick needs its Google
+    // Fonts stylesheet here too, not just in the admin page's document (review point #12).
+    ensureGoogleFontLoaded(themed['branding.fontFamily'], doc);
+    ensureGoogleFontLoaded(themed['branding.fontHeading'], doc);
+
     Object.entries(CSS_VARS).forEach(([key, cssVar]) => {
-      if (snapshot[key]) root.style.setProperty(cssVar, snapshot[key]);
+      if (themed[key]) root.style.setProperty(cssVar, themed[key]);
     });
-    root.setAttribute('data-layout', snapshot['branding.layoutVariant'] || 'comfortable');
-    root.style.setProperty('--card-shadow', SHADOW_MAP[snapshot['branding.shadowStrength'] as keyof typeof SHADOW_MAP] || SHADOW_MAP.medium);
-    applyLayoutTokens(snapshot['branding.layoutVariant'] || 'comfortable');
+    Object.entries(SECTION_SPACING_VARS).forEach(([key, cssVar]) => {
+      if (themed[key]) root.style.setProperty(cssVar, normalizeSectionSpacing(themed[key]));
+    });
+
+    root.setAttribute('data-layout', themed['branding.layoutVariant'] || 'comfortable');
+    root.style.setProperty('--card-shadow', SHADOW_MAP[themed['branding.shadowStrength'] as keyof typeof SHADOW_MAP] || SHADOW_MAP.medium);
+
+    // Layout-variant tokens are the BASE; apply them first so an explicit per-field
+    // override (sectionSpacing/containerMaxWidth/contentGap/cardPadding) below wins,
+    // instead of being clobbered after the fact.
+    applyLayoutTokens(themed['branding.layoutVariant'] || 'comfortable');
+    Object.entries(LAYOUT_OVERRIDE_VARS).forEach(([key, cssVar]) => {
+      if (themed[key]) root.style.setProperty(cssVar, themed[key]);
+    });
   }, [previewDark, applyLayoutTokens]);
 
   // Re-applies on every settings change AND every actual iframe load (including
@@ -476,22 +506,20 @@ function ThemeTab({ presets, settings, onApplyPreset, onResetColors, saving }) {
         <h3 className="lp-section-title" style={{ margin: 0 }}>
           <i className="fas fa-swatchbook"></i> Theme Presets
         </h3>
-        {activePreset && (
-          <button
-            className="lp-reset-btn"
-            onClick={() => onResetColors(activePreset)}
-            disabled={saving}
-            title={`Nur Farben von „${activePreset.label}" zurücksetzen`}
-          >
-            <i className="fas fa-undo-alt"></i> Farben zurücksetzen
-          </button>
-        )}
       </div>
       <p className="lp-section-desc">
         Klick auf ein Preset um es sofort anzuwenden.
         {activePreset && <> Aktiv: <strong>{activePreset.label}</strong></>}
       </p>
-      <ThemePresetPicker presets={presets} activeId={activeId} onApply={onApplyPreset} saving={saving} liveSettings={settings} />
+      <ThemePresetPicker
+        presets={presets}
+        activeId={activeId}
+        onApply={onApplyPreset}
+        onReset={onResetColors}
+        saving={saving}
+        liveSettings={settings}
+        compact
+      />
     </div>
   );
 }

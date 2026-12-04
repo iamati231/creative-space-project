@@ -45,42 +45,74 @@ describe('ThemePresetPicker', () => {
     expect(within(inactive).queryByText(/Aktiv/)).not.toBeInTheDocument();
   });
 
-  test('clicking a card applies that preset, even when it is already active (reset-to-default)', () => {
+  test('clicking an inactive card calls onApply; clicking the active card does not', () => {
     const onApply = jest.fn();
     render(<ThemePresetPicker presets={presets} activeId="classic" onApply={onApply} />);
+    // clicking inactive → applies
+    fireEvent.click(screen.getByTestId('theme-preset-ocean'));
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onApply).toHaveBeenCalledWith(presets[1]);
+    // clicking active → no-op (no second call)
     fireEvent.click(screen.getByTestId('theme-preset-classic'));
     expect(onApply).toHaveBeenCalledTimes(1);
-    expect(onApply).toHaveBeenCalledWith(presets[0]);
-    expect(screen.getByTestId('theme-preset-classic')).not.toBeDisabled();
   });
 
-  test('disables every apply button while saving, but not the light/dark toggle', () => {
-    render(<ThemePresetPicker presets={presets} activeId="classic" onApply={jest.fn()} saving />);
-    expect(screen.getByTestId('theme-preset-classic')).toBeDisabled();
-    expect(screen.getByTestId('theme-preset-ocean')).toBeDisabled();
-    const classicWrap = screen.getByTestId('theme-preset-classic').closest('.tpp-card-wrap') as HTMLElement;
-    expect(within(classicWrap).getByTitle('Dark-Vorschau anzeigen')).not.toBeDisabled();
-  });
-
-  test('the light/dark toggle switches the mini-mockup preview without applying anything', () => {
+  test('reset button on active card calls onReset, not onApply', () => {
     const onApply = jest.fn();
-    render(<ThemePresetPicker presets={presets} activeId="classic" onApply={onApply} />);
-    const classicWrap = screen.getByTestId('theme-preset-classic').closest('.tpp-card-wrap') as HTMLElement;
-    fireEvent.click(within(classicWrap).getByTitle('Dark-Vorschau anzeigen'));
-    expect(within(classicWrap).getByTitle('Light-Vorschau anzeigen')).toBeInTheDocument();
+    const onReset = jest.fn();
+    render(<ThemePresetPicker presets={presets} activeId="classic" onApply={onApply} onReset={onReset} />);
+    const resetBtn = screen.getByTitle('„Classic Indigo" auf Standardwerte zurücksetzen');
+    fireEvent.click(resetBtn);
+    expect(onReset).toHaveBeenCalledTimes(1);
+    expect(onReset).toHaveBeenCalledWith(presets[0]);
     expect(onApply).not.toHaveBeenCalled();
   });
 
-  test('every interactive control is a native, keyboard-reachable <button>, never nested inside another', () => {
-    const { container } = render(<ThemePresetPicker presets={presets} activeId="classic" onApply={jest.fn()} />);
+  test('reset button does not appear when onReset is not provided', () => {
+    render(<ThemePresetPicker presets={presets} activeId="classic" onApply={jest.fn()} />);
+    expect(screen.queryByRole('button', { name: /zurücksetzen/i })).not.toBeInTheDocument();
+  });
+
+  test('reset button does not appear on inactive cards', () => {
+    render(<ThemePresetPicker presets={presets} activeId="classic" onApply={jest.fn()} onReset={jest.fn()} />);
+    // only one reset button – for the active card; ocean has none
+    const resetBtns = screen.queryAllByTitle(/auf Standardwerte/);
+    expect(resetBtns).toHaveLength(1);
+    expect(resetBtns[0]).toHaveAttribute('title', '„Classic Indigo" auf Standardwerte zurücksetzen');
+  });
+
+  test('disables every apply button while saving, but not the shared mode toggle', () => {
+    render(<ThemePresetPicker presets={presets} activeId="classic" onApply={jest.fn()} saving />);
+    expect(screen.getByTestId('theme-preset-classic')).toBeDisabled();
+    expect(screen.getByTestId('theme-preset-ocean')).toBeDisabled();
+    expect(screen.getByTitle('Hellen Modus vorschauen')).not.toBeDisabled();
+    expect(screen.getByTitle('Dunklen Modus vorschauen')).not.toBeDisabled();
+  });
+
+  test('the shared Light/Dark toggle switches the preview mode without calling onApply', () => {
+    const onApply = jest.fn();
+    render(<ThemePresetPicker presets={presets} activeId="classic" onApply={onApply} />);
+    const darkBtn = screen.getByTitle('Dunklen Modus vorschauen');
+    expect(darkBtn).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(darkBtn);
+    expect(darkBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTitle('Hellen Modus vorschauen')).toHaveAttribute('aria-pressed', 'false');
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
+  test('every interactive control is a native <button>, never nested inside another', () => {
+    const { container } = render(
+      <ThemePresetPicker presets={presets} activeId="classic" onApply={jest.fn()} onReset={jest.fn()} />
+    );
     const buttons = screen.getAllByRole('button');
     expect(buttons.length).toBeGreaterThan(0);
     buttons.forEach((button) => {
       expect(button.tagName).toBe('BUTTON');
       expect(button).not.toHaveAttribute('tabindex', '-1');
     });
-    // Regression guard for the nested-interactive-element bug caught during design:
-    // the mode-toggle must be a sibling of the apply button, never inside it.
+    // The reset button is a sibling of .tpp-card, never nested inside it.
+    expect(container.querySelector('.tpp-card .tpp-reset-btn')).toBeNull();
+    // No per-card mode toggle inside the card (old design artifact).
     expect(container.querySelector('.tpp-card .tpp-mode-toggle')).toBeNull();
   });
 

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
-import { resolvePalette, applyPaletteVars, resolveThemeStyle } from '../utils/themePalette';
+import { resolvePalette, applyPaletteVars, resolveThemeStyle, normalizeSectionSpacing, ensureGoogleFontLoaded } from '../utils/themePalette';
+import { resolveActivePresetValues } from '../config/themeTemplates';
 
 const ThemeContext = createContext({
   branding: null,
@@ -181,63 +182,8 @@ export function ThemeProvider({ children }) {
   );
 }
 
-function normalizeSectionSpacing(value) {
-  const normalized = String(value || '').trim();
-  if (!normalized || normalized === '100px') return 'var(--section-spacing)';
-  return normalized;
-}
-
-function resolveActivePresetValues(brandingData) {
-  const fallbackClassic = {
-    'branding.primaryColor': '#6366F1',
-    'branding.secondaryColor': '#8B5CF6',
-    'branding.accentColor': '#EC4899',
-    'branding.backgroundColor': '#F8FAFC',
-    'branding.surfaceColor': '#FFFFFF',
-    'branding.textColor': '#0F172A',
-    'branding.fontFamily': 'Inter, system-ui, sans-serif',
-    'branding.fontHeading': 'Poppins, sans-serif',
-    'branding.fontSizeBase': '16px',
-    'branding.layoutVariant': 'comfortable',
-    'branding.shadowStrength': 'medium',
-  };
-
-  const active = String(brandingData?.['branding.theme.active'] || 'classic').trim();
-  const rawPresets = String(brandingData?.['branding.theme.presets'] || '').trim();
-  if (!rawPresets) {
-    return active === 'classic' ? fallbackClassic : {};
-  }
-
-  try {
-    const parsed = JSON.parse(rawPresets);
-    if (!Array.isArray(parsed)) return active === 'classic' ? fallbackClassic : {};
-    const preset = parsed.find((p) => String(p?.id || '').trim() === active);
-    if (preset?.values && typeof preset.values === 'object') return preset.values;
-  } catch {}
-
-  return active === 'classic' ? fallbackClassic : {};
-}
-
 export function useTheme() {
   return useContext(ThemeContext);
-}
-
-function ensureGoogleFontLoaded(fontStack) {
-  if (!fontStack) return;
-  const firstFont = fontStack.split(',')[0]?.trim().replace(/^['"]|['"]$/g, '');
-  if (!firstFont) return;
-
-  const googleFonts = ['Inter', 'Poppins', 'Montserrat', 'Roboto', 'Open Sans', 'Lato', 'Nunito', 'Playfair Display', 'Merriweather', 'Source Sans 3', 'Rubik', 'DM Sans', 'Work Sans', 'Raleway', 'Fira Sans', 'Oswald'];
-  if (!googleFonts.includes(firstFont)) return;
-
-  const id = `google-font-${firstFont.toLowerCase().replace(/\s+/g, '-')}`;
-  if (document.getElementById(id)) return;
-
-  const link = document.createElement('link');
-  link.id = id;
-  link.rel = 'stylesheet';
-  link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(firstFont).replace(/%20/g, '+')}:wght@300;400;500;600;700&display=swap`;
-  document.head.appendChild(link);
 }
 
 /** Sets data-theme on the document root based on the saved colorMode setting. */

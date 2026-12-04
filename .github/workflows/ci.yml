@@ -3,8 +3,9 @@ name: CI
 on:
   push:
     branches: [main, dev]
+  # No branches filter here: a stacked PR's base is another feature branch, not
+  # main/dev, and CI must still check the exact commit that will be merged.
   pull_request:
-    branches: [main, dev]
 
 jobs:
   backend:
@@ -65,3 +66,90 @@ jobs:
         run: yarn build
         env:
           CI: false
+
+  e2e:
+    name: E2E (Playwright against docker-compose)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # CI-only values: this .env never leaves the runner and is discarded with it.
+      - name: Create CI .env for docker-compose
+        run: |
+          # JwtUtil base64-decodes this value and uses the raw bytes as an HMAC
+          # key (see JwtUtil.java), so it must be valid Base64 decoding to >=32
+          # bytes - a plain hyphenated string isn't valid Base64 and fails here.
+          JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
+          cat <<EOF > .env
+          DB_NAME=creative_space_ci
+          DB_USER=postgres
+          DB_PASSWORD=postgres
+          CORS_ORIGINS=http://localhost:3000
+          JWT_SECRET=$JWT_SECRET
+          JWT_EXPIRATION=3600000
+          ADMIN_USERNAME=e2e-ci-admin
+          ADMIN_EMAIL=e2e-ci-admin@example.invalid
+          ADMIN_PASSWORD=e2e-ci-password-only
+          MAIL_TO=test@example.invalid
+          MAIL_SENDER=test@example.invalid
+          UPLOAD_DIR=/app/uploads
+          DEEPL_API_KEY=
+          EOF
+
+      - name: Start stack (postgres, mailpit, backend, frontend)
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build
+
+      - name: Wait for backend health
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8080/actuator/health > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          echo "Backend did not become healthy within 120s" >&2
+          docker compose logs backend
+          exit 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: yarn
+          cache-dependency-path: frontend/yarn.lock
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: yarn install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        working-directory: frontend
+        run: yarn playwright install --with-deps chromium
+
+      - name: Run E2E suite
+        working-directory: frontend
+        run: yarn e2e
+        env:
+          E2E_BASE_URL: http://localhost:3000
+          E2E_ADMIN_USERNAME: e2e-ci-admin
+          E2E_ADMIN_PASSWORD: e2e-ci-password-only
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
+
+      # Exit code 137 on a service below means the kernel OOM-killed it - evidence for
+      # diagnosing "Target page, context or browser has been closed" E2E flakes.
+      - name: Diagnose stack state on E2E failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=200 backend
+          docker compose logs --tail=50 frontend postgres
+
+      - name: Tear down stack
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v

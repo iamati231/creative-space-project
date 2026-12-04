@@ -7,265 +7,225 @@ export type ThemeTemplate = {
 
 // Note: branding.colorMode is intentionally never set here — color mode (light/dark/auto)
 // is a separate, visitor/admin-controlled concern from theme/preset choice (see themePalette.ts).
+//
+// Exactly 5 built-in themes (Issue #22) — fixed order, not sorted. Each defines BOTH its light
+// and its dark palette explicitly (background/surface/text/primary/secondary/accent *Dark
+// keys), since these are deliberately designed per-theme, not auto-derived — resolvePalette()
+// only auto-derives a dark variant when a preset doesn't supply one. Legacy ids that used to
+// exist here now only live in SettingsSeeder's migration (old id -> one of these 5).
 export const TOP_THEME_TEMPLATES: ThemeTemplate[] = [
-  // ── Behalten ──────────────────────────────────────────────────────────────
   {
     id: 'classic',
     label: 'Classic Indigo',
-    description: 'Klarer Business-Look in Indigo.',
+    description: 'Indigo, Violett und dezentes Pink – modern und klar für SaaS & Business.',
     values: {
-      'branding.primaryColor':   '#6366F1',
-      'branding.secondaryColor': '#8B5CF6',
-      'branding.accentColor':    '#EC4899',
-      'branding.backgroundColor':'#F8FAFC',
-      'branding.surfaceColor':   '#FFFFFF',
-      'branding.textColor':      '#0F172A',
-      'branding.theme.style':    'minimal',
-      'branding.layoutVariant':  'comfortable',
-      'branding.shadowStrength': 'medium',
+      'branding.primaryColor':       '#4338CA',
+      'branding.secondaryColor':     '#7C3AED',
+      'branding.accentColor':        '#DB2777',
+      'branding.backgroundColor':    '#F8FAFC',
+      'branding.surfaceColor':       '#FFFFFF',
+      'branding.textColor':          '#0F172A',
+      'branding.primaryColorDark':   '#A5B4FC',
+      'branding.secondaryColorDark': '#C4B5FD',
+      'branding.accentColorDark':    '#F472B6',
+      'branding.backgroundColorDark':'#111326',
+      'branding.surfaceColorDark':   '#20233A',
+      'branding.textColorDark':      '#F1F5F9',
+      'branding.fontFamily':         'Inter, system-ui, sans-serif',
+      'branding.fontHeading':        'Inter, system-ui, sans-serif',
+      'branding.fontSizeBase':       '16px',
+      'branding.theme.style':        'minimal',
+      'branding.layoutVariant':      'comfortable',
+      'branding.shadowStrength':     'medium',
+      'branding.radiusBase':         '10px',
     },
   },
-
-  // ── B2B & Tech ────────────────────────────────────────────────────────────
-  {
-    id: 'tech-blue-magenta',
-    label: 'Tech Blue & Magenta',
-    description: 'B2B/Tech – Dunkelblau trifft Cyan & Magenta für Vertrauen + Innovation.',
-    values: {
-      'branding.primaryColor':   '#0A2540',
-      'branding.secondaryColor': '#009AB9',
-      'branding.accentColor':    '#FF007F',
-      'branding.backgroundColor':'#F8FAFC',
-      'branding.surfaceColor':   '#EEF4FF',
-      'branding.textColor':      '#0A2540',
-      'branding.theme.style':    'editorial',
-      'branding.layoutVariant':  'comfortable',
-      'branding.shadowStrength': 'medium',
-    },
-  },
-  {
-    id: 'minimal-black-red',
-    label: 'Minimal Black & Red',
-    description: 'Tech-Startup – maximale Klarheit, Rot als starker CTA-Akzent.',
-    values: {
-      'branding.primaryColor':   '#000000',
-      'branding.secondaryColor': '#1A1A1A',
-      'branding.accentColor':    '#E63946',
-      'branding.backgroundColor':'#FFFFFF',
-      'branding.surfaceColor':   '#F5F5F5',
-      'branding.textColor':      '#000000',
-      'branding.theme.style':    'editorial',
-      'branding.layoutVariant':  'comfortable',
-      'branding.shadowStrength': 'soft',
-    },
-  },
-  {
-    id: 'navy-beige-orange',
-    label: 'Navy, Beige & Orange',
-    description: 'B2B – Seriosität trifft spielerische Leichtigkeit.',
-    values: {
-      'branding.primaryColor':   '#002B5B',
-      'branding.secondaryColor': '#1A4A8A',
-      'branding.accentColor':    '#F2A900',
-      'branding.backgroundColor':'#FAF8F5',
-      'branding.surfaceColor':   '#F4E1D2',
-      'branding.textColor':      '#002B5B',
-      'branding.theme.style':    'minimal',
-      'branding.layoutVariant':  'comfortable',
-      'branding.shadowStrength': 'medium',
-    },
-  },
-
-  // ── E-Commerce & Lifestyle ────────────────────────────────────────────────
-  {
-    id: 'conversion-classic',
-    label: 'Conversion Classic',
-    description: 'E-Commerce – Off-White + Navy + leuchtendes Orange für maximale Conversion.',
-    values: {
-      'branding.primaryColor':   '#002B5B',
-      'branding.secondaryColor': '#1A3A70',
-      'branding.accentColor':    '#FF6B35',
-      'branding.backgroundColor':'#FAF9F6',
-      'branding.surfaceColor':   '#FFFFFF',
-      'branding.textColor':      '#0F172A',
-      'branding.theme.style':    'vibrant',
-      'branding.layoutVariant':  'comfortable',
-      'branding.shadowStrength': 'medium',
-    },
-  },
-  {
-    id: 'neon-energy',
-    label: 'Neon Energy',
-    description: 'E-Commerce/Gaming – Tiefes Lila & Neonpink. Bold, jugendlich, expressiv.',
-    values: {
-      'branding.primaryColor':   '#4A00E0',
-      'branding.secondaryColor': '#8B00FF',
-      'branding.accentColor':    '#FF007F',
-      'branding.backgroundColor':'#0D0D0D',
-      'branding.surfaceColor':   '#1A0A2E',
-      'branding.textColor':      '#F5F5F5',
-      'branding.theme.style':    'vibrant',
-      'branding.layoutVariant':  'comfortable',
-      'branding.shadowStrength': 'strong',
-    },
-  },
-  {
-    id: 'pastel-turquoise',
-    label: 'Pastel & Turquoise',
-    description: 'Lifestyle/E-Commerce – Warmes Beige trifft Türkis & lebhaftes Pink.',
-    values: {
-      'branding.primaryColor':   '#1A9E9E',
-      'branding.secondaryColor': '#2EA297',
-      'branding.accentColor':    '#FF69B4',
-      'branding.backgroundColor':'#FFFCF5',
-      'branding.surfaceColor':   '#F0FFFE',
-      'branding.textColor':      '#1A3A3A',
-      'branding.theme.style':    'minimal',
-      'branding.layoutVariant':  'comfortable',
-      'branding.shadowStrength': 'soft',
-    },
-  },
-
-  // ── Health, Fitness & Nachhaltigkeit ──────────────────────────────────────
-  {
-    id: 'fresh-peach-forest',
-    label: 'Fresh Peach & Forest',
-    description: 'Health/Eco – Pfirsich & Orange trifft tiefes Waldgrün. Natürlich & vital.',
-    values: {
-      'branding.primaryColor':   '#013220',
-      'branding.secondaryColor': '#1CA34E',
-      'branding.accentColor':    '#FFA500',
-      'branding.backgroundColor':'#FFF8F2',
-      'branding.surfaceColor':   '#F0FFF4',
-      'branding.textColor':      '#1A2B1A',
-      'branding.theme.style':    'minimal',
-      'branding.layoutVariant':  'comfortable',
-      'branding.shadowStrength': 'soft',
-    },
-  },
-  {
-    id: 'calm-mint-rose',
-    label: 'Calm Mint & Soft Rose',
-    description: 'Wellness/Mental Health – Mintgrün & sanftes Rosa. Beruhigend & harmonisch.',
-    values: {
-      'branding.primaryColor':   '#2D7D56',
-      'branding.secondaryColor': '#63967D',
-      'branding.accentColor':    '#FF9AAB',
-      'branding.backgroundColor':'#F0FFF8',
-      'branding.surfaceColor':   '#FFF0F5',
-      'branding.textColor':      '#1A3A2A',
-      'branding.theme.style':    'minimal',
-      'branding.layoutVariant':  'comfortable',
-      'branding.shadowStrength': 'soft',
-    },
-  },
-
-  // ── Legacy-Presets (vormals nur in SettingsSeeder.java als unvollständiges
-  //    JSON geführt; hier vervollständigt, gleiche IDs, keine neuen Themes) ───
   {
     id: 'ocean',
-    label: 'Ocean Breeze',
-    description: 'Frischer, moderner Look in Türkis/Blau.',
+    label: 'Ocean Blue',
+    description: 'Blau, Petrol und Cyan – frisch und technisch für IT, Technologie & Agenturen.',
     values: {
-      'branding.primaryColor':   '#0D99D8',
-      'branding.secondaryColor': '#12A191',
-      'branding.accentColor':    '#22C55E',
-      'branding.backgroundColor':'#F8FAFC',
-      'branding.surfaceColor':   '#FFFFFF',
-      'branding.textColor':      '#0F172A',
-      'branding.fontFamily':     'DM Sans, sans-serif',
-      'branding.fontHeading':    'Montserrat, sans-serif',
-      'branding.fontSizeBase':   '16px',
-      'branding.theme.style':    'minimal',
-      'branding.layoutVariant':  'comfortable',
-      'branding.shadowStrength': 'medium',
-    },
-  },
-  {
-    id: 'sunset',
-    label: 'Sunset Creative',
-    description: 'Warmes, kreatives Farbschema.',
-    values: {
-      'branding.primaryColor':   '#E66A14',
-      'branding.secondaryColor': '#EF4444',
-      'branding.accentColor':    '#F59E0B',
-      'branding.backgroundColor':'#F8FAFC',
-      'branding.surfaceColor':   '#FFFFFF',
-      'branding.textColor':      '#0F172A',
-      'branding.fontFamily':     'Work Sans, sans-serif',
-      'branding.fontHeading':    'Playfair Display, serif',
-      'branding.fontSizeBase':   '17px',
-      'branding.theme.style':    'minimal',
-      'branding.layoutVariant':  'comfortable',
-      'branding.shadowStrength': 'medium',
-    },
-  },
-  {
-    id: 'forest',
-    label: 'Forest Calm',
-    description: 'Natürliche, ruhige Grüntöne.',
-    values: {
-      'branding.primaryColor':   '#16A34A',
-      'branding.secondaryColor': '#1CA34E',
-      'branding.accentColor':    '#84CC16',
-      'branding.backgroundColor':'#F8FAFC',
-      'branding.surfaceColor':   '#FFFFFF',
-      'branding.textColor':      '#0F172A',
-      'branding.fontFamily':     'Nunito, sans-serif',
-      'branding.fontHeading':    'Merriweather, serif',
-      'branding.fontSizeBase':   '16px',
-      'branding.theme.style':    'minimal',
-      'branding.layoutVariant':  'comfortable',
-      'branding.shadowStrength': 'medium',
+      'branding.primaryColor':       '#075985',
+      'branding.secondaryColor':     '#0F766E',
+      'branding.accentColor':        '#0891B2',
+      'branding.backgroundColor':    '#F0F7FA',
+      'branding.surfaceColor':       '#FFFFFF',
+      'branding.textColor':          '#102A43',
+      'branding.primaryColorDark':   '#7DD3FC',
+      'branding.secondaryColorDark': '#5EEAD4',
+      'branding.accentColorDark':    '#22D3EE',
+      'branding.backgroundColorDark':'#081C29',
+      'branding.surfaceColorDark':   '#122D3C',
+      'branding.textColorDark':      '#E0F2FE',
+      'branding.fontFamily':         'DM Sans, sans-serif',
+      'branding.fontHeading':        'Inter, sans-serif',
+      'branding.fontSizeBase':       '16px',
+      'branding.theme.style':        'default',
+      'branding.layoutVariant':      'comfortable',
+      'branding.shadowStrength':     'medium',
+      'branding.radiusBase':         '12px',
     },
   },
   {
     id: 'minimal',
-    label: 'Minimal Mono',
-    description: 'Reduziert, kontrastreich, kompakt.',
+    label: 'Minimal Noir',
+    description: 'Monochrom, Anthrazit und ein gezielter Rotakzent – für Premium-Portfolios & Architektur.',
     values: {
-      'branding.primaryColor':   '#334155',
-      'branding.secondaryColor': '#64748B',
-      'branding.accentColor':    '#0EA5E9',
-      'branding.backgroundColor':'#F8FAFC',
-      'branding.surfaceColor':   '#FFFFFF',
-      'branding.textColor':      '#0F172A',
-      'branding.fontFamily':     'Source Sans 3, sans-serif',
-      'branding.fontHeading':    'Oswald, sans-serif',
-      'branding.fontSizeBase':   '15px',
-      'branding.theme.style':    'minimal',
-      'branding.layoutVariant':  'compact',
-      'branding.shadowStrength': 'soft',
+      'branding.primaryColor':       '#18181B',
+      'branding.secondaryColor':     '#71717A',
+      'branding.accentColor':        '#B91C1C',
+      'branding.backgroundColor':    '#FAFAFA',
+      'branding.surfaceColor':       '#FFFFFF',
+      'branding.textColor':          '#18181B',
+      'branding.primaryColorDark':   '#E4E4E7',
+      'branding.secondaryColorDark': '#A1A1AA',
+      'branding.accentColorDark':    '#F87171',
+      'branding.backgroundColorDark':'#101012',
+      'branding.surfaceColorDark':   '#222225',
+      'branding.textColorDark':      '#FAFAFA',
+      'branding.fontFamily':         'Inter, system-ui, sans-serif',
+      'branding.fontHeading':        'Inter, system-ui, sans-serif',
+      'branding.fontSizeBase':       '15px',
+      'branding.theme.style':        'minimal',
+      'branding.layoutVariant':      'compact',
+      'branding.shadowStrength':     'soft',
+      'branding.radiusBase':         '4px',
+    },
+  },
+  {
+    id: 'sunset',
+    label: 'Warm Editorial',
+    description: 'Sand, Kupfer und warme Erdtöne – editorial für Lifestyle, Design & Gastronomie.',
+    values: {
+      'branding.primaryColor':       '#9A3412',
+      'branding.secondaryColor':     '#A16207',
+      'branding.accentColor':        '#B45309',
+      'branding.backgroundColor':    '#FAF6EF',
+      'branding.surfaceColor':       '#F1E7DA',
+      'branding.textColor':          '#35251D',
+      'branding.primaryColorDark':   '#FDBA74',
+      'branding.secondaryColorDark': '#E7C49A',
+      'branding.accentColorDark':    '#FB923C',
+      'branding.backgroundColorDark':'#211710',
+      'branding.surfaceColorDark':   '#35261D',
+      'branding.textColorDark':      '#F5E9DA',
+      'branding.fontFamily':         'Work Sans, sans-serif',
+      'branding.fontHeading':        'Playfair Display, serif',
+      'branding.fontSizeBase':       '16px',
+      'branding.theme.style':        'editorial',
+      'branding.layoutVariant':      'comfortable',
+      'branding.shadowStrength':     'medium',
+      'branding.radiusBase':         '8px',
+    },
+  },
+  {
+    id: 'forest',
+    label: 'Forest Green',
+    description: 'Waldgrün, Oliv und Gold – natürlich und hochwertig für Gesundheit, Fitness & Nachhaltigkeit.',
+    values: {
+      'branding.primaryColor':       '#166534',
+      'branding.secondaryColor':     '#4D7C0F',
+      'branding.accentColor':        '#A16207',
+      'branding.backgroundColor':    '#F2F7F1',
+      'branding.surfaceColor':       '#FFFFFF',
+      'branding.textColor':          '#18352A',
+      'branding.primaryColorDark':   '#86EFAC',
+      'branding.secondaryColorDark': '#BEF264',
+      'branding.accentColorDark':    '#FCD34D',
+      'branding.backgroundColorDark':'#101E17',
+      'branding.surfaceColorDark':   '#1D3025',
+      'branding.textColorDark':      '#EDF7EC',
+      'branding.fontFamily':         'DM Sans, sans-serif',
+      'branding.fontHeading':        'Merriweather, serif',
+      'branding.fontSizeBase':       '16px',
+      'branding.theme.style':        'default',
+      'branding.layoutVariant':      'comfortable',
+      'branding.shadowStrength':     'soft',
+      'branding.radiusBase':         '18px',
     },
   },
 ];
 
+/** Old (pre-Issue-#22) preset ids, mapped to the one of the 5 current ids that replaces them.
+ *  Used by SettingsSeeder's migration to remap an installation's active/stored preset id. */
+export const LEGACY_THEME_ID_MAP: Record<string, string> = {
+  classic: 'classic',
+  'neon-energy': 'classic',
+  ocean: 'ocean',
+  'tech-blue-magenta': 'ocean',
+  'pastel-turquoise': 'ocean',
+  minimal: 'minimal',
+  'minimal-black-red': 'minimal',
+  sunset: 'sunset',
+  'navy-beige-orange': 'sunset',
+  'conversion-classic': 'sunset',
+  forest: 'forest',
+  'fresh-peach-forest': 'forest',
+  'calm-mint-rose': 'forest',
+};
+
+/** Every field a built-in template may legitimately carry in `values` - derived from the
+ *  templates themselves so it never drifts out of sync with them. A stored (DB) preset's
+ *  `values` are filtered through this before merging, so an old/foreign key some installation
+ *  happens to have stored under a preset id - `branding.colorMode`, a retired functional color
+ *  override, or any other unrelated setting - can never ride along (Issue #22 review point #6:
+ *  a theme switch must never change color mode or overwrite unrelated settings). */
+const ALLOWED_PRESET_VALUE_KEYS: Set<string> = new Set(
+  TOP_THEME_TEMPLATES.flatMap((t) => Object.keys(t.values))
+);
+
 /**
  * Merges stored (DB) presets with the built-in templates, field-wise. For a stored entry
  * whose id matches a built-in, the SHIPPED definition always wins for any field it defines -
- * a stored copy only fills in fields the built-in doesn't have. This is a one-way heal, not a
- * customization point: otherwise stale pre-fix colors left over from an older app version
- * (e.g. before a WCAG-contrast correction) would keep shadowing the corrected built-in
- * default forever. A genuinely custom preset (an id with no built-in match) passes through
- * unchanged.
+ * a stored copy only fills in fields the built-in doesn't have, and only among the allowed
+ * preset-value keys above. This is a one-way heal, not a customization point: otherwise stale
+ * pre-fix colors left over from an older app version would keep shadowing the corrected
+ * built-in default forever.
+ *
+ * A stored entry whose id has NO built-in match is dropped, never passed through - Issue #22
+ * requires exactly 5 selectable presets, always, regardless of what old/duplicate/extra preset
+ * JSON an installation happens to have stored (legacy ids are remapped to one of the 5 by the
+ * backend migration before this ever runs; any id still unmatched here is stale custom data
+ * that must not resurrect a 6th card). The result always has exactly TOP_THEME_TEMPLATES.length
+ * entries, in the same fixed order - no sorting.
  */
 export function mergePresetsWithBuiltins(storedPresets: any[]): ThemeTemplate[] {
-  const byId = new Map<string, ThemeTemplate>();
-  TOP_THEME_TEMPLATES.forEach((preset) => byId.set(String(preset.id).trim(), preset));
+  const storedById = new Map<string, any>();
   (storedPresets || []).forEach((preset) => {
     const id = String(preset?.id || '').trim();
-    if (!id) return;
-    const builtin = byId.get(id);
-    byId.set(id, builtin
-      ? { ...preset, ...builtin, values: { ...(preset.values || {}), ...(builtin.values || {}) } }
-      : preset);
+    if (id) storedById.set(id, preset);
   });
 
-  const merged = Array.from(byId.values());
-  merged.sort((a, b) => {
-    if (a.id === 'classic') return -1;
-    if (b.id === 'classic') return 1;
-    return String(a.label || '').localeCompare(String(b.label || ''));
+  return TOP_THEME_TEMPLATES.map((builtin) => {
+    const stored = storedById.get(builtin.id);
+    if (!stored) return builtin;
+    const allowedStoredValues = Object.fromEntries(
+      Object.entries(stored.values || {}).filter(([key]) => ALLOWED_PRESET_VALUE_KEYS.has(key))
+    );
+    return { ...stored, ...builtin, values: { ...allowedStoredValues, ...(builtin.values || {}) } };
   });
-  return merged;
+}
+
+/**
+ * Resolves the active preset's own values via the merge above - never a hardcoded duplicate
+ * default or a raw, unmerged read of branding.theme.presets. Shared by the runtime
+ * (ThemeContext), the admin Live Preview and BrandingSettings so an unknown/legacy active id
+ * resolves the SAME way everywhere: it safely falls back to the first built-in (Classic Indigo)
+ * as a base to fill gaps, rather than returning {} or exposing a 6th selectable preset. Actual
+ * saved branding.* values always win over this fallback wherever the caller layers them on top.
+ */
+export function resolveActivePresetValues(brandingData: Record<string, string | undefined>): Record<string, string> {
+  const active = String(brandingData?.['branding.theme.active'] || 'classic').trim();
+  const rawPresets = String(brandingData?.['branding.theme.presets'] || '').trim();
+  let stored: any[] = [];
+  if (rawPresets) {
+    try {
+      const parsed = JSON.parse(rawPresets);
+      if (Array.isArray(parsed)) stored = parsed;
+    } catch {}
+  }
+
+  const merged = mergePresetsWithBuiltins(stored);
+  const preset = merged.find((p) => String(p?.id || '').trim() === active);
+  return (preset || merged[0])?.values || {};
 }

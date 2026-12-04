@@ -1405,7 +1405,7 @@ footer {
 }
 
 .footer-bottom p {
-  color: rgba(255,255,255,0.4);
+  color: rgba(255,255,255,0.6);
   font-size: 0.9rem;
   margin: 0;
 }
@@ -1459,7 +1459,7 @@ footer {
   text-align: center;
   padding-top: 2rem;
   border-top: 1px solid rgba(255,255,255,0.08);
-  color: rgba(255,255,255,0.4);
+  color: rgba(255,255,255,0.6);
   font-size: 0.9rem;
 }
 
