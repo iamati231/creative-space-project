@@ -95,7 +95,10 @@ async function login(page: Page) {
 
 async function applyTheme(page: Page, themeId: string) {
   await page.goto('/admin/branding');
-  await page.getByTestId(`theme-preset-${themeId}`).click();
+  const card = page.getByTestId(`theme-preset-${themeId}`);
+  // Clicking the active card is a no-op per the redesign — skip if already active.
+  if ((await card.getAttribute('aria-pressed')) === 'true') return;
+  await card.click();
   await expect(page.locator('.save-message')).toContainText('aktiviert', { timeout: 10000 });
 }
 
@@ -181,9 +184,9 @@ test.describe('Theme catalog regression (Issue #22)', () => {
 
 test.describe('Theme preset picker accessibility', () => {
   test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'E2E_ADMIN_USERNAME/E2E_ADMIN_PASSWORD not set');
+  test.use({ storageState: AUTH_STATE_PATH });
 
   test('keyboard: Tab-reachable card activates on Enter and reports aria-pressed', async ({ page }) => {
-    await login(page);
     await page.goto('/admin/branding');
 
     const oceanCard = page.getByTestId('theme-preset-ocean');
@@ -198,6 +201,7 @@ test.describe('Theme preset picker accessibility', () => {
 
 test.describe('Theme Preset Picker UI (admin)', () => {
   test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'E2E_ADMIN_USERNAME/E2E_ADMIN_PASSWORD not set');
+  test.use({ storageState: AUTH_STATE_PATH });
 
   async function goToBranding(page: Page) {
     await page.goto('/admin/branding');
@@ -205,7 +209,6 @@ test.describe('Theme Preset Picker UI (admin)', () => {
   }
 
   test('picker renders all 5 theme cards on the Branding page', async ({ page }) => {
-    await login(page);
     await goToBranding(page);
     for (const id of THEMES) {
       await expect(page.getByTestId(`theme-preset-${id}`)).toBeVisible();
@@ -213,7 +216,6 @@ test.describe('Theme Preset Picker UI (admin)', () => {
   });
 
   test('shared Light/Dark toggle switches all card previews without saving', async ({ page }) => {
-    await login(page);
     await goToBranding(page);
     // Switch to dark mode via shared toolbar toggle
     const darkBtn = page.getByTitle('Dunklen Modus vorschauen');
@@ -224,7 +226,6 @@ test.describe('Theme Preset Picker UI (admin)', () => {
   });
 
   test('every card mockup has a filled background (no transparent/white fallback) in both modes', async ({ page }) => {
-    await login(page);
     await goToBranding(page);
     for (const mode of ['light', 'dark'] as const) {
       if (mode === 'dark') await page.getByTitle('Dunklen Modus vorschauen').click();
@@ -241,14 +242,12 @@ test.describe('Theme Preset Picker UI (admin)', () => {
   });
 
   test('no horizontal overflow in the picker container', async ({ page }) => {
-    await login(page);
     await goToBranding(page);
     const overflow = await page.locator('.tpp-root').evaluate((el) => el.scrollWidth > el.clientWidth);
     expect(overflow, 'tpp-root scrollWidth > clientWidth').toBe(false);
   });
 
   test('all card mockups have uniform height', async ({ page }) => {
-    await login(page);
     await goToBranding(page);
     const heights = await page.locator('.tpp-mockup').evaluateAll((els) =>
       els.map((el) => el.getBoundingClientRect().height)
@@ -259,7 +258,6 @@ test.describe('Theme Preset Picker UI (admin)', () => {
   });
 
   test('keyboard: Tab reaches each card apply button; Enter activates an inactive card', async ({ page }) => {
-    await login(page);
     // Switch to ocean first so we can Tab to classic and press Enter
     await page.goto('/admin/branding');
     await page.getByTestId('theme-preset-ocean').click();
@@ -274,7 +272,6 @@ test.describe('Theme Preset Picker UI (admin)', () => {
   });
 
   test('reset button appears on active card and resets to preset defaults', async ({ page }) => {
-    await login(page);
     await goToBranding(page);
     const activeId = await page.evaluate(() => {
       const pressed = document.querySelector('[data-testid^="theme-preset-"][aria-pressed="true"]');
@@ -289,7 +286,6 @@ test.describe('Theme Preset Picker UI (admin)', () => {
   });
 
   test('picker is visible and compact inside the Live Preview theme tab', async ({ page }) => {
-    await login(page);
     await page.goto('/admin/live-preview');
     await page.getByTestId('lp-tab-theme').click();
     await expect(page.locator('.tpp-root.tpp-compact')).toBeVisible();
@@ -299,7 +295,6 @@ test.describe('Theme Preset Picker UI (admin)', () => {
   });
 
   test('screenshots: Branding picker in Light and Dark mode', async ({ page }) => {
-    await login(page);
     await goToBranding(page);
     await test.info().attach('branding-picker-light', {
       body: await page.locator('.tpp-root').screenshot(),
@@ -313,7 +308,6 @@ test.describe('Theme Preset Picker UI (admin)', () => {
   });
 
   test('screenshots: Live Preview picker in Light and Dark mode', async ({ page }) => {
-    await login(page);
     await page.goto('/admin/live-preview');
     await page.getByTestId('lp-tab-theme').click();
     await test.info().attach('lp-picker-light', {
@@ -330,9 +324,9 @@ test.describe('Theme Preset Picker UI (admin)', () => {
 
 test.describe('Live preview / runtime parity (Issue #22 point #11)', () => {
   test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'E2E_ADMIN_USERNAME/E2E_ADMIN_PASSWORD not set');
+  test.use({ storageState: AUTH_STATE_PATH });
 
   test('an unsaved token change updates the iframe live but is never persisted', async ({ page }) => {
-    await login(page);
     await applyTheme(page, 'classic');
 
     await page.goto('/admin/live-preview');
