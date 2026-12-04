@@ -189,7 +189,14 @@ test.describe('Theme preset picker accessibility', () => {
   test('keyboard: Tab-reachable card activates on Enter and reports aria-pressed', async ({ page }) => {
     await page.goto('/admin/branding');
 
+    // Ensure ocean is not already active so Enter will trigger a save.
     const oceanCard = page.getByTestId('theme-preset-ocean');
+    if ((await oceanCard.getAttribute('aria-pressed')) === 'true') {
+      // Switch to classic first, then come back to test ocean via keyboard.
+      await page.getByTestId('theme-preset-classic').click();
+      await expect(page.locator('.save-message')).toContainText('aktiviert', { timeout: 10000 });
+    }
+
     await oceanCard.focus();
     await expect(oceanCard).toBeFocused();
     await page.keyboard.press('Enter');
@@ -258,10 +265,14 @@ test.describe('Theme Preset Picker UI (admin)', () => {
   });
 
   test('keyboard: Tab reaches each card apply button; Enter activates an inactive card', async ({ page }) => {
-    // Switch to ocean first so we can Tab to classic and press Enter
+    // Switch to ocean first so classic is inactive and we can Tab to it
     await page.goto('/admin/branding');
-    await page.getByTestId('theme-preset-ocean').click();
-    await expect(page.locator('.save-message')).toContainText('aktiviert', { timeout: 10000 });
+    const oceanCard = page.getByTestId('theme-preset-ocean');
+    // Clicking the active card is a no-op — only click if ocean isn't already active.
+    if ((await oceanCard.getAttribute('aria-pressed')) !== 'true') {
+      await oceanCard.click();
+      await expect(page.locator('.save-message')).toContainText('aktiviert', { timeout: 10000 });
+    }
 
     // Tab to the classic card and press Enter
     const classicCard = page.getByTestId('theme-preset-classic');
