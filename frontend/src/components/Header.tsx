@@ -127,7 +127,7 @@ const Header: React.FC = () => {
           </ul>
         </nav>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+        <div className="header-controls">
           <button
             className="lang-toggle"
             onClick={toggleLanguage}

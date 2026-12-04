@@ -66,6 +66,12 @@
   font-size: 1.5rem;
 }
 
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
 .mobile-menu-btn {
   display: none;
   background: none;
@@ -1705,6 +1711,10 @@ footer {
     font-size: 1rem;
   }
   .header-container {
+    gap: 0;
+  }
+  /* Remove gap between header controls — buttons have own padding, 1rem gap doesn't fit at 320px. */
+  .header-controls {
     gap: 0;
   }
 }

@@ -105,7 +105,10 @@ test('CSS token values match designTokens.ts', async ({ page }) => {
   }, tokenKeys);
 
   for (const key of tokenKeys) {
-    const normalize = (s: string) => s.trim().replace(/\s+/g, ' ');
+    // Strip all whitespace: browsers differ on spaces after commas in clamp() values
+    // (e.g. Chrome/Windows keeps "clamp(2rem, 1.5rem + 2vw, 3rem)" but
+    // Chromium/Linux returns "clamp(2rem,1.5rem + 2vw,3rem)").
+    const normalize = (s: string) => s.replace(/\s/g, '');
     expect(
       normalize(cssValues[key]),
       `Token ${key} CSS/TS mismatch`,
