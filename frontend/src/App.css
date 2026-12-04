@@ -1663,7 +1663,14 @@ footer {
   .blog-page-subtitle {
     font-size: 0.95rem;
   }
+
+  /* 320px content area is 288px (320 - 2×16px padding); min-width: 320px overflows it */
+  .hero-buttons .btn,
+  .hero-btns .btn {
+    min-width: 0;
+  }
 }
+
 
 .logo-combo {
   display: inline-flex;
@@ -1688,4 +1695,16 @@ footer {
   font-weight: 700;
   line-height: 1;
   color: var(--link-color);
+}
+
+/* Logo text + right-controls overflow header at very narrow viewports (pre-existing, fixed here).
+   At ≤400 px "CreativeSpace" at 1.8 rem = ~220 px + header-container gap 16 px + buttons 180 px
+   exceed the ~305 px content area. Reducing logo font-size and removing the separator gap fixes it. */
+@media (max-width: 400px) {
+  .logo-text-label {
+    font-size: 1rem;
+  }
+  .header-container {
+    gap: 0;
+  }
 }

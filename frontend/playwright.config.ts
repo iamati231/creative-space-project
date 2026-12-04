@@ -11,6 +11,14 @@ export default defineConfig({
   timeout: process.env.CI ? 90_000 : 30_000,
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
+  expect: {
+    toHaveScreenshot: {
+      // Allow up to 5% of pixels to differ (cross-platform font rendering; tighten once
+      // CI baselines are established by running --update-snapshots on the CI runner).
+      maxDiffPixelRatio: 0.05,
+      threshold: 0.2,
+    },
+  },
   use: {
     baseURL: process.env.E2E_BASE_URL || 'http://localhost:3000',
     trace: 'retain-on-failure',

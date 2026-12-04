@@ -16,6 +16,7 @@ html {
 
 body {
   font-family: var(--font-family);
+  font-size: var(--type-body);
   color: var(--text-color);
   background-color: var(--bg-color);
   min-height: 100vh;
