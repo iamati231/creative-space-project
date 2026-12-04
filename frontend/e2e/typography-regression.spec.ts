@@ -1,61 +1,81 @@
 import { test, expect, type Page } from '@playwright/test';
-import { typeTokens } from '../src/tokens/designTokens';
+import { typeTokens, spaceTokens } from '../src/tokens/designTokens';
 
 const BREAKPOINTS = [320, 390, 768, 1024, 1440] as const;
 const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:3000';
 
-/** Wait for page load and CSS token availability.
- *  --type-h1 is set by the design-token CSS file (not by ThemeContext JavaScript),
- *  so it is available as soon as the CSS loads — a reliable, synchronous render signal.
- *  Avoids document.fonts.ready (hangs when fonts fail to load), h1.waitFor (AOS
- *  opacity:0 makes h1 invisible to Playwright), and waiting for data-theme (ThemeContext
- *  sets it only after a backend API round-trip which may be absent in test environments). */
-async function waitForReady(page: Page) {
+/** Viewport heights matching common device aspect ratios. */
+const VIS_HEIGHTS: Record<number, number> = {
+  320: 568, 390: 844, 768: 1024, 1024: 768, 1440: 900,
+};
+
+/**
+ * Wait for the page to be ready: DOM loaded, CSS tokens applied by ThemeContext,
+ * and fonts loaded (or a 2 s fallback if the CDN is unreachable).
+ *
+ * --type-h1 is set by ThemeContext after React mounts. Waiting for it to be non-empty
+ * is the earliest reliable signal that the app is fully initialised (tokens, branding,
+ * theme applied). It is NOT set by static CSS — test failures caused by evaluating
+ * computed styles before this resolves are a timing race, not a real regression.
+ */
+async function waitForReady(page: Page): Promise<void> {
   await page.waitForLoadState('load');
   await page.waitForFunction(() =>
     getComputedStyle(document.documentElement).getPropertyValue('--type-h1').trim() !== ''
+  );
+  // document.fonts.ready may hang when a font CDN is unreachable in CI.
+  // Race against 2 s so tests are not blocked by slow/failed font fetches.
+  await page.evaluate(() =>
+    Promise.race([document.fonts.ready, new Promise<void>(r => setTimeout(r, 2000))])
   );
 }
 
 // ── 1. No horizontal overflow at any breakpoint ────────────────────────────────
 test.describe('No horizontal overflow at any breakpoint', () => {
-  // Mobile emulation uses a fixed UA viewport (≈980 px) independent of setViewportSize,
-  // and text-autosizing inflates sizes. These assertions are correct in the desktop project.
-  test.skip(({ isMobile }) => !!isMobile, 'Desktop-project-only: mobile UA viewport semantics are unrelated to overflow correctness.');
-
   for (const width of BREAKPOINTS) {
     test(`no overflow at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(BASE_URL);
       await waitForReady(page);
 
-      const overflowing = await page.evaluate((vw: number) => {
-        // Walk the ancestor chain: an element displaced by an AOS pre-animation
-        // transform (translateX/Y before it enters the viewport) will have an
-        // ancestor with aos-init but NOT aos-animate. Skip those elements.
-        function hasAosPendingInChain(el: Element): boolean {
-          let cur: Element | null = el;
-          while (cur) {
-            if (cur.classList.contains('aos-init') && !cur.classList.contains('aos-animate')) {
-              return true;
-            }
-            cur = cur.parentElement;
-          }
-          return false;
-        }
+      // Force all AOS animations to their completed state so elements sit at their
+      // final layout position, not the pre-animation offset. Disabling transitions
+      // ensures getBoundingClientRect() reflects the final layout immediately.
+      await page.evaluate(() => {
+        document.querySelectorAll<HTMLElement>('[data-aos]').forEach(el => {
+          el.style.transition = 'none';
+          el.style.animation = 'none';
+          el.classList.add('aos-animate');
+        });
+        // Force a synchronous layout recalculation before the overflow check.
+        void document.body.offsetHeight;
+      });
 
-        const result: { tag: string; cls: string; right: number }[] = [];
+      // documentElement.scrollWidth check: catches overflow even when
+      // overflow-x:hidden clips individual element rects visually.
+      const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }));
+      expect(
+        scrollWidth,
+        `scrollWidth (${scrollWidth}) > clientWidth (${clientWidth}) at ${width}px`,
+      ).toBeLessThanOrEqual(clientWidth + 1);
+
+      // Per-element check: catches right-edge AND left-edge overflow.
+      const overflowing = await page.evaluate((vw: number) => {
+        const result: { tag: string; cls: string; right: number; left: number }[] = [];
         document.querySelectorAll<Element>('*').forEach(el => {
           const rect = el.getBoundingClientRect();
-          if (rect.right > vw + 1) {
-            if (!hasAosPendingInChain(el)) {
-              result.push({
-                tag: el.tagName,
-                // SVG elements have className as SVGAnimatedString; getAttribute works on all elements.
-                cls: (el.getAttribute('class') ?? '').slice(0, 80),
-                right: Math.round(rect.right),
-              });
-            }
+          if (rect.right > vw + 1 || rect.left < -1) {
+            result.push({
+              tag: el.tagName,
+              // SVG elements expose className as SVGAnimatedString (not a string);
+              // getAttribute('class') works on all element types.
+              cls: (el.getAttribute('class') ?? '').slice(0, 80),
+              right: Math.round(rect.right),
+              left: Math.round(rect.left),
+            });
           }
         });
         return result;
@@ -69,12 +89,16 @@ test.describe('No horizontal overflow at any breakpoint', () => {
   }
 });
 
-// ── 2. CSS custom properties match TypeScript token definitions ────────────────
+// ── 2. CSS/TS token consistency: type tokens + space tokens ────────────────────
 test('CSS token values match designTokens.ts', async ({ page }) => {
   await page.goto(BASE_URL);
-  await page.waitForLoadState('load');
+  await waitForReady(page);
 
-  const tokenKeys = Object.keys(typeTokens) as (keyof typeof typeTokens)[];
+  // Check all type tokens and all space tokens against their TypeScript definitions.
+  // Note: --type-small and --type-label are defined and consistent here but are not
+  // yet applied to any CSS selectors (pre-existing gap, not introduced by this PR).
+  const allTokens: Record<string, string> = { ...typeTokens, ...spaceTokens };
+  const tokenKeys = Object.keys(allTokens);
   const cssValues = await page.evaluate((keys: string[]) => {
     const style = getComputedStyle(document.documentElement);
     return Object.fromEntries(keys.map(k => [k, style.getPropertyValue(k).trim()]));
@@ -85,15 +109,12 @@ test('CSS token values match designTokens.ts', async ({ page }) => {
     expect(
       normalize(cssValues[key]),
       `Token ${key} CSS/TS mismatch`,
-    ).toBe(normalize(typeTokens[key]));
+    ).toBe(normalize(allTokens[key]));
   }
 });
 
 // ── 3. Computed font sizes at key breakpoints ──────────────────────────────────
 test.describe('Computed font sizes', () => {
-  // Mobile text-autosizing inflates computed sizes (e.g. 32 px → 46 px), making
-  // pixel assertions unstable. The desktop project already covers these invariants.
-  test.skip(({ isMobile }) => !!isMobile, 'Desktop-project-only: mobile UA text-autosizing inflates computed font sizes.');
   test('h1 hits clamp minimum (2 rem = 32 px) at 320 px', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 900 });
     await page.goto(BASE_URL);
@@ -137,7 +158,7 @@ test.describe('Computed font sizes', () => {
   test('all 9 type tokens are set and are clamp() values at 768 px', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 900 });
     await page.goto(BASE_URL);
-    await page.waitForLoadState('load');
+    await waitForReady(page);
 
     const tokenKeys = Object.keys(typeTokens);
     const values = await page.evaluate((keys: string[]) => {
@@ -160,46 +181,52 @@ test.describe('Computed font sizes', () => {
   test('body uses --type-body token', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(BASE_URL);
-    await page.waitForLoadState('load');
+    await waitForReady(page); // must wait for ThemeContext to set --type-body
     // At 1440px the clamp resolves to its max: 1.125rem = 18px
     const bodySize = await page.evaluate(() => parseFloat(getComputedStyle(document.body).fontSize));
     expect(bodySize).toBeCloseTo(18, 0);
   });
-});
 
-// ── 4. Visual regression snapshots (light + dark, two viewport widths) ─────────
-// Baselines are generated with `yarn playwright test --update-snapshots`.
-// Re-run with that flag whenever the visual design intentionally changes.
-// First run on a new platform (Linux CI) also requires --update-snapshots.
-test.describe('Visual regression', () => {
-  async function setupPage(page: Page, width: number, height: number, theme: 'light' | 'dark') {
-    await page.setViewportSize({ width, height });
+  test('branding fontSizeBase scales type tokens proportionally', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(BASE_URL);
     await waitForReady(page);
-    await page.evaluate((t: 'light' | 'dark') => {
-      document.documentElement.setAttribute('data-theme', t);
-    }, theme);
-    // Let theme transitions settle
-    await page.waitForTimeout(200);
+
+    // Simulate a custom branding.fontSizeBase = 20px.
+    // Cascade: --font-size-base → html { font-size } → 1rem → clamp min/max of type tokens.
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--font-size-base', '20px');
+    });
+
+    // At 1440px with 1rem = 20px:
+    // clamp(20px, 0.964*20 + 0.179*14.4, 1.125*20) = clamp(20, 21.86, 22.5) = 21.86px
+    // So body font-size must be strictly greater than the custom base.
+    const bodySize = await page.evaluate(() => parseFloat(getComputedStyle(document.body).fontSize));
+    expect(bodySize).toBeGreaterThan(20);
+  });
+});
+
+// ── 4. Visual regression snapshots (light + dark, all 5 breakpoints) ──────────
+// Baselines are generated with `yarn playwright test --update-snapshots`.
+// Re-run with that flag whenever the visual design intentionally changes.
+// First run on a new platform (Linux CI) requires the update-snapshots workflow.
+test.describe('Visual regression', () => {
+  for (const width of BREAKPOINTS) {
+    for (const theme of ['light', 'dark'] as const) {
+      test(`${theme} mode hero at ${width} px`, async ({ page }) => {
+        // Set theme via localStorage before navigation so ThemeContext picks it
+        // up during its own initialisation — no post-load DOM attribute override.
+        await page.addInitScript((t: string) => localStorage.setItem('theme', t), theme);
+        await page.setViewportSize({ width, height: VIS_HEIGHTS[width] });
+        await page.goto(BASE_URL);
+        await waitForReady(page);
+        // Allow CSS transitions triggered by theme application to settle.
+        await page.waitForTimeout(300);
+        await expect(page).toHaveScreenshot(`hero-${theme}-${width}.png`, {
+          fullPage: false,
+          maxDiffPixelRatio: 0.02,
+        });
+      });
+    }
   }
-
-  test('light mode hero at 1440 px', async ({ page }) => {
-    await setupPage(page, 1440, 900, 'light');
-    await expect(page).toHaveScreenshot('hero-light-1440.png', { fullPage: false });
-  });
-
-  test('dark mode hero at 1440 px', async ({ page }) => {
-    await setupPage(page, 1440, 900, 'dark');
-    await expect(page).toHaveScreenshot('hero-dark-1440.png', { fullPage: false });
-  });
-
-  test('light mode hero at 390 px', async ({ page }) => {
-    await setupPage(page, 390, 844, 'light');
-    await expect(page).toHaveScreenshot('hero-light-390.png', { fullPage: false });
-  });
-
-  test('dark mode hero at 390 px', async ({ page }) => {
-    await setupPage(page, 390, 844, 'dark');
-    await expect(page).toHaveScreenshot('hero-dark-390.png', { fullPage: false });
-  });
 });

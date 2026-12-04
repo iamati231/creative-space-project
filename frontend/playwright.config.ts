@@ -13,9 +13,10 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
   expect: {
     toHaveScreenshot: {
-      // Allow up to 5% of pixels to differ (cross-platform font rendering; tighten once
-      // CI baselines are established by running --update-snapshots on the CI runner).
-      maxDiffPixelRatio: 0.05,
+      // 2% global tolerance covers sub-pixel anti-aliasing differences on the same platform.
+      // Per-test overrides (maxDiffPixelRatio: 0.02 on individual toHaveScreenshot calls)
+      // are preferred when a screenshot is inherently variable (e.g. animations, live data).
+      maxDiffPixelRatio: 0.02,
       threshold: 0.2,
     },
   },
