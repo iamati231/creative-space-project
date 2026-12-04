@@ -20,9 +20,13 @@ const VIS_HEIGHTS: Record<number, number> = {
  */
 async function waitForReady(page: Page): Promise<void> {
   await page.waitForLoadState('load');
-  await page.waitForFunction(() =>
-    getComputedStyle(document.documentElement).getPropertyValue('--type-h1').trim() !== ''
-  );
+  // --type-h1 is set by ThemeContext after the backend branding API responds.
+  // On slow CI runners the first request can stall; cap at 15 s and proceed
+  // rather than consuming the full test-timeout budget.
+  await page.waitForFunction(
+    () => getComputedStyle(document.documentElement).getPropertyValue('--type-h1').trim() !== '',
+    { timeout: 15000 },
+  ).catch(() => {});
   // document.fonts.ready may hang when a font CDN is unreachable in CI.
   // Race against 2 s so tests are not blocked by slow/failed font fetches.
   await page.evaluate(() =>
@@ -217,12 +221,25 @@ test.describe('Visual regression', () => {
   for (const width of BREAKPOINTS) {
     for (const theme of ['light', 'dark'] as const) {
       test(`${theme} mode hero at ${width} px`, async ({ page }) => {
+        // Block Google Fonts so screenshots are deterministic across CI runs.
+        // Web fonts change text metrics → reflow at narrow widths → 16-25 % pixel diff.
+        await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
         // Set theme via localStorage before navigation so ThemeContext picks it
         // up during its own initialisation — no post-load DOM attribute override.
         await page.addInitScript((t: string) => localStorage.setItem('theme', t), theme);
         await page.setViewportSize({ width, height: VIS_HEIGHTS[width] });
         await page.goto(BASE_URL);
         await waitForReady(page);
+        // Force all AOS animations to their completed state so elements sit at
+        // their final layout position, not a mid-animation offset.
+        await page.evaluate(() => {
+          document.querySelectorAll<HTMLElement>('[data-aos]').forEach(el => {
+            el.style.transition = 'none';
+            el.style.animation = 'none';
+            el.classList.add('aos-animate');
+          });
+          void document.body.offsetHeight;
+        });
         // Allow CSS transitions triggered by theme application to settle.
         await page.waitForTimeout(300);
         await expect(page).toHaveScreenshot(`hero-${theme}-${width}.png`, {
