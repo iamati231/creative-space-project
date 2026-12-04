@@ -21,12 +21,13 @@ const VIS_HEIGHTS: Record<number, number> = {
 async function waitForReady(page: Page): Promise<void> {
   await page.waitForLoadState('load');
   // --type-h1 is set by ThemeContext after the backend branding API responds.
-  // On slow CI runners the first request can stall; cap at 15 s and proceed
-  // rather than consuming the full test-timeout budget.
+  // 30 s is generous enough for cold CI startup; the full test timeout is 90 s.
+  // Do NOT swallow this error — a screenshot taken before tokens are applied
+  // is a different visual state and will cause baseline diffs on the next run.
   await page.waitForFunction(
     () => getComputedStyle(document.documentElement).getPropertyValue('--type-h1').trim() !== '',
-    { timeout: 15000 },
-  ).catch(() => {});
+    { timeout: 30000 },
+  );
   // document.fonts.ready may hang when a font CDN is unreachable in CI.
   // Race against 2 s so tests are not blocked by slow/failed font fetches.
   await page.evaluate(() =>
