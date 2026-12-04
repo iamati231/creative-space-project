@@ -5,19 +5,19 @@
  * variant-specific rendering. Runs against a live stack
  * (docker-compose or `yarn start` with a running backend).
  *
- * header.variant is set via localStorage-override (same technique as
- * the theme tests): the app reads settings from the backend on mount,
- * but we patch the DOM attribute after navigation to test variant CSS
- * independently of a running admin API.
+ * header.variant is controlled via DOM attribute patching (setVariant).
+ * We wait for `header.header[data-header-variant]` before patching — this
+ * ensures React has already applied the settings API response, so no
+ * subsequent re-render will overwrite our patch.
  */
 import { test, expect, Page } from '@playwright/test';
 
 const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:3000';
 
-/** Wait for the header to be present in the DOM. */
+/** Wait until React has applied the variant from the settings API. */
 async function waitForHeader(page: Page) {
-  await page.waitForLoadState('load');
-  await page.waitForSelector('header.header', { timeout: 15_000 });
+  // data-header-variant is set after getSetting() returns — means settings API responded
+  await page.waitForSelector('header.header[data-header-variant]', { timeout: 15_000 });
 }
 
 /** Force a header variant by patching the data attribute directly. */
