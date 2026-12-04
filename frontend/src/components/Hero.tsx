@@ -1,15 +1,10 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { FaChevronDown } from 'react-icons/fa';
-import AOS from 'aos';
 import { useContent } from '../context/ContentContext';
 
 const Hero: React.FC = () => {
   const content = useContent() as any;
   const { title, subtitle, buttons } = content.hero || {};
-
-  useEffect(() => {
-    AOS.init({ duration: 1000, once: true, offset: 100 });
-  }, []);
 
   const handleScrollDown = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();

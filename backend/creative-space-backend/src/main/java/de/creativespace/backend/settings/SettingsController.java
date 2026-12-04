@@ -76,7 +76,7 @@ public class SettingsController {
         return ResponseEntity.ok(ApiResponse.ok("OK", settings));
     }
 
-    // ── Admin-Endpunkte (TODO: Spring Security – Zugriff auf ROLE_ADMIN beschränken) ──
+    // ── Admin-Endpunkte (ROLE_ADMIN enforced globally via SecurityConfig.java) ──
 
     /** Alle Settings lesen. GET /api/admin/settings */
     @GetMapping("/api/admin/settings")
