@@ -24,6 +24,15 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     public RateLimitFilter(AppProperties appProperties) {
         this.limits = appProperties.getRateLimit();
+        requirePositive(limits.getPublicPerMinute(), "app.rate-limit.public-per-minute");
+        requirePositive(limits.getContactPerMinute(), "app.rate-limit.contact-per-minute");
+        requirePositive(limits.getLoginPerMinute(), "app.rate-limit.login-per-minute");
+    }
+
+    private static void requirePositive(int perMinute, String property) {
+        if (perMinute <= 0) {
+            throw new IllegalArgumentException(property + " must be positive, but was " + perMinute);
+        }
     }
 
     @Override
