@@ -20,6 +20,11 @@ import java.util.concurrent.ConcurrentHashMap;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private final Map<String, Bucket> cache = new ConcurrentHashMap<>();
+    private final AppProperties.RateLimit limits;
+
+    public RateLimitFilter(AppProperties appProperties) {
+        this.limits = appProperties.getRateLimit();
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -70,14 +75,17 @@ public class RateLimitFilter extends OncePerRequestFilter {
         Bandwidth limit;
         
         if (path.startsWith("/api/contact")) {
-            // Kontaktformular: 3 Anfragen pro Minute
-            limit = Bandwidth.classic(3, Refill.intervally(3, Duration.ofMinutes(1)));
+            // Kontaktformular
+            int perMinute = limits.getContactPerMinute();
+            limit = Bandwidth.classic(perMinute, Refill.intervally(perMinute, Duration.ofMinutes(1)));
         } else if (path.startsWith("/api/auth/login")) {
-            // Login: 5 Versuche pro Minute
-            limit = Bandwidth.classic(5, Refill.intervally(5, Duration.ofMinutes(1)));
+            // Login-Versuche
+            int perMinute = limits.getLoginPerMinute();
+            limit = Bandwidth.classic(perMinute, Refill.intervally(perMinute, Duration.ofMinutes(1)));
         } else {
-            // Andere öffentliche Endpunkte: 30 Anfragen pro Minute
-            limit = Bandwidth.classic(30, Refill.intervally(30, Duration.ofMinutes(1)));
+            // Andere öffentliche Endpunkte
+            int perMinute = limits.getPublicPerMinute();
+            limit = Bandwidth.classic(perMinute, Refill.intervally(perMinute, Duration.ofMinutes(1)));
         }
 
         return Bucket.builder()
