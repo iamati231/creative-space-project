@@ -314,21 +314,20 @@
 
 /* ── Floating: existing transparent→blur behavior — no extra rules needed ── */
 
-/* ── Minimal: no background, hamburger always, desktop nav hidden ── */
-.header[data-header-variant="minimal"],
-.header[data-header-variant="minimal"].sticky,
-.header[data-header-variant="minimal"].solid {
+/* ── Minimal: transparent over the hero only. Once scrolled (.sticky) or on a
+   sub-route (.solid), it falls back to the same solid background + themed text
+   every other variant already gets — the generic .header.sticky/.solid rules
+   and the base .nav ul li a { color: var(--text-color) } apply unopposed. */
+.header[data-header-variant="minimal"]:not(.sticky):not(.solid) {
   background-color: transparent;
   box-shadow: none;
   backdrop-filter: none;
-  /* shortcut: no solid fallback when hero background is light; upgrade if
-     a light-background section replaces the hero (contrast check would fail) */
 }
-/* Minimal keeps white text on transparent hero background */
-.header[data-header-variant="minimal"] .nav ul li a,
-.header[data-header-variant="minimal"] .mobile-menu-btn,
-.header[data-header-variant="minimal"] .logo,
-.header[data-header-variant="minimal"] .logo-text-label {
+/* Minimal keeps white text on the transparent hero background only */
+.header[data-header-variant="minimal"]:not(.sticky):not(.solid) .nav ul li a,
+.header[data-header-variant="minimal"]:not(.sticky):not(.solid) .mobile-menu-btn,
+.header[data-header-variant="minimal"]:not(.sticky):not(.solid) .logo,
+.header[data-header-variant="minimal"]:not(.sticky):not(.solid) .logo-text-label {
   color: white;
 }
 /* Hide desktop nav — navigation is hamburger-only */

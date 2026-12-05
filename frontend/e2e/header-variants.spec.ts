@@ -1,53 +1,240 @@
 /**
  * Header-Variants E2E tests (Issue #28)
  *
- * Tests keyboard navigation, focus trap, Escape handling, and
- * variant-specific rendering. Runs against a live stack
- * (docker-compose or `yarn start` with a running backend).
+ * Covers keyboard navigation, focus trap, Escape handling, variant-specific
+ * rendering, scroll behavior, and WCAG contrast — for all 3 variants (Classic/
+ * Floating/Minimal) in both color modes (light/dark), on both desktop and
+ * mobile (the `desktop`/`mobile` Playwright projects in playwright.config.ts
+ * already run every test here twice, once per project).
  *
- * Variant-specific visual tests inject `header.variant` via route
- * interception on /api/public/settings before navigation, so React
- * itself sets data-header-variant from the injected value. This is
- * immune to re-render resets from the content API or any other
- * concurrent state update.
+ * Variant-specific tests inject `header.variant` via route interception on
+ * /api/public/settings before navigation, so React itself sets
+ * data-header-variant from the injected value — no DOM patching, no race with
+ * concurrent re-renders. Color mode is forced via localStorage (the same
+ * visitor-preference key ThemeContext reads), which takes priority over any
+ * seeded/admin branding default.
  */
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Page, Locator } from '@playwright/test';
 
-const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:3000';
-const SETTINGS_RE = /\/api\/public\/settings(?!\/)/;
+const SETTINGS_PATHNAME = '/api/public/settings';
+const isSettingsRequestUrl = (url: URL) => url.pathname === SETTINGS_PATHNAME;
+const isSettingsResponse = (response: { url(): string }) =>
+  new URL(response.url()).pathname === SETTINGS_PATHNAME;
 
 type Variant = 'classic' | 'floating' | 'minimal';
+type Mode = 'light' | 'dark';
+const VARIANTS: Variant[] = ['classic', 'floating', 'minimal'];
+const MODES: Mode[] = ['light', 'dark'];
 
-/**
- * Navigate with a specific header variant injected into the settings API.
- * React reads the injected value and sets data-header-variant itself —
- * no DOM patching, no race conditions with concurrent re-renders.
- */
-async function gotoWithVariant(page: Page, variant: Variant, url = BASE_URL) {
-  await page.route(SETTINGS_RE, async (route) => {
-    const response = await route.fetch();
-    // Response is ApiResponse<Map<String,String>>: { success, data: { key: value } }
-    const body = await response.json();
-    await route.fulfill({ json: { ...body, data: { ...(body.data ?? {}), 'header.variant': variant } } });
-  });
-  await page.goto(url);
-  await page.waitForSelector(`header.header[data-header-variant="${variant}"]`, { timeout: 15_000 });
+const MIN_CONTRAST_TEXT = 4.5; // WCAG AA, normal text
+
+// ── Contrast math — deliberately independent of frontend/src/utils/themePalette.ts,
+// same reasoning and style as e2e/theme-regression.spec.ts: this must catch a bug in
+// that module too, not just confirm it agrees with itself. ──────────────────────────
+function srgbToLinear(c: number): number {
+  const cs = c / 255;
+  return cs <= 0.03928 ? cs / 12.92 : Math.pow((cs + 0.055) / 1.055, 2.4);
 }
 
-/** Wait until React has applied the variant from the real settings API. */
-async function waitForHeader(page: Page) {
-  // data-header-variant is set after getSetting() returns — means settings API responded
+function luminance(hex: string): number {
+  const h = hex.replace('#', '');
+  const r = parseInt(h.substring(0, 2), 16);
+  const g = parseInt(h.substring(2, 4), 16);
+  const b = parseInt(h.substring(4, 6), 16);
+  return 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(g) + 0.0722 * srgbToLinear(b);
+}
+
+function contrastRatio(hexA: string, hexB: string): number {
+  const l1 = luminance(hexA) + 0.05;
+  const l2 = luminance(hexB) + 0.05;
+  return l1 > l2 ? l1 / l2 : l2 / l1;
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  return '#' + [r, g, b].map((n) => Math.round(n).toString(16).padStart(2, '0')).join('');
+}
+
+/** Inverse of srgbToLinear: linear-light [0,1] -> gamma-encoded sRGB [0,1]. */
+function linearToSrgb(c: number): number {
+  const clamped = Math.min(1, Math.max(0, c));
+  return clamped <= 0.0031308 ? clamped * 12.92 : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;
+}
+
+/** OKLab -> sRGB, 0-255 per channel. Standard OKLab<->linear-sRGB matrices (Björn Ottosson). */
+function oklabToRgb255(L: number, a: number, b: number): [number, number, number] {
+  const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+  const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+  const s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+  const l = l_ ** 3;
+  const m = m_ ** 3;
+  const s = s_ ** 3;
+  const rLin = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
+  const gLin = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
+  const bLin = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s;
+  return [linearToSrgb(rLin) * 255, linearToSrgb(gLin) * 255, linearToSrgb(bLin) * 255];
+}
+
+/** Parses a computed-style color into hex. getComputedStyle does NOT always serialize a
+ *  color-mix() result (used throughout App.css for header backgrounds) as rgb(): Chromium
+ *  may instead emit `color(srgb r g b / a)` (0-1 channel range) or `oklab(L a b / a)`
+ *  (perceptual, signed a/b channels). A naive regex that blindly reads the first 3 numbers
+ *  as 0-255 RGB misreads either of those as a near-black color when the real color is
+ *  near-white — a false-positive-prone bug this parses explicitly around instead. */
+function rgbStringToHex(colorString: string): string {
+  const s = colorString.trim();
+
+  const rgb = s.match(/^rgba?\(([^)]+)\)$/i);
+  if (rgb) {
+    const [r, g, b] = rgb[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+    return rgbToHex(r, g, b);
+  }
+
+  const srgb = s.match(/^color\(srgb\s+([^)]+)\)$/i);
+  if (srgb) {
+    const [r, g, b] = srgb[1].split(/[\s/]+/).filter(Boolean).map(Number);
+    return rgbToHex(r * 255, g * 255, b * 255);
+  }
+
+  const oklab = s.match(/^oklab\(([^)]+)\)$/i);
+  if (oklab) {
+    const [L, a, b] = oklab[1].split(/[\s/]+/).filter(Boolean).map(Number);
+    return rgbToHex(...oklabToRgb255(L, a, b));
+  }
+
+  throw new Error(`Cannot parse rendered color: "${colorString}"`);
+}
+
+function isApiSuccessShape(body: unknown): body is { data: Record<string, string> } {
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    (body as Record<string, unknown>).success === true &&
+    typeof (body as Record<string, unknown>).data === 'object' &&
+    (body as Record<string, unknown>).data !== null
+  );
+}
+
+// ── Navigation helpers ──────────────────────────────────────────────────────────────
+
+/** Forces the visitor color-mode preference (same localStorage key ThemeContext reads),
+ *  then waits for BOTH the real settings response and React's resulting render — so a
+ *  test never reads colors off the pre-fetch fallback render by coincidence. */
+async function gotoHome(page: Page, mode: Mode, url = '/') {
+  await page.addInitScript((m) => window.localStorage.setItem('theme', m), mode);
+  await Promise.all([page.waitForResponse(isSettingsResponse, { timeout: 15_000 }), page.goto(url)]);
   await page.waitForSelector('header.header[data-header-variant]', { timeout: 15_000 });
+  await page.waitForFunction((m) => document.documentElement.getAttribute('data-theme') === m, mode, {
+    timeout: 15_000,
+  });
+}
+
+/**
+ * Navigates with a specific header variant injected into the settings API response, and
+ * a specific color mode forced via localStorage. Validates the real response's HTTP status
+ * and ApiResponse<Map> shape before touching it — on a contract violation the real response
+ * is passed through unmodified (so the app's own error path runs, same as production would
+ * see) and the violation is surfaced as a clear assertion failure, not a silent pass-through
+ * or a bare timeout.
+ */
+async function gotoWithVariant(page: Page, variant: Variant, mode: Mode, url = '/') {
+  await page.addInitScript((m) => window.localStorage.setItem('theme', m), mode);
+
+  let routeError: string | null = null;
+  await page.route(isSettingsRequestUrl, async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) {
+      routeError = `${SETTINGS_PATHNAME} returned HTTP ${response.status()}`;
+      await route.fulfill({ response });
+      return;
+    }
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      routeError = `${SETTINGS_PATHNAME} did not return valid JSON`;
+      await route.fulfill({ response });
+      return;
+    }
+    if (!isApiSuccessShape(body)) {
+      routeError = `${SETTINGS_PATHNAME} returned an unexpected shape: ${JSON.stringify(body)}`;
+      await route.fulfill({ response });
+      return;
+    }
+    await route.fulfill({ json: { ...body, data: { ...body.data, 'header.variant': variant } } });
+  });
+
+  await Promise.all([page.waitForResponse(isSettingsResponse, { timeout: 15_000 }), page.goto(url)]);
+  expect(routeError, 'settings API contract check before variant injection').toBeNull();
+
+  await page.waitForSelector(`header.header[data-header-variant="${variant}"]`, { timeout: 15_000 });
+  await page.waitForFunction((m) => document.documentElement.getAttribute('data-theme') === m, mode, {
+    timeout: 15_000,
+  });
+}
+
+// ── DOM-read helpers — assert existence before reading, so a missing element fails the
+// test loudly instead of producing a null that vacuously satisfies a negative assertion. ──
+
+/** Waits until an element's computed `color`/`backgroundColor` stops changing between two
+ *  consecutive animation frames. App.css puts a `transition: color 0.3s ease` /
+ *  `transition: background-color 0.3s ease` on the header and its nav/menu-button children,
+ *  so any state change that flips which CSS rule wins (the pre-fetch 'floating' fallback
+ *  settling to the real injected variant, or `.sticky` toggling on scroll) is animated, not
+ *  instant. Reading a computed color right after the triggering DOM change — as this suite
+ *  used to — can catch an arbitrary mid-transition frame instead of the final value: a real,
+ *  reproducible flake (confirmed live: a measured `rgb(202, 204, 208)` was exactly the ~22%
+ *  interpolation point between white and navy), not a timeout to paper over. */
+async function waitForStyleToSettle(locator: Locator, property: 'color' | 'backgroundColor'): Promise<void> {
+  await locator.evaluate((el, prop) => {
+    return new Promise<void>((resolve) => {
+      let previous = getComputedStyle(el)[prop];
+      const check = () => {
+        const current = getComputedStyle(el)[prop];
+        if (current === previous) {
+          resolve();
+          return;
+        }
+        previous = current;
+        requestAnimationFrame(check);
+      };
+      requestAnimationFrame(check);
+    });
+  }, property);
+}
+
+async function readComputedColor(locator: Locator): Promise<string> {
+  await expect(locator, `expected a visible match for ${locator}`).toBeVisible({ timeout: 10_000 });
+  await waitForStyleToSettle(locator, 'color');
+  return locator.evaluate((el) => getComputedStyle(el).color);
+}
+
+/** The primary navigation affordance actually visible right now: the inline nav link on
+ *  desktop Classic/Floating, or the hamburger icon everywhere else (desktop Minimal always
+ *  hides the inline nav; every variant collapses to the hamburger below the 768px
+ *  breakpoint). Reads what a real visitor would actually see, instead of assuming one
+ *  fixed selector that happens to not exist for some variant/viewport combination. */
+async function readPrimaryNavColor(page: Page): Promise<string> {
+  const navLink = page.locator('.nav ul li a').first();
+  if (await navLink.isVisible()) {
+    return readComputedColor(navLink);
+  }
+  return readComputedColor(page.locator('.mobile-menu-btn').first());
+}
+
+function assertContrast(fgRgb: string, bgRgb: string, label: string, minRatio = MIN_CONTRAST_TEXT) {
+  const ratio = contrastRatio(rgbStringToHex(fgRgb), rgbStringToHex(bgRgb));
+  expect(ratio, `${label}: ${fgRgb} on ${bgRgb} → ${ratio.toFixed(2)}:1, need ${minRatio}:1`).toBeGreaterThanOrEqual(
+    minRatio
+  );
 }
 
 // ── 1. Keyboard navigation & focus trap ───────────────────────────────────────
 test.describe('Mobile menu keyboard', () => {
   test('Escape closes menu and returns focus to trigger', async ({ page }) => {
-    await page.goto(BASE_URL);
-    await waitForHeader(page);
+    await gotoHome(page, 'light');
 
     const menuBtn = page.locator('.mobile-menu-btn').first();
-    // Skip on viewports where hamburger is not visible (> 768px desktop)
+    // Skip on viewports where hamburger is not visible (> 768px desktop, non-Minimal)
     if (!(await menuBtn.isVisible())) {
       test.skip();
       return;
@@ -62,11 +249,13 @@ test.describe('Mobile menu keyboard', () => {
   });
 
   test('aria-expanded toggles on open/close', async ({ page }) => {
-    await page.goto(BASE_URL);
-    await waitForHeader(page);
+    await gotoHome(page, 'light');
 
     const menuBtn = page.locator('.mobile-menu-btn').first();
-    if (!(await menuBtn.isVisible())) { test.skip(); return; }
+    if (!(await menuBtn.isVisible())) {
+      test.skip();
+      return;
+    }
 
     await expect(menuBtn).toHaveAttribute('aria-expanded', 'false');
     await menuBtn.click();
@@ -74,47 +263,86 @@ test.describe('Mobile menu keyboard', () => {
     await menuBtn.click();
     await expect(menuBtn).toHaveAttribute('aria-expanded', 'false');
   });
+
+  test('focus trap: Tab/Shift+Tab wrap within the open mobile nav', async ({ page }) => {
+    await gotoHome(page, 'light');
+
+    const menuBtn = page.locator('.mobile-menu-btn').first();
+    if (!(await menuBtn.isVisible())) {
+      test.skip();
+      return;
+    }
+
+    await menuBtn.click();
+    await expect(page.locator('#mobile-nav')).toHaveAttribute('class', /active/);
+
+    const focusable = page.locator('#mobile-nav a[href], #mobile-nav button');
+    const count = await focusable.count();
+    expect(count, 'mobile nav must have at least one focusable item to trap focus').toBeGreaterThan(0);
+
+    const first = focusable.first();
+    const last = focusable.last();
+
+    // Opening the menu moves focus to the first item.
+    await expect(first).toBeFocused();
+
+    await page.keyboard.press('Shift+Tab');
+    await expect(last).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(first).toBeFocused();
+  });
 });
 
-// ── 2. Classic variant: always-solid background ───────────────────────────────
-test.describe('Classic variant', () => {
-  test('header has solid background before scroll', async ({ page }) => {
-    await gotoWithVariant(page, 'classic');
+// ── 2. Header variant × color mode: pre-scroll rendering + contrast ──────────
+test.describe('Header variant × color mode', () => {
+  for (const variant of VARIANTS) {
+    for (const mode of MODES) {
+      test(`${variant} / ${mode}: readable before and after scroll`, async ({ page }) => {
+        await gotoWithVariant(page, variant, mode);
+        const header = page.locator('header.header');
 
-    const bgColor = await page.evaluate(() =>
-      getComputedStyle(document.querySelector('header.header')!).backgroundColor
-    );
-    // color-mix produces an rgb value; it must NOT be fully transparent (rgba(0,0,0,0)).
-    expect(bgColor).not.toBe('rgba(0, 0, 0, 0)');
-    expect(bgColor).not.toBe('transparent');
-  });
+        // ── Pre-scroll ──
+        await expect(header).not.toHaveClass(/sticky/);
+        await waitForStyleToSettle(header, 'backgroundColor');
+        const preBg = await header.evaluate((el) => getComputedStyle(el).backgroundColor);
 
-  test('nav link color is --text-color (not white) in Classic', async ({ page }) => {
-    await gotoWithVariant(page, 'classic');
+        if (variant === 'classic') {
+          // Classic is solid from the start, themed via var(--bg-color)/var(--text-color).
+          expect(preBg, 'Classic header background before scroll').not.toBe('rgba(0, 0, 0, 0)');
+          const fg = await readPrimaryNavColor(page);
+          assertContrast(fg, preBg, `Classic/${mode} pre-scroll nav vs header bg`);
+        } else {
+          // Floating/Minimal are transparent over the Hero, whose dark scrim (App.css
+          // `.hero`: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6))) is hardcoded
+          // independent of theme — so white text here is a deliberate, theme-INDEPENDENT
+          // choice, not a blanket assumption: it must stay white in both light and dark.
+          expect(preBg, `${variant} header background before scroll`).toBe('rgba(0, 0, 0, 0)');
+          const fg = await readPrimaryNavColor(page);
+          expect(fg, `${variant}/${mode} pre-scroll nav color must stay white over the hero`).toBe(
+            'rgb(255, 255, 255)'
+          );
+        }
 
-    const linkColor = await page.evaluate(() => {
-      const link = document.querySelector<HTMLElement>('.nav ul li a');
-      return link ? getComputedStyle(link).color : null;
-    });
-    // white = rgb(255, 255, 255); classic must not be white against the solid bg
-    expect(linkColor).not.toBe('rgb(255, 255, 255)');
-  });
-});
+        // ── Post-scroll: every variant solidifies to the same themed background ──
+        await page.evaluate(() => window.scrollTo(0, 300));
+        await expect(header).toHaveClass(/sticky/);
+        await waitForStyleToSettle(header, 'backgroundColor');
 
-// ── 3. Minimal variant: no background, hamburger always ───────────────────────
-test.describe('Minimal variant', () => {
-  test('header background is transparent', async ({ page }) => {
-    await gotoWithVariant(page, 'minimal');
+        const postBg = await header.evaluate((el) => getComputedStyle(el).backgroundColor);
+        expect(postBg, `${variant}/${mode} must not stay transparent once scrolled`).not.toBe('rgba(0, 0, 0, 0)');
+        const fgAfterScroll = await readPrimaryNavColor(page);
+        assertContrast(fgAfterScroll, postBg, `${variant}/${mode} post-scroll nav vs header bg`);
+      });
+    }
+  }
 
-    const bgColor = await page.evaluate(() =>
-      getComputedStyle(document.querySelector('header.header')!).backgroundColor
-    );
-    expect(bgColor).toBe('rgba(0, 0, 0, 0)');
-  });
-
-  test('desktop nav is hidden; hamburger is visible', async ({ page, viewport }) => {
-    if ((viewport?.width ?? 1280) < 769) { test.skip(); return; }
-    await gotoWithVariant(page, 'minimal');
+  test('Minimal: desktop nav is hidden; hamburger is visible', async ({ page, viewport }) => {
+    if ((viewport?.width ?? 1280) < 769) {
+      test.skip();
+      return;
+    }
+    await gotoWithVariant(page, 'minimal', 'light');
 
     const nav = page.locator('.nav:not(.active)').first();
     await expect(nav).not.toBeVisible();
@@ -124,39 +352,18 @@ test.describe('Minimal variant', () => {
   });
 });
 
-// ── 4. Floating variant: transparent initially ────────────────────────────────
-test.describe('Floating variant', () => {
-  test('header background is transparent on homepage before scroll', async ({ page }) => {
-    await gotoWithVariant(page, 'floating');
-
-    const bgColor = await page.evaluate(() =>
-      getComputedStyle(document.querySelector('header.header')!).backgroundColor
-    );
-    expect(bgColor).toBe('rgba(0, 0, 0, 0)');
-  });
-});
-
-// ── 5. Contrast: Floating nav links must be readable on transparent hero ──────
-test('Floating nav links are white in transparent state (contrast against dark hero)', async ({ page }) => {
-  await gotoWithVariant(page, 'floating');
-
-  const linkColor = await page.evaluate(() => {
-    const link = document.querySelector<HTMLElement>('.nav ul li a');
-    return link ? getComputedStyle(link).color : null;
-  });
-  // Nav links on transparent floating header must be white (hero has dark overlay)
-  expect(linkColor).toBe('rgb(255, 255, 255)');
-});
-
-// ── 6. No horizontal overflow at 320px for all variants ───────────────────────
+// ── 3. No horizontal overflow at 320px for all variants ───────────────────────
+// Layout-only — independent of color mode, so not parametrized by it.
 test.describe('No overflow at 320px', () => {
-  for (const variant of ['classic', 'floating', 'minimal'] as const) {
+  for (const variant of VARIANTS) {
     test(`no overflow — ${variant}`, async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 568 });
-      await gotoWithVariant(page, variant);
+      await gotoWithVariant(page, variant, 'light');
 
       // Force a layout recalculation
-      await page.evaluate(() => { void document.body.offsetHeight; });
+      await page.evaluate(() => {
+        void document.body.offsetHeight;
+      });
 
       const { scrollWidth, clientWidth } = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,
@@ -167,14 +374,54 @@ test.describe('No overflow at 320px', () => {
   }
 });
 
-// ── 7. header.variant round-trips via DOM attribute ───────────────────────────
-test('data-header-variant attribute is set by component', async ({ page }) => {
-  await page.goto(BASE_URL);
-  await waitForHeader(page);
+// ── 4. Accessibility ───────────────────────────────────────────────────────────
+test.describe('Accessibility', () => {
+  test('nav landmark has a non-empty accessible name', async ({ page }) => {
+    await gotoHome(page, 'light');
+    const nav = page.locator('nav[aria-label]');
+    await expect(nav).toHaveCount(1);
+    const label = await nav.getAttribute('aria-label');
+    expect(label?.trim()).not.toBe('');
+  });
 
-  const variantAttr = await page.evaluate(() =>
-    document.querySelector('header.header')?.getAttribute('data-header-variant')
-  );
-  // Default is 'floating' (seeded value); just assert it is one of the three known variants
+  test('mobile menu button has a non-empty, state-aware aria-label', async ({ page }) => {
+    await gotoHome(page, 'light');
+    const menuBtn = page.locator('.mobile-menu-btn').first();
+    if (!(await menuBtn.isVisible())) {
+      test.skip();
+      return;
+    }
+
+    const closedLabel = await menuBtn.getAttribute('aria-label');
+    expect(closedLabel?.trim()).not.toBe('');
+
+    await menuBtn.click();
+    const openLabel = await menuBtn.getAttribute('aria-label');
+    expect(openLabel?.trim()).not.toBe('');
+    expect(openLabel, 'aria-label must change between open/closed states').not.toBe(closedLabel);
+  });
+
+  test('menu button aria-controls references the actual mobile nav element', async ({ page }) => {
+    await gotoHome(page, 'light');
+    const menuBtn = page.locator('.mobile-menu-btn').first();
+    if (!(await menuBtn.isVisible())) {
+      test.skip();
+      return;
+    }
+    const controlsId = await menuBtn.getAttribute('aria-controls');
+    expect(controlsId).toBeTruthy();
+    await expect(page.locator(`#${controlsId}`)).toHaveCount(1);
+  });
+});
+
+// ── 5. header.variant round-trips via DOM attribute (real, un-injected settings) ──
+test('data-header-variant attribute reflects the real settings API response', async ({ page }) => {
+  await gotoHome(page, 'light');
+
+  const header = page.locator('header.header[data-header-variant]');
+  await expect(header).toHaveCount(1);
+  const variantAttr = await header.getAttribute('data-header-variant');
+  // Seeded default is 'floating' (SettingsSeeder), but any of the three is valid here —
+  // this test only confirms the real API→React round trip, not a specific value.
   expect(['classic', 'floating', 'minimal']).toContain(variantAttr);
 });
