@@ -109,9 +109,18 @@ class RateLimitNginxTopologyIntegrationTest extends AbstractIntegrationTest {
      *  hostname - a genuinely different real peer from nginx's point of view, not just a
      *  spoofed header on the same connection as the test's own HttpClient. */
     private static String statusViaContainer(GenericContainer<?> client, String forwardedFor) throws Exception {
-        Container.ExecResult result = client.execInContainer("curl", "-s", "-o", "/dev/null", "-w", "%{http_code}",
-                "-H", "X-Forwarded-For: " + forwardedFor, "http://nginx/api/contact");
+        String[] command = forwardedFor != null
+                ? new String[] {"curl", "-s", "-o", "/dev/null", "-w", "%{http_code}",
+                        "-H", "X-Forwarded-For: " + forwardedFor, "http://nginx/api/contact"}
+                : new String[] {"curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "http://nginx/api/contact"};
+        Container.ExecResult result = client.execInContainer(command);
         return result.getStdout().trim();
+    }
+
+    private GenericContainer<?> newCurlPeer() {
+        return new GenericContainer<>(DockerImageName.parse("curlimages/curl:latest"))
+                .withNetwork(nginxNetwork)
+                .withCreateContainerCmdModifier(cmd -> cmd.withEntrypoint("sleep").withCmd("infinity"));
     }
 
     @Test
@@ -151,17 +160,24 @@ class RateLimitNginxTopologyIntegrationTest extends AbstractIntegrationTest {
     void twoRealClients_throughNginx_getIndependentBucketsAndIgnoreSpoofedPrefixes() throws Exception {
         int contactLimit = appProperties.getRateLimit().getContactPerMinute();
 
-        for (int i = 0; i < contactLimit; i++) {
-            assertNotEquals(429, statusThroughNginx("/api/contact", "198.51.100." + i),
-                    "client 1, request " + i + " should still be within its own contact limit");
-        }
-        assertEquals(429, statusThroughNginx("/api/contact", "198.51.100.254"),
-                "client 1 must be rate-limited once its own bucket is exhausted");
-
-        try (GenericContainer<?> secondClient = new GenericContainer<>(DockerImageName.parse("curlimages/curl:latest"))
-                .withNetwork(nginxNetwork)
-                .withCreateContainerCmdModifier(cmd -> cmd.withEntrypoint("sleep").withCmd("infinity"))) {
+        // Both "clients" here must be genuinely distinct network peers reaching nginx the same
+        // way (container-to-container on its own network) - Docker guarantees each container its
+        // own address on a network, so this is the only way to get two unambiguously different
+        // identities. Routing one of them through the host JVM's HttpClient instead (via
+        // Testcontainers' host-port-exposure tunnel) was tried first and is NOT equivalent: nginx
+        // can observe that path as the same peer identity it reports for a sibling container,
+        // which collided the two "clients" into one bucket (caught by this test itself, in CI).
+        try (GenericContainer<?> firstClient = newCurlPeer();
+             GenericContainer<?> secondClient = newCurlPeer()) {
+            firstClient.start();
             secondClient.start();
+
+            for (int i = 0; i < contactLimit; i++) {
+                assertNotEquals("429", statusViaContainer(firstClient, "198.51.100." + i),
+                        "client 1, request " + i + " should still be within its own contact limit");
+            }
+            assertEquals("429", statusViaContainer(firstClient, "198.51.100.254"),
+                    "client 1 must be rate-limited once its own bucket is exhausted");
 
             for (int i = 0; i < contactLimit; i++) {
                 assertNotEquals("429", statusViaContainer(secondClient, "203.0.113." + i),
@@ -169,9 +185,9 @@ class RateLimitNginxTopologyIntegrationTest extends AbstractIntegrationTest {
             }
             assertEquals("429", statusViaContainer(secondClient, "203.0.113.254"),
                     "client 2 must be independently rate-limited too, once its own bucket is exhausted");
-        }
 
-        assertEquals(429, statusThroughNginx("/api/contact", null),
-                "client 1 must still be blocked, unaffected by client 2's independent traffic");
+            assertEquals("429", statusViaContainer(firstClient, null),
+                    "client 1 must still be blocked, unaffected by client 2's independent traffic");
+        }
     }
 }
