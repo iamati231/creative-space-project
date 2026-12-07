@@ -167,15 +167,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
         // and reused below instead of re-parsing the same string twice.
         String canonical = canonicalize(remoteAddr);
         String peerKey = canonical != null ? canonical : remoteAddr;
-        boolean trusted = isTrustedProxy(peerKey);
-        String xff = request.getHeader("X-Forwarded-For");
-        String forwarded = trusted ? rightmostForwardedIp(xff) : null;
-        String resolved = forwarded != null ? forwarded : peerKey;
-        // TEMPORARY - root-causing the RateLimitNginxTopologyIntegrationTest CI failure; remove
-        // once the real cause behind the two-client bucket collision is confirmed and fixed.
-        log.info("RATE_LIMIT_DIAG remoteAddr={} canonical={} peerKey={} trusted={} xff={} forwarded={} resolved={}",
-                remoteAddr, canonical, peerKey, trusted, xff, forwarded, resolved);
-        return resolved;
+        if (isTrustedProxy(peerKey)) {
+            String forwarded = rightmostForwardedIp(request.getHeader("X-Forwarded-For"));
+            if (forwarded != null) {
+                return forwarded;
+            }
+        }
+        return peerKey;
     }
 
     private boolean isTrustedProxy(String peerKey) {

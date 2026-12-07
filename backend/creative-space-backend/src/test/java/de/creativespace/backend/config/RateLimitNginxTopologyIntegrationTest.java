@@ -27,6 +27,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -53,13 +55,14 @@ class RateLimitNginxTopologyIntegrationTest extends AbstractIntegrationTest {
 
     @DynamicPropertySource
     static void overrideTrustedProxiesForThisTestsTopology(DynamicPropertyRegistry registry) {
-        // Production trusts the "frontend" Compose service hostname (see AppProperties), but
-        // here nginx is a Testcontainers container reached from a bare host JVM through
-        // Testcontainers' host-port-exposure tunnel, which presents the backend with a Docker
-        // bridge address rather than that service identity - override trust to match this
-        // test's own topology. The hostname-resolution mechanism itself is already covered by
-        // RateLimitFilterTest's trustedProxyHostname_resolvesAndIsTrusted.
-        registry.add("app.rate-limit.trusted-proxies", () -> "172.16.0.0/12");
+        // Production trusts the "frontend" Compose service hostname (see AppProperties), but here
+        // nginx proxies to the backend via Testcontainers.exposeHostPorts(), whose host-port tunnel
+        // presents the backend with remoteAddr=127.0.0.1 for every request regardless of which
+        // Docker-network peer originally called nginx (confirmed via diagnostic logging against a
+        // real CI run) - not a Docker bridge address, as this override previously assumed. Override
+        // trust to match this test's actual topology. The hostname-resolution mechanism itself is
+        // already covered by RateLimitFilterTest's trustedProxyHostname_resolvesAndIsTrusted.
+        registry.add("app.rate-limit.trusted-proxies", () -> "127.0.0.1/32");
     }
 
     @BeforeAll
@@ -107,13 +110,20 @@ class RateLimitNginxTopologyIntegrationTest extends AbstractIntegrationTest {
 
     /** Runs curl inside a container on nginx's own network, reaching it by container-internal
      *  hostname - a genuinely different real peer from nginx's point of view, not just a
-     *  spoofed header on the same connection as the test's own HttpClient. */
+     *  spoofed header on the same connection as the test's own HttpClient. Submits a real,
+     *  properly-supported POST (ContactController only accepts multipart/form-data POST) so the
+     *  returned status is a meaningful 200/429, not a routing-level 404/405 that a bare GET would
+     *  trigger - the backend's generic exception handler would map that to 500 (see #65), which
+     *  would be indistinguishable here from an actual rate-limiting failure. */
     private static String statusViaContainer(GenericContainer<?> client, String forwardedFor) throws Exception {
-        String[] command = forwardedFor != null
-                ? new String[] {"curl", "-s", "-o", "/dev/null", "-w", "%{http_code}",
-                        "-H", "X-Forwarded-For: " + forwardedFor, "http://nginx/api/contact"}
-                : new String[] {"curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "http://nginx/api/contact"};
-        Container.ExecResult result = client.execInContainer(command);
+        List<String> command = new ArrayList<>(List.of("curl", "-s", "-o", "/dev/null", "-w", "%{http_code}",
+                "-X", "POST", "-F", "name=Test", "-F", "email=test@example.com", "-F", "message=Test message"));
+        if (forwardedFor != null) {
+            command.add("-H");
+            command.add("X-Forwarded-For: " + forwardedFor);
+        }
+        command.add("http://nginx/api/contact");
+        Container.ExecResult result = client.execInContainer(command.toArray(new String[0]));
         return result.getStdout().trim();
     }
 
@@ -156,49 +166,34 @@ class RateLimitNginxTopologyIntegrationTest extends AbstractIntegrationTest {
                 "varying the forged X-Forwarded-For prefix must not grant a fresh bucket");
     }
 
-    // TEMPORARY - root-causing the two-client bucket collision; remove once the real cause is
-    // confirmed and fixed (see RateLimitFilter.getClientIP()'s matching RATE_LIMIT_DIAG log).
-    private static String containerIp(GenericContainer<?> client) {
-        return client.getCurrentContainerInfo().getNetworkSettings()
-                .getNetworks().values().iterator().next().getIpAddress();
-    }
-
     @Test
     void twoRealClients_throughNginx_getIndependentBucketsAndIgnoreSpoofedPrefixes() throws Exception {
         int contactLimit = appProperties.getRateLimit().getContactPerMinute();
 
         // Both "clients" here are genuinely distinct network peers reaching nginx the same way
         // (container-to-container on its own network) - Docker guarantees each container its own
-        // address on a network. This still collides both into one bucket in CI even so (root
-        // cause not yet confirmed) - diagnostics below are temporary, to find out why.
+        // address on a network.
         try (GenericContainer<?> firstClient = newCurlPeer();
              GenericContainer<?> secondClient = newCurlPeer()) {
             firstClient.start();
             secondClient.start();
-            System.out.println("RATE_LIMIT_DIAG_TEST firstClientIp=" + containerIp(firstClient)
-                    + " secondClientIp=" + containerIp(secondClient)
-                    + " nginxIp=" + containerIp(nginx));
 
-            try {
-                for (int i = 0; i < contactLimit; i++) {
-                    assertNotEquals("429", statusViaContainer(firstClient, "198.51.100." + i),
-                            "client 1, request " + i + " should still be within its own contact limit");
-                }
-                assertEquals("429", statusViaContainer(firstClient, "198.51.100.254"),
-                        "client 1 must be rate-limited once its own bucket is exhausted");
-
-                for (int i = 0; i < contactLimit; i++) {
-                    assertNotEquals("429", statusViaContainer(secondClient, "203.0.113." + i),
-                            "client 2, request " + i + " should still be within its own, independent contact limit");
-                }
-                assertEquals("429", statusViaContainer(secondClient, "203.0.113.254"),
-                        "client 2 must be independently rate-limited too, once its own bucket is exhausted");
-
-                assertEquals("429", statusViaContainer(firstClient, null),
-                        "client 1 must still be blocked, unaffected by client 2's independent traffic");
-            } finally {
-                System.out.println("RATE_LIMIT_DIAG_TEST nginx logs:\n" + nginx.getLogs());
+            for (int i = 0; i < contactLimit; i++) {
+                assertEquals("200", statusViaContainer(firstClient, "198.51.100." + i),
+                        "client 1, request " + i + " should succeed within its own contact limit");
             }
+            assertEquals("429", statusViaContainer(firstClient, "198.51.100.254"),
+                    "client 1 must be rate-limited once its own bucket is exhausted");
+
+            for (int i = 0; i < contactLimit; i++) {
+                assertEquals("200", statusViaContainer(secondClient, "203.0.113." + i),
+                        "client 2, request " + i + " should succeed within its own, independent contact limit");
+            }
+            assertEquals("429", statusViaContainer(secondClient, "203.0.113.254"),
+                    "client 2 must be independently rate-limited too, once its own bucket is exhausted");
+
+            assertEquals("429", statusViaContainer(firstClient, null),
+                    "client 1 must still be blocked, unaffected by client 2's independent traffic");
         }
     }
 }
