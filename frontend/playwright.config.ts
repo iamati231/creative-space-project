@@ -11,6 +11,15 @@ export default defineConfig({
   timeout: process.env.CI ? 90_000 : 30_000,
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
+  expect: {
+    toHaveScreenshot: {
+      // 2% global tolerance covers sub-pixel anti-aliasing differences on the same platform.
+      // Per-test overrides (maxDiffPixelRatio: 0.02 on individual toHaveScreenshot calls)
+      // are preferred when a screenshot is inherently variable (e.g. animations, live data).
+      maxDiffPixelRatio: 0.02,
+      threshold: 0.2,
+    },
+  },
   use: {
     baseURL: process.env.E2E_BASE_URL || 'http://localhost:3000',
     trace: 'retain-on-failure',

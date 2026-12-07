@@ -16,6 +16,7 @@ html {
 
 body {
   font-family: var(--font-family);
+  font-size: var(--type-body);
   color: var(--text-color);
   background-color: var(--bg-color);
   min-height: 100vh;
@@ -33,9 +34,21 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--text-color);
 }
 
+h1 { font-size: var(--type-h1); }
+h2 { font-size: var(--type-h2); }
+h3 { font-size: var(--type-h3); }
+h4 { font-size: var(--type-h4); }
+h5 { font-size: var(--type-h5); }
+h6 { font-size: var(--type-h6); }
+
 p {
   margin-bottom: 1rem;
   color: var(--text-muted);
+}
+
+/* Line-length cap for body prose inside sections */
+section p, article p {
+  max-width: 72ch;
 }
 
 a {
@@ -43,12 +56,21 @@ a {
   transition: color 0.3s ease;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 input, textarea, button, select {
   font-family: inherit;
 }
 
 section {
-  scroll-margin-top: 90px;
+  scroll-margin-top: 5.625rem;
 }
 
 img {
@@ -63,7 +85,7 @@ img {
 }
 
 .section-title {
-  font-size: 2.2rem;
+  font-size: var(--type-h2);
   margin-bottom: 3rem;
   position: relative;
   display: inline-block;
@@ -74,7 +96,7 @@ img {
   content: '';
   position: absolute;
   left: 0;
-  bottom: -10px;
+  bottom: -0.625rem;
   width: 50px;
   height: 4px;
   background: linear-gradient(to right, var(--primary-color), var(--secondary-color), var(--accent-color));

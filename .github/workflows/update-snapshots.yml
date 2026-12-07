@@ -1,0 +1,95 @@
+name: Update visual regression baselines
+
+# Run manually to regenerate Playwright visual-regression snapshots on the CI
+# platform (Linux). Commits the new/updated PNG files directly to the branch.
+# Do NOT run this automatically on push — baseline updates must be intentional.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch to update baselines on (defaults to triggering ref)'
+        required: false
+        default: ''
+
+jobs:
+  update-snapshots:
+    name: Regenerate Linux visual baselines
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.branch || github.ref }}
+          # Fetch full history so we can push the commit back.
+          fetch-depth: 0
+
+      - name: Create CI .env for docker-compose
+        run: |
+          JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')
+          cat <<EOF > .env
+          DB_NAME=creative_space_ci
+          DB_USER=postgres
+          DB_PASSWORD=postgres
+          CORS_ORIGINS=http://localhost:3000
+          JWT_SECRET=$JWT_SECRET
+          JWT_EXPIRATION=3600000
+          ADMIN_USERNAME=e2e-ci-admin
+          ADMIN_EMAIL=e2e-ci-admin@example.invalid
+          ADMIN_PASSWORD=e2e-ci-password-only
+          MAIL_TO=test@example.invalid
+          MAIL_SENDER=test@example.invalid
+          UPLOAD_DIR=/app/uploads
+          DEEPL_API_KEY=
+          EOF
+
+      - name: Start stack
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build
+
+      - name: Wait for backend health
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8080/actuator/health > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          echo "Backend did not become healthy within 120s" >&2
+          docker compose logs backend
+          exit 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: yarn
+          cache-dependency-path: frontend/yarn.lock
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: yarn install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        working-directory: frontend
+        run: yarn playwright install --with-deps chromium
+
+      - name: Regenerate snapshots
+        working-directory: frontend
+        run: yarn playwright test e2e/typography-regression.spec.ts --update-snapshots
+        env:
+          E2E_BASE_URL: http://localhost:3000
+
+      - name: Commit updated baselines
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add frontend/e2e/typography-regression.spec.ts-snapshots/
+          if git diff --staged --quiet; then
+            echo "No snapshot changes — baselines are already up to date."
+          else
+            git commit -m "chore(e2e): update Linux visual regression baselines"
+            git push
+          fi
+
+      - name: Tear down stack
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v

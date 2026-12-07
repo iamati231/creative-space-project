@@ -65,6 +65,33 @@
   --shadow-md: 0 10px 30px rgba(0,0,0,0.1);
   --shadow-lg: 0 20px 40px rgba(0,0,0,0.12);
   --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ── Typography scale (fluid, 320–1440px) ── */
+  --type-h1:    clamp(2rem,    1.571rem + 2.143vw, 3.5rem);
+  --type-h2:    clamp(1.5rem,  1.214rem + 1.429vw, 2.5rem);
+  --type-h3:    clamp(1.3rem,  1.1rem   + 1vw,     2rem);
+  --type-h4:    clamp(1.1rem,  0.986rem + 0.571vw, 1.5rem);
+  --type-h5:    clamp(1rem,    0.929rem + 0.357vw, 1.25rem);
+  --type-h6:    clamp(0.9rem,  0.871rem + 0.143vw, 1rem);
+  --type-body:  clamp(1rem,    0.964rem + 0.179vw, 1.125rem);
+  --type-small: clamp(0.75rem, 0.736rem + 0.107vw, 0.8125rem);
+  --type-label: clamp(0.75rem, 0.714rem + 0.179vw, 0.875rem);
+
+  /* ── Spacing scale (4 px base) ── */
+  --space-1:  0.25rem;   /* 4px  */
+  --space-2:  0.5rem;    /* 8px  */
+  --space-3:  0.75rem;   /* 12px */
+  --space-4:  1rem;      /* 16px */
+  --space-5:  1.25rem;   /* 20px */
+  --space-6:  1.5rem;    /* 24px */
+  --space-7:  1.75rem;   /* 28px */
+  --space-8:  2rem;      /* 32px */
+  --space-9:  2.25rem;   /* 36px */
+  --space-10: 2.5rem;    /* 40px */
+  --space-11: 2.75rem;   /* 44px */
+  --space-12: 3rem;      /* 48px */
+  --space-14: 3.5rem;    /* 56px */
+  --space-16: 4rem;      /* 64px */
 }
 
 [data-theme='light'] {
