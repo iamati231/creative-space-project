@@ -57,6 +57,20 @@ const VARIANTS: Variant[] = ['classic', 'floating', 'minimal'];
 const MODES: Mode[] = ['light', 'dark'];
 const THEMES: Theme[] = ['classic', 'ocean', 'minimal', 'sunset', 'forest'];
 
+// Per-theme/mode branding.backgroundColor(Dark) (frontend/src/config/themeTemplates.ts) -
+// resolvePalette passes these through to --brand-bg-{mode} unchanged (themePalette.ts:324,
+// 339, 366), which theme.css's [data-theme] rules expose as --bg-color. Used only to detect
+// that an injected theme has actually propagated through ThemeContext's async branding fetch
+// before reading any other style from the page - see waitForThemeSettled below for why this
+// check (rather than data-theme alone) is necessary.
+const EXPECTED_BG: Record<Theme, Record<Mode, string>> = {
+  classic: { light: '#f8fafc', dark: '#111326' },
+  ocean: { light: '#f0f7fa', dark: '#081c29' },
+  minimal: { light: '#fafafa', dark: '#101012' },
+  sunset: { light: '#faf6ef', dark: '#211710' },
+  forest: { light: '#f2f7f1', dark: '#101e17' },
+};
+
 const MIN_CONTRAST_TEXT = 4.5; // WCAG AA, normal text
 
 // ── Contrast math — deliberately independent of frontend/src/utils/themePalette.ts,
@@ -196,14 +210,38 @@ async function interceptJsonData(
   });
 }
 
+// Every branding.* key themePalette.ts's resolvePalette reads directly (frontend/src/utils/
+// themePalette.ts) - OMITTED entirely from the injected payload below, never merely set to
+// '' (see gotoWithVariant). The real /api/public/branding response already has these as
+// concrete saved values from earlier manual admin testing (e.g. background/surfaceColor(Dark)
+// frozen at the Sunset preset's own hex values, "theme.active": "classic" notwithstanding),
+// and ThemeContext.js resolves `{...resolveActivePresetValues(brandingData), ...brandingData}`
+// - a plain object spread, where a key PRESENT in brandingData always wins over the preset,
+// even when its value is '' (overrideOrNull's "'' counts as absent" only applies once inside
+// resolvePalette's own *Dark fallback chain, not to this spread - the plain light-mode reads
+// at resolvePalette's top just normalizeHex('', FALLBACK.xxx), a hardcoded constant, never the
+// preset's own value). Only actually deleting the key lets the preset's spread-first value
+// survive. Without this, every injected theme/mode combination resolved to the SAME stale
+// saved palette regardless of `theme`, invisible to the contrast assertions below (which only
+// check ratios, not hue) but caught by the visual-regression screenshots coming out
+// byte-identical across all 5 "different" themes.
+const PALETTE_KEYS_TO_RESET = [
+  'backgroundColor', 'backgroundColorDark', 'surfaceColor', 'surfaceColorDark',
+  'textColor', 'textColorDark', 'primaryColor', 'primaryColorDark',
+  'secondaryColor', 'secondaryColorDark', 'accentColor', 'accentColorDark',
+  'linkColor', 'linkColorDark', 'ctaBackgroundColor', 'ctaBackgroundColorDark',
+  'ctaTextColor', 'ctaTextColorDark', 'focusRingColor', 'focusRingColorDark',
+].map((key) => `branding.${key}`);
+
 /**
  * Navigates with a specific header variant and theme preset injected into the real API
  * responses, and a specific color mode forced via localStorage. `header.variant` is a
  * BRANDING-category setting, so it's injected into /api/public/settings/ui's nested
  * `data.branding` (the endpoint Header.tsx actually reads it from — see the file header
  * comment); the theme preset is injected into /api/public/branding's `data` (the separate
- * fetch ThemeContext.js uses), replacing its theme/preset keys only — other branding fields
- * (logo, fonts, spacing, ...) pass through unchanged from the real response.
+ * fetch ThemeContext.js uses), replacing its theme/preset keys and resetting every palette
+ * key (see PALETTE_KEYS_TO_RESET) so the preset actually governs the resolved colors — other
+ * branding fields (logo, fonts, spacing, ...) pass through unchanged from the real response.
  */
 async function gotoWithVariant(page: Page, variant: Variant, mode: Mode, theme: Theme = 'classic', url = '/') {
   await page.addInitScript((m) => window.localStorage.setItem('theme', m), mode);
@@ -215,11 +253,16 @@ async function gotoWithVariant(page: Page, variant: Variant, mode: Mode, theme: 
     branding: { ...(data.branding as Record<string, string>), 'header.variant': variant },
   }), routeError);
 
-  await interceptJsonData(page, BRANDING_PATHNAME, isBrandingRequestUrl, (data) => ({
-    ...data,
-    'branding.theme.active': theme,
-    'branding.theme.presets': '',
-  }), routeError);
+  await interceptJsonData(page, BRANDING_PATHNAME, isBrandingRequestUrl, (data) => {
+    const withoutSavedPalette = Object.fromEntries(
+      Object.entries(data).filter(([key]) => !PALETTE_KEYS_TO_RESET.includes(key))
+    );
+    return {
+      ...withoutSavedPalette,
+      'branding.theme.active': theme,
+      'branding.theme.presets': '',
+    };
+  }, routeError);
 
   await Promise.all([
     page.waitForResponse(isUiSettingsResponse, { timeout: 15_000 }),
@@ -232,6 +275,21 @@ async function gotoWithVariant(page: Page, variant: Variant, mode: Mode, theme: 
   await page.waitForFunction((m) => document.documentElement.getAttribute('data-theme') === m, mode, {
     timeout: 15_000,
   });
+  // data-theme alone only proves the MODE (light/dark) effect ran (ThemeContext.js applies
+  // the stored visitor mode synchronously on mount, before the branding fetch resolves) - it
+  // says nothing about whether THIS theme's colors (from the branding fetch this function just
+  // intercepted) have propagated yet. Without this, every "theme" iteration below could
+  // silently screenshot/measure theme.css's hardcoded pre-fetch default instead of the
+  // injected preset once the async applyTheme() call lands after the mode check already
+  // passed - which is exactly what happened before this wait existed (5 themes' worth of
+  // "readable" assertions all genuinely passed, since they only check contrast ratios, not
+  // hue; the bug only became visible once the visual-regression screenshots came out
+  // byte-identical across all 5 themes for a given variant/mode).
+  await page.waitForFunction(
+    (expected) => getComputedStyle(document.documentElement).getPropertyValue('--bg-color').trim().toLowerCase() === expected,
+    EXPECTED_BG[theme][mode],
+    { timeout: 15_000 }
+  );
 }
 
 // ── DOM-read helpers — assert existence before reading, so a missing element fails the
@@ -536,8 +594,8 @@ test.describe('Accessibility', () => {
 // (confirmed via grep - it's only ever written through the raw admin settings API), so this
 // drives that API directly, authenticated the same way the admin UI itself would be (the real
 // JWT a UI login produces, read out of localStorage - never a hardcoded/shared secret). Filed
-// the missing admin-UI control as a separate follow-up issue rather than building it here,
-// mirroring the main session's established #44/#67 pattern for bigger out-of-scope findings.
+// the missing admin-UI control as a separate follow-up issue (#70) rather than building it
+// here, matching the project's established pattern for bigger out-of-scope findings.
 async function login(page: Page) {
   await page.goto('/admin/login');
   await page.getByTestId('admin-username-input').fill(ADMIN_USERNAME);
