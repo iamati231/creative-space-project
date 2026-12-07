@@ -1,10 +1,13 @@
 package de.creativespace.backend.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Ticker;
+import de.creativespace.backend.common.ApiResponse;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
+import io.github.bucket4j.ConsumptionProbe;
 import io.github.bucket4j.Refill;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -63,6 +66,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     // blocking DNS lookup).
     private final Cache<Boolean, Set<String>> trustedProxyAddressCache;
     private volatile Set<String> lastKnownGoodProxyAddresses = Set.of();
+    private static final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
     public RateLimitFilter(AppProperties appProperties) {
@@ -120,12 +124,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
             String key = getClientKey(request, path);
             Bucket bucket = resolveBucket(key, path);
 
-            if (bucket.tryConsume(1)) {
+            ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
+            if (probe.isConsumed()) {
                 filterChain.doFilter(request, response);
             } else {
+                // Round up to whole seconds so a client never retries before the bucket actually refills.
+                long retryAfterSeconds = Math.max(1,
+                        (probe.getNanosToWaitForRefill() + 999_999_999) / 1_000_000_000);
                 response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+                response.setHeader("Retry-After", String.valueOf(retryAfterSeconds));
                 response.setContentType("application/json");
-                response.getWriter().write("{\"error\":\"Too many requests. Please try again later.\"}");
+                response.getWriter().write(objectMapper.writeValueAsString(
+                        ApiResponse.error("Zu viele Anfragen. Bitte versuchen Sie es später erneut.")));
             }
         } else {
             filterChain.doFilter(request, response);

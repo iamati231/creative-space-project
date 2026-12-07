@@ -28,6 +28,14 @@ const apiFetch = async (url, options) => {
   return response;
 };
 
+// Liest eine 429-Antwort aus: Server-Message (bereits nutzerfreundlich) plus, falls vom Backend
+// gesetzt, der Retry-After-Hinweis in Sekunden (siehe RateLimitFilter).
+const rateLimitMessage = (response, body) => {
+  const retryAfter = parseInt(response.headers.get('Retry-After'), 10);
+  const base = body?.message || 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.';
+  return Number.isFinite(retryAfter) && retryAfter > 0 ? `${base} (${retryAfter}s)` : base;
+};
+
 const api = {
   submitContact: async (formData) => {
     const response = await fetch(`${API_BASE}/contact`, {
@@ -36,6 +44,9 @@ const api = {
     });
 
     if (!response.ok) {
+      if (response.status === 429) {
+        throw new Error(rateLimitMessage(response, await response.json().catch(() => null)));
+      }
       throw new Error('Server-Fehler: ' + response.status);
     }
 
@@ -83,8 +94,11 @@ const api = {
       body: JSON.stringify({ username, password }),
     });
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Login fehlgeschlagen' }));
-      throw new Error(error.message || 'Login fehlgeschlagen');
+      const error = await response.json().catch(() => null);
+      if (response.status === 429) {
+        throw new Error(rateLimitMessage(response, error));
+      }
+      throw new Error(error?.message || 'Login fehlgeschlagen');
     }
     return response.json();
   },

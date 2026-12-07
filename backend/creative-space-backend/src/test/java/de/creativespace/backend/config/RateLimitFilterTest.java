@@ -217,7 +217,7 @@ class RateLimitFilterTest {
     }
 
     @Test
-    void blockedRequest_returnsJsonErrorBody() throws Exception {
+    void blockedRequest_returnsApiResponseBodyWithRetryAfterHeader() throws Exception {
         RateLimitFilter filter = new RateLimitFilter(propertiesWith(30, 3, 5));
         String ip = "10.0.1.4";
 
@@ -234,7 +234,11 @@ class RateLimitFilterTest {
         verify(chain, never()).doFilter(blocked, response);
         verify(response).setStatus(429);
         verify(response).setContentType("application/json");
-        assertEquals("{\"error\":\"Too many requests. Please try again later.\"}", body.toString());
+        // All three categories refill on a fixed 1-minute window (see createNewBucket), so a bucket
+        // exhausted immediately after creation always has just under 60s left - rounded up to 60.
+        verify(response).setHeader("Retry-After", "60");
+        assertEquals("{\"success\":false,\"message\":\"Zu viele Anfragen. Bitte versuchen Sie es später erneut.\",\"data\":null}",
+                body.toString());
     }
 
     @Test
