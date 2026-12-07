@@ -26,8 +26,15 @@ async function waitForReady(page: Page): Promise<void> {
   // is a different visual state and will cause baseline diffs on the next run.
   await page.waitForFunction(
     () => getComputedStyle(document.documentElement).getPropertyValue('--type-h1').trim() !== '',
+    undefined,
     { timeout: 30000 },
   );
+  // A failed/rate-limited content fetch renders this banner instead of throwing. Screenshots
+  // and overflow checks must not silently run against that degraded page — fail loudly here so
+  // the result is attributed to a content-load problem, not a false design/layout regression.
+  if ((await page.locator('[data-testid="content-load-error-banner"]').count()) > 0) {
+    throw new Error('Content failed to load (content-load-error-banner is visible) — check backend/API logs, this is not a design regression.');
+  }
   // document.fonts.ready may hang when a font CDN is unreachable in CI.
   // Race against 2 s so tests are not blocked by slow/failed font fetches.
   await page.evaluate(() =>
