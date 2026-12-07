@@ -156,38 +156,49 @@ class RateLimitNginxTopologyIntegrationTest extends AbstractIntegrationTest {
                 "varying the forged X-Forwarded-For prefix must not grant a fresh bucket");
     }
 
+    // TEMPORARY - root-causing the two-client bucket collision; remove once the real cause is
+    // confirmed and fixed (see RateLimitFilter.getClientIP()'s matching RATE_LIMIT_DIAG log).
+    private static String containerIp(GenericContainer<?> client) {
+        return client.getCurrentContainerInfo().getNetworkSettings()
+                .getNetworks().values().iterator().next().getIpAddress();
+    }
+
     @Test
     void twoRealClients_throughNginx_getIndependentBucketsAndIgnoreSpoofedPrefixes() throws Exception {
         int contactLimit = appProperties.getRateLimit().getContactPerMinute();
 
-        // Both "clients" here must be genuinely distinct network peers reaching nginx the same
-        // way (container-to-container on its own network) - Docker guarantees each container its
-        // own address on a network, so this is the only way to get two unambiguously different
-        // identities. Routing one of them through the host JVM's HttpClient instead (via
-        // Testcontainers' host-port-exposure tunnel) was tried first and is NOT equivalent: nginx
-        // can observe that path as the same peer identity it reports for a sibling container,
-        // which collided the two "clients" into one bucket (caught by this test itself, in CI).
+        // Both "clients" here are genuinely distinct network peers reaching nginx the same way
+        // (container-to-container on its own network) - Docker guarantees each container its own
+        // address on a network. This still collides both into one bucket in CI even so (root
+        // cause not yet confirmed) - diagnostics below are temporary, to find out why.
         try (GenericContainer<?> firstClient = newCurlPeer();
              GenericContainer<?> secondClient = newCurlPeer()) {
             firstClient.start();
             secondClient.start();
+            System.out.println("RATE_LIMIT_DIAG_TEST firstClientIp=" + containerIp(firstClient)
+                    + " secondClientIp=" + containerIp(secondClient)
+                    + " nginxIp=" + containerIp(nginx));
 
-            for (int i = 0; i < contactLimit; i++) {
-                assertNotEquals("429", statusViaContainer(firstClient, "198.51.100." + i),
-                        "client 1, request " + i + " should still be within its own contact limit");
+            try {
+                for (int i = 0; i < contactLimit; i++) {
+                    assertNotEquals("429", statusViaContainer(firstClient, "198.51.100." + i),
+                            "client 1, request " + i + " should still be within its own contact limit");
+                }
+                assertEquals("429", statusViaContainer(firstClient, "198.51.100.254"),
+                        "client 1 must be rate-limited once its own bucket is exhausted");
+
+                for (int i = 0; i < contactLimit; i++) {
+                    assertNotEquals("429", statusViaContainer(secondClient, "203.0.113." + i),
+                            "client 2, request " + i + " should still be within its own, independent contact limit");
+                }
+                assertEquals("429", statusViaContainer(secondClient, "203.0.113.254"),
+                        "client 2 must be independently rate-limited too, once its own bucket is exhausted");
+
+                assertEquals("429", statusViaContainer(firstClient, null),
+                        "client 1 must still be blocked, unaffected by client 2's independent traffic");
+            } finally {
+                System.out.println("RATE_LIMIT_DIAG_TEST nginx logs:\n" + nginx.getLogs());
             }
-            assertEquals("429", statusViaContainer(firstClient, "198.51.100.254"),
-                    "client 1 must be rate-limited once its own bucket is exhausted");
-
-            for (int i = 0; i < contactLimit; i++) {
-                assertNotEquals("429", statusViaContainer(secondClient, "203.0.113." + i),
-                        "client 2, request " + i + " should still be within its own, independent contact limit");
-            }
-            assertEquals("429", statusViaContainer(secondClient, "203.0.113.254"),
-                    "client 2 must be independently rate-limited too, once its own bucket is exhausted");
-
-            assertEquals("429", statusViaContainer(firstClient, null),
-                    "client 1 must still be blocked, unaffected by client 2's independent traffic");
         }
     }
 }
