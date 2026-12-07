@@ -7,7 +7,6 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -21,10 +20,19 @@ import java.util.concurrent.ConcurrentHashMap;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private final Map<String, Bucket> cache = new ConcurrentHashMap<>();
-    private final int publicPerMinute;
+    private final AppProperties.RateLimit limits;
 
-    public RateLimitFilter(@Value("${app.rate-limit.public-per-minute:30}") int publicPerMinute) {
-        this.publicPerMinute = publicPerMinute;
+    public RateLimitFilter(AppProperties appProperties) {
+        this.limits = appProperties.getRateLimit();
+        requirePositive(limits.getPublicPerMinute(), "app.rate-limit.public-per-minute");
+        requirePositive(limits.getContactPerMinute(), "app.rate-limit.contact-per-minute");
+        requirePositive(limits.getLoginPerMinute(), "app.rate-limit.login-per-minute");
+    }
+
+    private static void requirePositive(int perMinute, String property) {
+        if (perMinute <= 0) {
+            throw new IllegalArgumentException(property + " must be positive, but was " + perMinute);
+        }
     }
 
     @Override
@@ -33,7 +41,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                                      FilterChain filterChain) throws ServletException, IOException {
 
         String path = request.getRequestURI();
-        
+
         // Rate Limiting nur für öffentliche Endpunkte
         if (shouldRateLimit(path)) {
             String key = getClientKey(request, path);
@@ -52,7 +60,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private boolean shouldRateLimit(String path) {
-        return path.startsWith("/api/contact") || 
+        return path.startsWith("/api/contact") ||
                path.startsWith("/api/auth/login") ||
                path.startsWith("/api/public");
     }
@@ -88,16 +96,19 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private Bucket createNewBucket(String path) {
         Bandwidth limit;
-        
+
         if (path.startsWith("/api/contact")) {
-            // Kontaktformular: 3 Anfragen pro Minute
-            limit = Bandwidth.classic(3, Refill.intervally(3, Duration.ofMinutes(1)));
+            // Kontaktformular
+            int perMinute = limits.getContactPerMinute();
+            limit = Bandwidth.classic(perMinute, Refill.intervally(perMinute, Duration.ofMinutes(1)));
         } else if (path.startsWith("/api/auth/login")) {
-            // Login: 5 Versuche pro Minute
-            limit = Bandwidth.classic(5, Refill.intervally(5, Duration.ofMinutes(1)));
+            // Login-Versuche
+            int perMinute = limits.getLoginPerMinute();
+            limit = Bandwidth.classic(perMinute, Refill.intervally(perMinute, Duration.ofMinutes(1)));
         } else {
             // Andere öffentliche Endpunkte
-            limit = Bandwidth.classic(publicPerMinute, Refill.intervally(publicPerMinute, Duration.ofMinutes(1)));
+            int perMinute = limits.getPublicPerMinute();
+            limit = Bandwidth.classic(perMinute, Refill.intervally(perMinute, Duration.ofMinutes(1)));
         }
 
         return Bucket.builder()
