@@ -26,7 +26,7 @@
  * the fix in this same commit. Every test below uses this endpoint and asserts the
  * DOM attribute via a hard wait, which doubles as the regression guard for that bug.
  */
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Page, Locator } from '@playwright/test';
 
 const SETTINGS_UI_PATHNAME = '/api/public/settings/ui';
 const isSettingsUiRequestUrl = (url: URL) => url.pathname === SETTINGS_UI_PATHNAME;
@@ -122,6 +122,31 @@ test.describe('footer.variant persistence', () => {
   }
 });
 
+/** Waits until an element's computed backgroundColor stops changing between two consecutive
+ *  animation frames. Mirrors header-variants.spec.ts's waitForStyleToSettle: footer's own
+ *  background/text/link colors are static constants present from first paint, but .social-link
+ *  (var(--cta-background)/var(--cta-text)) IS theme-reactive, applied asynchronously once
+ *  ThemeContext's branding fetch resolves - without this wait, a screenshot taken right after
+ *  navigation can race ahead and capture the pre-fetch default instead of the settled value
+ *  (the exact class of bug found and fixed in header-variants.spec.ts's gotoWithVariant). */
+async function waitForStyleToSettle(locator: Locator, property: 'backgroundColor'): Promise<void> {
+  await locator.evaluate((el, prop) => {
+    return new Promise<void>((resolve) => {
+      let previous = getComputedStyle(el)[prop];
+      const check = () => {
+        const current = getComputedStyle(el)[prop];
+        if (current === previous) {
+          resolve();
+          return;
+        }
+        previous = current;
+        requestAnimationFrame(check);
+      };
+      requestAnimationFrame(check);
+    });
+  }, property);
+}
+
 // ── 3. Visual regression — one snapshot per variant ───────────────────────────
 test.describe('Visual regression', () => {
   for (const variant of VARIANTS) {
@@ -129,6 +154,7 @@ test.describe('Visual regression', () => {
       await gotoWithVariant(page, variant);
       const footer = page.locator(`footer[data-footer-variant="${variant}"]`);
       await footer.scrollIntoViewIfNeeded();
+      await waitForStyleToSettle(footer.locator('.social-link').first(), 'backgroundColor');
       await expect(footer).toHaveScreenshot(`footer-${variant}.png`);
     });
   }
