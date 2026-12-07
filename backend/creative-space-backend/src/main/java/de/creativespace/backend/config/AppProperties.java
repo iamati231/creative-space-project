@@ -92,12 +92,13 @@ public class AppProperties {
         private int publicPerMinute = 60;
         private int contactPerMinute = 3;
         private int loginPerMinute = 5;
-        /** CIDRs/addresses of reverse proxies allowed to supply the real client IP via
-         *  X-Forwarded-For (see RateLimitFilter). Default covers Docker's default bridge-network
-         *  address pool (172.16.0.0-172.31.255.255), which is where nginx sits in front of this
-         *  backend in docker-compose.yml; a deployment with a different proxy topology (cloud LB,
-         *  k8s ingress, ...) must override this to that proxy's real address. */
-        private List<String> trustedProxies = List.of("172.16.0.0/12");
+        /** Reverse proxies allowed to supply the real client IP via X-Forwarded-For (see
+         *  RateLimitFilter). Each entry is either a literal IP/CIDR or a hostname, resolved to its
+         *  current address(es) and re-resolved periodically. Default is "frontend", this project's
+         *  own nginx service name in docker-compose.yml - scoped to that one proxy, not the whole
+         *  Docker bridge pool it happens to sit in. A deployment with a different proxy topology
+         *  (cloud LB, k8s ingress, ...) must override this to that proxy's real hostname/address. */
+        private List<String> trustedProxies = List.of("frontend");
 
         public int getPublicPerMinute() { return publicPerMinute; }
         public void setPublicPerMinute(int publicPerMinute) { this.publicPerMinute = publicPerMinute; }

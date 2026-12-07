@@ -8,8 +8,12 @@ import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.Testcontainers;
+import org.testcontainers.containers.Container;
 import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.Network;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.utility.DockerImageName;
@@ -43,8 +47,20 @@ class RateLimitNginxTopologyIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private AppProperties appProperties;
 
+    private final Network nginxNetwork = Network.newNetwork();
     private GenericContainer<?> nginx;
     private HttpClient httpClient;
+
+    @DynamicPropertySource
+    static void overrideTrustedProxiesForThisTestsTopology(DynamicPropertyRegistry registry) {
+        // Production trusts the "frontend" Compose service hostname (see AppProperties), but
+        // here nginx is a Testcontainers container reached from a bare host JVM through
+        // Testcontainers' host-port-exposure tunnel, which presents the backend with a Docker
+        // bridge address rather than that service identity - override trust to match this
+        // test's own topology. The hostname-resolution mechanism itself is already covered by
+        // RateLimitFilterTest's trustedProxyHostname_resolvesAndIsTrusted.
+        registry.add("app.rate-limit.trusted-proxies", () -> "172.16.0.0/12");
+    }
 
     @BeforeAll
     void startNginx() throws IOException {
@@ -60,6 +76,8 @@ class RateLimitNginxTopologyIntegrationTest extends AbstractIntegrationTest {
                 "http://backend:8080/", "http://host.testcontainers.internal:" + backendPort + "/");
 
         nginx = new GenericContainer<>(DockerImageName.parse("nginx:alpine"))
+                .withNetwork(nginxNetwork)
+                .withNetworkAliases("nginx")
                 .withExposedPorts(80)
                 .withCopyToContainer(Transferable.of(testConfig), "/etc/nginx/conf.d/default.conf")
                 .waitingFor(Wait.forListeningPort());
@@ -73,6 +91,7 @@ class RateLimitNginxTopologyIntegrationTest extends AbstractIntegrationTest {
         if (nginx != null) {
             nginx.stop();
         }
+        nginxNetwork.close();
     }
 
     private int statusThroughNginx(String path, String forwardedFor) throws Exception {
@@ -84,6 +103,15 @@ class RateLimitNginxTopologyIntegrationTest extends AbstractIntegrationTest {
             builder.header("X-Forwarded-For", forwardedFor);
         }
         return httpClient.send(builder.build(), HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
+    /** Runs curl inside a container on nginx's own network, reaching it by container-internal
+     *  hostname - a genuinely different real peer from nginx's point of view, not just a
+     *  spoofed header on the same connection as the test's own HttpClient. */
+    private static String statusViaContainer(GenericContainer<?> client, String forwardedFor) throws Exception {
+        Container.ExecResult result = client.execInContainer("curl", "-s", "-o", "/dev/null", "-w", "%{http_code}",
+                "-H", "X-Forwarded-For: " + forwardedFor, "http://nginx/api/contact");
+        return result.getStdout().trim();
     }
 
     @Test
@@ -117,5 +145,33 @@ class RateLimitNginxTopologyIntegrationTest extends AbstractIntegrationTest {
 
         assertEquals(429, statusThroughNginx("/api/auth/login", "203.0.99.1"),
                 "varying the forged X-Forwarded-For prefix must not grant a fresh bucket");
+    }
+
+    @Test
+    void twoRealClients_throughNginx_getIndependentBucketsAndIgnoreSpoofedPrefixes() throws Exception {
+        int contactLimit = appProperties.getRateLimit().getContactPerMinute();
+
+        for (int i = 0; i < contactLimit; i++) {
+            assertNotEquals(429, statusThroughNginx("/api/contact", "198.51.100." + i),
+                    "client 1, request " + i + " should still be within its own contact limit");
+        }
+        assertEquals(429, statusThroughNginx("/api/contact", "198.51.100.254"),
+                "client 1 must be rate-limited once its own bucket is exhausted");
+
+        try (GenericContainer<?> secondClient = new GenericContainer<>(DockerImageName.parse("curlimages/curl:latest"))
+                .withNetwork(nginxNetwork)
+                .withCreateContainerCmdModifier(cmd -> cmd.withEntrypoint("sleep").withCmd("infinity"))) {
+            secondClient.start();
+
+            for (int i = 0; i < contactLimit; i++) {
+                assertNotEquals("429", statusViaContainer(secondClient, "203.0.113." + i),
+                        "client 2, request " + i + " should still be within its own, independent contact limit");
+            }
+            assertEquals("429", statusViaContainer(secondClient, "203.0.113.254"),
+                    "client 2 must be independently rate-limited too, once its own bucket is exhausted");
+        }
+
+        assertEquals(429, statusThroughNginx("/api/contact", null),
+                "client 1 must still be blocked, unaffected by client 2's independent traffic");
     }
 }

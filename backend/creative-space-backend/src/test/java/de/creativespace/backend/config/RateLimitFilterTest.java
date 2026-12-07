@@ -1,5 +1,6 @@
 package de.creativespace.backend.config;
 
+import com.github.benmanes.caffeine.cache.Ticker;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -7,6 +8,9 @@ import org.junit.jupiter.api.Test;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,6 +29,10 @@ class RateLimitFilterTest {
         rateLimit.setPublicPerMinute(publicPerMinute);
         rateLimit.setContactPerMinute(contactPerMinute);
         rateLimit.setLoginPerMinute(loginPerMinute);
+        // A literal CIDR, not the real default ("frontend", a hostname): these tests must not
+        // depend on DNS resolution of a Compose-only service name, and on trust semantics that
+        // several tests below pin against explicit, fixed addresses.
+        rateLimit.setTrustedProxies(java.util.List.of("172.16.0.0/12"));
         AppProperties appProperties = new AppProperties();
         appProperties.setRateLimit(rateLimit);
         return appProperties;
@@ -263,5 +271,197 @@ class RateLimitFilterTest {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> new RateLimitFilter(propertiesWith(30, 3, 0)));
         assertTrue(ex.getMessage().contains("app.rate-limit.login-per-minute"));
+    }
+
+    // ─── IPv6 + hostname trusted-proxy resolution ──────────────────────────────────────────
+
+    private static AppProperties propertiesWith(int publicPerMinute, int contactPerMinute, int loginPerMinute,
+                                                 List<String> trustedProxies) {
+        AppProperties appProperties = propertiesWith(publicPerMinute, contactPerMinute, loginPerMinute);
+        appProperties.getRateLimit().setTrustedProxies(trustedProxies);
+        return appProperties;
+    }
+
+    @Test
+    void ipv6TrustedProxy_keysByRightmostForwardedIp() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(
+                propertiesWith(30, 3, 5, List.of("2001:db8::/32")));
+        String nginxAddr = "2001:db8::5"; // inside the trusted IPv6 CIDR
+
+        for (int i = 0; i < 30; i++) {
+            assertTrue(allowed(filter, requestFor("/api/public/settings", nginxAddr, "9.9.9." + i + ", 2001:db8:1::9")),
+                    "request " + i + " should be allowed");
+        }
+        assertFalse(allowed(filter, requestFor("/api/public/settings", nginxAddr, "2001:db8:1::9")),
+                "the real IPv6 client (rightmost hop) must now be rate-limited");
+        assertTrue(allowed(filter, requestFor("/api/public/settings", nginxAddr, "2001:db8:1::50")),
+                "a different real IPv6 client behind the same proxy must have its own bucket");
+    }
+
+    @Test
+    void ipv4MappedIpv6Peer_normalizesToSameBucketAsPlainIpv4() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(propertiesWith(30, 3, 5));
+
+        for (int i = 0; i < 15; i++) {
+            assertTrue(allowed(filter, "/api/public/settings", "10.0.5.5"));
+        }
+        for (int i = 0; i < 15; i++) {
+            assertTrue(allowed(filter, "/api/public/settings", "::ffff:10.0.5.5"),
+                    "request " + i + " via the IPv4-mapped-IPv6 form should still be allowed");
+        }
+        assertFalse(allowed(filter, "/api/public/settings", "10.0.5.5"),
+                "both forms of the same address must share one bucket, now exhausted");
+        assertFalse(allowed(filter, "/api/public/settings", "::ffff:10.0.5.5"),
+                "the IPv4-mapped-IPv6 form must not grant a second, independent bucket");
+    }
+
+    @Test
+    void malformedForwardedFor_fallsBackToDirectPeerSafely() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(propertiesWith(30, 3, 5));
+        String nginxAddr = "172.20.0.9";
+
+        for (int i = 0; i < 30; i++) {
+            assertTrue(allowed(filter, requestFor("/api/public/settings", nginxAddr, "not-an-ip, also garbage")),
+                    "request " + i + " should fall back to the (shared) direct-peer bucket and be allowed");
+        }
+        assertFalse(allowed(filter, requestFor("/api/public/settings", nginxAddr, "<script>evil</script>")),
+                "an unparseable header must never bypass the limit - it must fall back to the same peer bucket");
+    }
+
+    @Test
+    void colonHeavyButInvalidIpv6Shape_rejectedNotTreatedAsLiteral() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(propertiesWith(30, 3, 5));
+        String nginxAddr = "172.20.0.9";
+
+        for (int i = 0; i < 30; i++) {
+            assertTrue(allowed(filter, requestFor("/api/public/settings", nginxAddr, "aa:bb:cc:dd:ee:ff")),
+                    "request " + i + " should fall back to the (shared) direct-peer bucket and be allowed");
+        }
+        assertFalse(allowed(filter, requestFor("/api/public/settings", nginxAddr, "aa:bb:cc:dd:ee:ff")),
+                "a string with IP-literal characters but the wrong IPv6 group count must never be "
+                        + "treated as a valid literal, let alone reach a real hostname/DNS lookup");
+    }
+
+    @Test
+    void trustedProxyHostname_resolvesAndIsTrusted() throws Exception {
+        // "localhost" always resolves without any Docker/network dependency, so this exercises the
+        // real hostname-resolution path (used in production for the "frontend" service name)
+        // deterministically in a plain unit test.
+        RateLimitFilter filter = new RateLimitFilter(propertiesWith(2, 3, 5, List.of("localhost")));
+        String loopback = "127.0.0.1"; // constant peer address throughout - this is what every
+        // request below would collapse onto if the hostname proxy weren't actually trusted
+
+        // Two different real clients behind the one trusted (loopback-resolved) proxy,
+        // distinguished only by their X-Forwarded-For rightmost hop: if hostname-based trust
+        // were broken, both would share the single remoteAddr-keyed bucket below instead of
+        // getting independent ones keyed by their own XFF value.
+        assertTrue(allowed(filter, requestFor("/api/public/settings", loopback, "203.0.113.9")));
+        assertTrue(allowed(filter, requestFor("/api/public/settings", loopback, "203.0.113.9")));
+        assertFalse(allowed(filter, requestFor("/api/public/settings", loopback, "203.0.113.9")),
+                "client A's bucket (limit 2) must now be exhausted");
+
+        assertTrue(allowed(filter, requestFor("/api/public/settings", loopback, "198.51.100.9")),
+                "a different real client behind the same trusted proxy must have its own, independent bucket");
+    }
+
+    @Test
+    void unresolvableTrustedProxyHostname_failsSafeNotOpen() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(
+                propertiesWith(30, 3, 5, List.of("this-host-does-not-exist.invalid")));
+        String someAddr = "10.0.9.9";
+
+        for (int i = 0; i < 30; i++) {
+            assertTrue(allowed(filter, requestFor("/api/public/settings", someAddr, "1.2.3." + i)),
+                    "request " + i + " should be allowed via the direct-peer bucket");
+        }
+        assertFalse(allowed(filter, requestFor("/api/public/settings", someAddr, "9.9.9.9")),
+                "an unresolvable proxy hostname must never be treated as trusted");
+    }
+
+    // ─── Deterministic cache bound / expiry / eviction ─────────────────────────────────────
+
+    /** A manually-advanced clock so expiry tests don't depend on wall-clock sleeps. */
+    private static final class FakeTicker implements Ticker {
+        private final AtomicLong nanos = new AtomicLong();
+
+        @Override
+        public long read() {
+            return nanos.get();
+        }
+
+        void advance(Duration duration) {
+            nanos.addAndGet(duration.toNanos());
+        }
+    }
+
+    @Test
+    void cacheSize_staysBoundedByConfiguredMaximum() throws Exception {
+        long maxEntries = 3;
+        RateLimitFilter filter = new RateLimitFilter(propertiesWith(30, 3, 5), Ticker.systemTicker(), maxEntries);
+
+        for (int i = 0; i < 10; i++) {
+            allowed(filter, "/api/public/settings", "10.1.0." + i);
+        }
+        filter.forceCacheMaintenance();
+
+        assertTrue(filter.estimatedCacheSize() <= maxEntries,
+                "cache must not grow past its configured bound regardless of key cardinality");
+    }
+
+    @Test
+    void idleBucket_expiresAfterConfiguredTtlAndResets() throws Exception {
+        FakeTicker ticker = new FakeTicker();
+        RateLimitFilter filter = new RateLimitFilter(propertiesWith(2, 3, 5), ticker, 50_000);
+        String ip = "10.2.0.1";
+
+        assertTrue(allowed(filter, "/api/public/settings", ip));
+        assertTrue(allowed(filter, "/api/public/settings", ip));
+        assertFalse(allowed(filter, "/api/public/settings", ip), "limit of 2 must now be exhausted");
+
+        ticker.advance(Duration.ofMinutes(11)); // past the 10-minute expireAfterAccess TTL
+        filter.forceCacheMaintenance();
+
+        assertTrue(allowed(filter, "/api/public/settings", ip),
+                "after the idle TTL elapses with no activity, the bucket must be evicted and start fresh");
+    }
+
+    @Test
+    void activeBucket_neverExpiresAcrossTtlWindowWhileInUse() throws Exception {
+        FakeTicker ticker = new FakeTicker();
+        RateLimitFilter filter = new RateLimitFilter(propertiesWith(3, 3, 5), ticker, 50_000);
+        String ip = "10.2.0.2";
+
+        assertTrue(allowed(filter, "/api/public/settings", ip));
+        assertTrue(allowed(filter, "/api/public/settings", ip));
+        assertTrue(allowed(filter, "/api/public/settings", ip));
+        assertFalse(allowed(filter, "/api/public/settings", ip), "limit of 3 must now be exhausted");
+
+        // Keep touching the same bucket across a total elapsed time well past the TTL, in steps
+        // each shorter than it - access-based expiry must never let this exhausted bucket reset.
+        for (int i = 0; i < 20; i++) {
+            ticker.advance(Duration.ofMinutes(1));
+            assertFalse(allowed(filter, "/api/public/settings", ip),
+                    "an actively-polled bucket must stay exhausted, not reset just because wall-clock time passed");
+        }
+    }
+
+    @Test
+    void sizeEviction_prefersFrequentlyUsedBucketOverColdOneOffEntries() throws Exception {
+        long maxEntries = 50;
+        RateLimitFilter filter = new RateLimitFilter(propertiesWith(1_000_000, 3, 5), Ticker.systemTicker(), maxEntries);
+        String hotIp = "10.3.0.1";
+        String hotKey = hotIp + ":public";
+
+        for (int i = 0; i < 500; i++) {
+            allowed(filter, "/api/public/settings", hotIp);
+            if (i % 10 == 0) {
+                allowed(filter, "/api/public/other-" + i, "10.4." + (i / 256) + "." + (i % 256));
+            }
+        }
+        filter.forceCacheMaintenance();
+
+        assertTrue(filter.cacheContainsKey(hotKey),
+                "a frequently-accessed bucket must survive size-based eviction despite heavy cold-key pressure");
+        assertTrue(filter.estimatedCacheSize() <= maxEntries, "cache must still respect its size bound");
     }
 }

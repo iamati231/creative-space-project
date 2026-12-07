@@ -79,8 +79,21 @@ services:
       
       # DeepL API
       DEEPL_API_KEY: ${DEEPL_API_KEY}
+
+      # Rate Limiting (see application.properties for defaults)
+      RATE_LIMIT_PUBLIC_PER_MINUTE: ${RATE_LIMIT_PUBLIC_PER_MINUTE:-60}
+      RATE_LIMIT_CONTACT_PER_MINUTE: ${RATE_LIMIT_CONTACT_PER_MINUTE:-3}
+      RATE_LIMIT_LOGIN_PER_MINUTE: ${RATE_LIMIT_LOGIN_PER_MINUTE:-5}
+      RATE_LIMIT_TRUSTED_PROXIES: ${RATE_LIMIT_TRUSTED_PROXIES:-frontend}
     ports:
-      - "${BACKEND_PORT:-8080}:8080"
+      # Bound to localhost only: this closes direct access to the backend port from the
+      # public network - in production the host's public interface never exposes it at all,
+      # nginx is reached instead and reaches the backend over the internal compose network.
+      # This does not restrict container-to-container traffic on creative-space-network
+      # (e.g. from postgres/mailpit); it only removes the host-level public exposure.
+      # The loopback mapping itself is for local dev convenience (hitting the backend
+      # directly, e.g. via Postman/curl).
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     volumes:
       - uploads_data:/app/uploads
     depends_on:

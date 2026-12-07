@@ -16,6 +16,6 @@ class AppPropertiesTest {
         assertEquals(60, defaults.getPublicPerMinute());
         assertEquals(3, defaults.getContactPerMinute());
         assertEquals(5, defaults.getLoginPerMinute());
-        assertEquals(java.util.List.of("172.16.0.0/12"), defaults.getTrustedProxies());
+        assertEquals(java.util.List.of("frontend"), defaults.getTrustedProxies());
     }
 }
