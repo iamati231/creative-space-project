@@ -39,7 +39,7 @@ class RateLimitFilterTest {
 
     @Test
     void differentPublicPaths_fromSameIp_shareOneBucket() throws Exception {
-        RateLimitFilter filter = new RateLimitFilter();
+        RateLimitFilter filter = new RateLimitFilter(30);
         String ip = "10.0.1.1";
 
         for (int i = 0; i < 29; i++) {
@@ -54,7 +54,7 @@ class RateLimitFilterTest {
 
     @Test
     void categories_stayIndependentPerIp() throws Exception {
-        RateLimitFilter filter = new RateLimitFilter();
+        RateLimitFilter filter = new RateLimitFilter(30);
         String ip = "10.0.1.2";
 
         for (int i = 0; i < 3; i++) {
@@ -68,7 +68,7 @@ class RateLimitFilterTest {
 
     @Test
     void nonRateLimitedPath_alwaysPassesThrough() throws Exception {
-        RateLimitFilter filter = new RateLimitFilter();
+        RateLimitFilter filter = new RateLimitFilter(30);
         String ip = "10.0.1.3";
 
         for (int i = 0; i < 40; i++) {
@@ -78,7 +78,7 @@ class RateLimitFilterTest {
 
     @Test
     void blockedRequest_returnsJsonErrorBody() throws Exception {
-        RateLimitFilter filter = new RateLimitFilter();
+        RateLimitFilter filter = new RateLimitFilter(30);
         String ip = "10.0.1.4";
 
         for (int i = 0; i < 3; i++) {

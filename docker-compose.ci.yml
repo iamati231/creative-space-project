@@ -1,7 +1,11 @@
 # CI-only override (see .github/workflows/ci.yml) - caps the backend JVM's heap so it
 # can't grow unbounded on the runner's ~7GB and starve Chromium, which the E2E job runs
-# alongside it. Never applied to a real deployment's docker-compose.yml.
+# alongside it; and raises the public-endpoint rate limit, which otherwise throttles the
+# single Playwright client (one Docker-network IP making far more requests per minute than
+# any real anonymous visitor would) well before the E2E suite finishes. Never applied to a
+# real deployment's docker-compose.yml.
 services:
   backend:
     environment:
       JAVA_TOOL_OPTIONS: -Xmx512m
+      RATE_LIMIT_PUBLIC_PER_MINUTE: "1000"

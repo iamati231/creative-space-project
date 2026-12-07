@@ -7,6 +7,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -20,6 +21,11 @@ import java.util.concurrent.ConcurrentHashMap;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private final Map<String, Bucket> cache = new ConcurrentHashMap<>();
+    private final int publicPerMinute;
+
+    public RateLimitFilter(@Value("${app.rate-limit.public-per-minute:30}") int publicPerMinute) {
+        this.publicPerMinute = publicPerMinute;
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -90,8 +96,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             // Login: 5 Versuche pro Minute
             limit = Bandwidth.classic(5, Refill.intervally(5, Duration.ofMinutes(1)));
         } else {
-            // Andere öffentliche Endpunkte: 30 Anfragen pro Minute
-            limit = Bandwidth.classic(30, Refill.intervally(30, Duration.ofMinutes(1)));
+            // Andere öffentliche Endpunkte
+            limit = Bandwidth.classic(publicPerMinute, Refill.intervally(publicPerMinute, Duration.ofMinutes(1)));
         }
 
         return Bucket.builder()
