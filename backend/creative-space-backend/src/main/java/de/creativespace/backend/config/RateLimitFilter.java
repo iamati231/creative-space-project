@@ -53,7 +53,21 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private String getClientKey(HttpServletRequest request, String path) {
         String ip = getClientIP(request);
-        return ip + ":" + path;
+        return ip + ":" + bucketCategory(path);
+    }
+
+    // Keys the cache by rate-limit category, not the literal path: /api/public/** includes
+    // endpoints with attacker-controlled path segments (asset filenames, language codes), and
+    // keying on the full path let one client mint unbounded cache entries - and dodge the limit
+    // entirely - just by varying that segment.
+    private String bucketCategory(String path) {
+        if (path.startsWith("/api/contact")) {
+            return "contact";
+        } else if (path.startsWith("/api/auth/login")) {
+            return "login";
+        } else {
+            return "public";
+        }
     }
 
     private String getClientIP(HttpServletRequest request) {
