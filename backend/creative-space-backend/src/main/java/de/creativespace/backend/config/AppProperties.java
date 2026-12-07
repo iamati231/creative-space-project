@@ -83,11 +83,22 @@ public class AppProperties {
     /** Defaults match production's long-standing anti-abuse limits for anonymous traffic.
      *  Only an environment with a fundamentally different client profile — a single trusted
      *  CI/E2E runner issuing far more requests per minute than any real visitor would — should
-     *  override these (see docker-compose.ci.yml). */
+     *  override these (see docker-compose.ci.yml).
+     *  publicPerMinute=60: a single page load can cost 10-15 requests (page content/branding/
+     *  translation calls plus a handful of admin-uploaded portfolio/logo/favicon images served
+     *  via /api/public/assets/**), so 30 left too little room for a couple of reloads; 60 covers
+     *  several loads per minute of a richly-populated site without being effectively unlimited. */
     public static class RateLimit {
-        private int publicPerMinute = 30;
+        private int publicPerMinute = 60;
         private int contactPerMinute = 3;
         private int loginPerMinute = 5;
+        /** Reverse proxies allowed to supply the real client IP via X-Forwarded-For (see
+         *  RateLimitFilter). Each entry is either a literal IP/CIDR or a hostname, resolved to its
+         *  current address(es) and re-resolved periodically. Default is "frontend", this project's
+         *  own nginx service name in docker-compose.yml - scoped to that one proxy, not the whole
+         *  Docker bridge pool it happens to sit in. A deployment with a different proxy topology
+         *  (cloud LB, k8s ingress, ...) must override this to that proxy's real hostname/address. */
+        private List<String> trustedProxies = List.of("frontend");
 
         public int getPublicPerMinute() { return publicPerMinute; }
         public void setPublicPerMinute(int publicPerMinute) { this.publicPerMinute = publicPerMinute; }
@@ -97,5 +108,8 @@ public class AppProperties {
 
         public int getLoginPerMinute() { return loginPerMinute; }
         public void setLoginPerMinute(int loginPerMinute) { this.loginPerMinute = loginPerMinute; }
+
+        public List<String> getTrustedProxies() { return trustedProxies; }
+        public void setTrustedProxies(List<String> trustedProxies) { this.trustedProxies = trustedProxies; }
     }
 }
