@@ -260,6 +260,94 @@
 /* toggle thumb icons stay readable on any bg */
 .header:not(.sticky):not(.solid) .toggle-track { border: 1px solid rgba(255,255,255,0.4); }
 
+/* ==========================================
+   HEADER CONTROLS (flex row: lang + dark-toggle + hamburger)
+=========================================== */
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-shrink: 0;
+}
+
+@media (max-width: 400px) {
+  .header-controls { gap: 0.5rem; }
+}
+
+/* ==========================================
+   HEADER VARIANTS
+   classic  — always solid background bar
+   floating — transparent → blur+solid on scroll (default)
+   minimal  — no background, hamburger always visible
+=========================================== */
+
+/* ── Classic: solid background from the start ── */
+.header[data-header-variant="classic"] {
+  background-color: color-mix(in srgb, var(--bg-color) 98%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--text-color) 8%, transparent);
+}
+.header[data-header-variant="classic"].sticky {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+/* Override transparent-header white-text rules for Classic */
+.header[data-header-variant="classic"]:not(.sticky):not(.solid) .nav ul li a,
+.header[data-header-variant="classic"]:not(.sticky):not(.solid) .logo,
+.header[data-header-variant="classic"]:not(.sticky):not(.solid) .logo-text-label,
+.header[data-header-variant="classic"]:not(.sticky):not(.solid) .mobile-menu-btn {
+  color: var(--text-color);
+}
+.header[data-header-variant="classic"]:not(.sticky):not(.solid) .nav ul li a:hover {
+  color: var(--link-color);
+}
+.header[data-header-variant="classic"]:not(.sticky):not(.solid) .nav ul li a::after {
+  background: linear-gradient(to right, var(--primary-color), var(--secondary-color));
+}
+.header[data-header-variant="classic"]:not(.sticky):not(.solid) .lang-toggle {
+  color: var(--text-color);
+  border-color: var(--border-color);
+  background: rgba(15, 23, 42, 0.08);
+}
+.header[data-header-variant="classic"]:not(.sticky):not(.solid) .toggle-track {
+  border: none;
+}
+
+/* ── Floating: existing transparent→blur behavior — no extra rules needed ── */
+
+/* ── Minimal: transparent over the hero only. Once scrolled (.sticky) or on a
+   sub-route (.solid), it falls back to the same solid background + themed text
+   every other variant already gets — the generic .header.sticky/.solid rules
+   and the base .nav ul li a { color: var(--text-color) } apply unopposed. */
+.header[data-header-variant="minimal"]:not(.sticky):not(.solid) {
+  background-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+/* Minimal keeps white text on the transparent hero background only */
+.header[data-header-variant="minimal"]:not(.sticky):not(.solid) .nav ul li a,
+.header[data-header-variant="minimal"]:not(.sticky):not(.solid) .mobile-menu-btn,
+.header[data-header-variant="minimal"]:not(.sticky):not(.solid) .logo,
+.header[data-header-variant="minimal"]:not(.sticky):not(.solid) .logo-text-label {
+  color: white;
+}
+/* Hide desktop nav — navigation is hamburger-only */
+.header[data-header-variant="minimal"] .nav:not(.active) {
+  display: none;
+}
+/* Always show hamburger button regardless of breakpoint */
+.header[data-header-variant="minimal"] .mobile-menu-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Floating: skip the transparent→solid transition */
+  .header[data-header-variant="floating"] {
+    transition: none;
+  }
+}
+
 .App {
   min-height: 100vh;
   background: var(--bg-color);

@@ -14,6 +14,7 @@ public class AppProperties {
     private Mail mail = new Mail();
     private Admin admin = new Admin();
     private Jwt jwt = new Jwt();
+    private RateLimit rateLimit = new RateLimit();
 
     public String getUploadDir() { return uploadDir; }
     public void setUploadDir(String uploadDir) { this.uploadDir = uploadDir; }
@@ -29,6 +30,9 @@ public class AppProperties {
 
     public Jwt getJwt() { return jwt; }
     public void setJwt(Jwt jwt) { this.jwt = jwt; }
+
+    public RateLimit getRateLimit() { return rateLimit; }
+    public void setRateLimit(RateLimit rateLimit) { this.rateLimit = rateLimit; }
 
     public static class Cors {
         private List<String> allowedOrigins = List.of("http://localhost:3000");
@@ -74,5 +78,24 @@ public class AppProperties {
 
         public long getExpiration() { return expiration; }
         public void setExpiration(long expiration) { this.expiration = expiration; }
+    }
+
+    /** Defaults match production's long-standing anti-abuse limits for anonymous traffic.
+     *  Only an environment with a fundamentally different client profile — a single trusted
+     *  CI/E2E runner issuing far more requests per minute than any real visitor would — should
+     *  override these (see docker-compose.ci.yml). */
+    public static class RateLimit {
+        private int publicPerMinute = 30;
+        private int contactPerMinute = 3;
+        private int loginPerMinute = 5;
+
+        public int getPublicPerMinute() { return publicPerMinute; }
+        public void setPublicPerMinute(int publicPerMinute) { this.publicPerMinute = publicPerMinute; }
+
+        public int getContactPerMinute() { return contactPerMinute; }
+        public void setContactPerMinute(int contactPerMinute) { this.contactPerMinute = contactPerMinute; }
+
+        public int getLoginPerMinute() { return loginPerMinute; }
+        public void setLoginPerMinute(int loginPerMinute) { this.loginPerMinute = loginPerMinute; }
     }
 }
