@@ -67,6 +67,20 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void differentIps_haveIndependentBuckets() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(30);
+        String ipA = "10.0.1.5";
+        String ipB = "10.0.1.6";
+
+        for (int i = 0; i < 30; i++) {
+            assertTrue(allowed(filter, "/api/public/settings", ipA), "ipA request " + i + " should be within its own limit");
+        }
+        assertFalse(allowed(filter, "/api/public/settings", ipA), "ipA's bucket must now be exhausted");
+
+        assertTrue(allowed(filter, "/api/public/settings", ipB), "ipB must have its own bucket, unaffected by ipA's usage");
+    }
+
+    @Test
     void nonRateLimitedPath_alwaysPassesThrough() throws Exception {
         RateLimitFilter filter = new RateLimitFilter(30);
         String ip = "10.0.1.3";
