@@ -7,13 +7,13 @@
  *
  * Unlike header-variants.spec.ts, this suite is NOT parametrized by theme or color
  * mode: footer { background: var(--brand-bg-dark) } and its link/heading colors are
- * fixed CSS constants (App.css), never overridden per [data-theme-style] or
- * [data-theme] - confirmed via grep. The one exception is the shared .social-link
- * icon (var(--cta-background)/var(--cta-text)), which IS theme-dependent - but that
- * color is already covered by themePalette.test.js's per-theme contrast matrix, and
- * neither overflow (fixed 42x42px regardless of color) nor a single-baseline
- * screenshot needs a theme/mode matrix to catch a layout regression here, so
- * multiplying by 5 themes x 2 modes would only add redundant, identical runs.
+ * not re-themed per [data-theme] (site light/dark toggle) - confirmed via grep.
+ * They DO still come from whichever theme preset is active, though (--brand-bg-dark
+ * is a resolved CSS custom property, not a hardcoded value) - the screenshot test
+ * below pins theme.active and clears every color override so the rendered colors
+ * are deterministic regardless of what a given environment's database actually has
+ * saved (a real failure found in CI: a baseline generated against a local dev DB
+ * with leftover manual branding edits didn't match a fresh install's colors).
  *
  * Variant injection uses route interception on /api/public/settings/ui (NOT
  * /api/public/settings, unlike header-variants.spec.ts before its own fix in this
@@ -33,8 +33,47 @@ const isSettingsUiRequestUrl = (url: URL) => url.pathname === SETTINGS_UI_PATHNA
 const isSettingsUiResponse = (response: { url(): string }) =>
   new URL(response.url()).pathname === SETTINGS_UI_PATHNAME;
 
+// ThemeContext (CSS color vars like --brand-bg-dark/--cta-background) does NOT read
+// /api/public/settings/ui - it fetches branding independently via its own dedicated
+// endpoint (api.fetchBranding() -> GET /api/public/branding, a flat ApiResponse<Map<string,
+// string>>). Pinning only the /ui response (as this test used to) leaves ThemeContext
+// reading the real, unpinned DB values, so the rendered colors silently stayed whatever a
+// given environment's DB has saved - this second route closes that gap.
+const BRANDING_PATHNAME = '/api/public/branding';
+const isBrandingRequestUrl = (url: URL) => url.pathname === BRANDING_PATHNAME;
+
 type Variant = 'minimal' | 'multi-column' | 'large-cta';
 const VARIANTS: Variant[] = ['minimal', 'multi-column', 'large-cta'];
+
+// Pins the resolved palette to the seeded default preset ('classic'), so the Visual
+// regression screenshots below render identically regardless of what a given database
+// actually has saved. The 6 base (light) color keys are NOT blanked like the rest: unlike
+// the newer *Dark/cta*/link*/focusRing* keys (seeded as '' = "no override, derive from
+// preset" - see SettingsSeeder/themePalette's overrideOrNull), these 6 have always had
+// real, non-empty seeded defaults (SettingsSeeder.init("branding.primaryColor", "#4338CA",
+// ...) etc., matching classic's own values) - blanking them instead falls through to
+// themePalette.ts's unrelated FALLBACK constant (#6366f1 etc.), not classic's real colors.
+const CLASSIC_BASE_COLORS: Record<string, string> = {
+  'branding.primaryColor': '#4338CA',
+  'branding.secondaryColor': '#7C3AED',
+  'branding.accentColor': '#DB2777',
+  'branding.backgroundColor': '#F8FAFC',
+  'branding.surfaceColor': '#FFFFFF',
+  'branding.textColor': '#0F172A',
+};
+// Every other theme-color key is seeded as '' ("no override, derive from preset") -
+// blanking them makes resolvePalette derive them the same way a fresh install would.
+const EMPTY_OVERRIDE_KEYS = [
+  'backgroundColorDark', 'surfaceColorDark', 'textColorDark',
+  'primaryColorDark', 'secondaryColorDark', 'accentColorDark',
+  'ctaBackgroundColor', 'ctaBackgroundColorDark', 'ctaTextColor', 'ctaTextColorDark',
+  'linkColor', 'linkColorDark', 'focusRingColor', 'focusRingColorDark',
+];
+const PINNED_THEME_OVERRIDES: Record<string, string> = {
+  'branding.theme.active': 'classic',
+  ...CLASSIC_BASE_COLORS,
+  ...Object.fromEntries(EMPTY_OVERRIDE_KEYS.map((key) => [`branding.${key}`, ''])),
+};
 
 function isApiSuccessShape(body: unknown): body is { data: { branding?: Record<string, string> } } {
   return (
@@ -76,7 +115,38 @@ async function gotoWithVariant(page: Page, variant: Variant, url = '/') {
     }
     const data = body.data as { branding?: Record<string, string> };
     await route.fulfill({
-      json: { ...body, data: { ...data, branding: { ...data.branding, 'footer.variant': variant } } },
+      json: {
+        ...body,
+        data: {
+          ...data,
+          branding: { ...data.branding, ...PINNED_THEME_OVERRIDES, 'footer.variant': variant },
+        },
+      },
+    });
+  });
+
+  await page.route(isBrandingRequestUrl, async (route) => {
+    const response = await route.fetch();
+    if (!response.ok()) {
+      routeError = `${BRANDING_PATHNAME} returned HTTP ${response.status()}`;
+      await route.fulfill({ response });
+      return;
+    }
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      routeError = `${BRANDING_PATHNAME} did not return valid JSON`;
+      await route.fulfill({ response });
+      return;
+    }
+    if (!isApiSuccessShape(body)) {
+      routeError = `${BRANDING_PATHNAME} returned an unexpected shape: ${JSON.stringify(body)}`;
+      await route.fulfill({ response });
+      return;
+    }
+    await route.fulfill({
+      json: { ...body, data: { ...(body.data as Record<string, string>), ...PINNED_THEME_OVERRIDES } },
     });
   });
 

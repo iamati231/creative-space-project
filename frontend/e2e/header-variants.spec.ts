@@ -378,7 +378,10 @@ test.describe('No overflow at 320px', () => {
 test.describe('Accessibility', () => {
   test('nav landmark has a non-empty accessible name', async ({ page }) => {
     await gotoHome(page, 'light');
-    const nav = page.locator('nav[aria-label]');
+    // Scoped to the header: the page now also has a footer nav landmark (its own,
+    // distinctly-labeled "Footer-Navigation" - see footer-variants.spec.ts), so a
+    // page-wide nav[aria-label] count is no longer 1.
+    const nav = page.locator('header.header nav[aria-label]');
     await expect(nav).toHaveCount(1);
     const label = await nav.getAttribute('aria-label');
     expect(label?.trim()).not.toBe('');
