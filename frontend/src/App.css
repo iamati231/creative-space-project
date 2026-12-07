@@ -66,12 +66,6 @@
   font-size: 1.5rem;
 }
 
-.header-controls {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
 .mobile-menu-btn {
   display: none;
   background: none;
@@ -277,7 +271,9 @@
 }
 
 @media (max-width: 400px) {
-  .header-controls { gap: 0.5rem; }
+  /* 1rem doesn't fit the logo + 3 buttons at 320-400px; see the matching
+     .header-container fix further down for the full overflow calculation. */
+  .header-controls { gap: 0; }
 }
 
 /* ==========================================
@@ -1793,16 +1789,13 @@ footer {
 
 /* Logo text + right-controls overflow header at very narrow viewports (pre-existing, fixed here).
    At ≤400 px "CreativeSpace" at 1.8 rem = ~220 px + header-container gap 16 px + buttons 180 px
-   exceed the ~305 px content area. Reducing logo font-size and removing the separator gap fixes it. */
+   exceed the ~305 px content area. Reducing logo font-size and removing the separator gap fixes it.
+   (.header-controls' own gap is zeroed in its single @media (max-width: 400px) block above.) */
 @media (max-width: 400px) {
   .logo-text-label {
     font-size: 1rem;
   }
   .header-container {
-    gap: 0;
-  }
-  /* Remove gap between header controls — buttons have own padding, 1rem gap doesn't fit at 320px. */
-  .header-controls {
     gap: 0;
   }
 }
