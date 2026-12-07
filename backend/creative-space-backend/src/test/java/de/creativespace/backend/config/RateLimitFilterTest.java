@@ -37,8 +37,13 @@ class RateLimitFilterTest {
         return request;
     }
 
-    private static boolean allowed(RateLimitFilter filter, String path, String ip) throws Exception {
+    private static HttpServletRequest requestFor(String path, String ip, String forwardedFor) {
         HttpServletRequest request = requestFor(path, ip);
+        when(request.getHeader("X-Forwarded-For")).thenReturn(forwardedFor);
+        return request;
+    }
+
+    private static boolean allowed(RateLimitFilter filter, HttpServletRequest request) throws Exception {
         HttpServletResponse response = mock(HttpServletResponse.class);
         when(response.getWriter()).thenReturn(new PrintWriter(new StringWriter()));
         boolean[] passedThrough = {false};
@@ -47,6 +52,10 @@ class RateLimitFilterTest {
         filter.doFilterInternal(request, response, chain);
 
         return passedThrough[0];
+    }
+
+    private static boolean allowed(RateLimitFilter filter, String path, String ip) throws Exception {
+        return allowed(filter, requestFor(path, ip));
     }
 
     private static void exhaust(RateLimitFilter filter, String path, String ip, int allowed) throws Exception {
@@ -102,6 +111,38 @@ class RateLimitFilterTest {
         assertFalse(allowed(filter, "/api/public/settings", ipA), "ipA's bucket must now be exhausted");
 
         assertTrue(allowed(filter, "/api/public/settings", ipB), "ipB must have its own bucket, unaffected by ipA's usage");
+    }
+
+    @Test
+    void untrustedPeer_xForwardedForIsIgnored() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(propertiesWith(30, 3, 5));
+        // 10.0.x.x is outside the default trusted-proxy range (172.16.0.0/12): a client hitting
+        // the backend directly (bypassing nginx) cannot steer its bucket key via this header.
+        String directAddr = "10.0.9.9";
+
+        for (int i = 0; i < 30; i++) {
+            assertTrue(allowed(filter, requestFor("/api/public/settings", directAddr, "1.2.3." + i)),
+                    "request " + i + " should be allowed");
+        }
+        assertFalse(allowed(filter, requestFor("/api/public/settings", directAddr, "1.2.3.99")),
+                "a forged X-Forwarded-For from an untrusted peer must not grant a fresh bucket");
+    }
+
+    @Test
+    void trustedProxy_keysByRightmostForwardedIp() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(propertiesWith(30, 3, 5));
+        String nginxAddr = "172.20.0.5"; // inside the default trusted-proxy range 172.16.0.0/12
+
+        for (int i = 0; i < 30; i++) {
+            // the leftmost hop is client-supplied and varies every time; the rightmost is the one
+            // nginx itself appended ($proxy_add_x_forwarded_for), so it must be what gets keyed on
+            assertTrue(allowed(filter, requestFor("/api/public/settings", nginxAddr, "9.9.9." + i + ", 203.0.113.9")),
+                    "request " + i + " should be allowed");
+        }
+        assertFalse(allowed(filter, requestFor("/api/public/settings", nginxAddr, "203.0.113.9")),
+                "the real client (rightmost hop) must now be rate-limited despite the ever-changing forged prefix");
+        assertTrue(allowed(filter, requestFor("/api/public/settings", nginxAddr, "203.0.113.50")),
+                "a different real client behind the same proxy must have its own, unaffected bucket");
     }
 
     @Test
