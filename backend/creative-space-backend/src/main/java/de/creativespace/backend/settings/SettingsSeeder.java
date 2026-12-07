@@ -297,6 +297,8 @@ public class SettingsSeeder implements CommandLineRunner {
         init("branding.logoPosition", "left", "BRANDING", "Logo-Position relativ zum Text: left | right | top | bottom");
         init("branding.logoSize", "42", "BRANDING", "Logo-Größe in Pixel (z.B. 42)");
 
+        // Header layout variant
+        init("header.variant", "floating", "BRANDING", "Header-Variante: classic | floating | minimal");
 
         // Theme-Presets
         init("branding.theme.mode", "preset", "BRANDING", "Theme-Modus: preset | custom");
