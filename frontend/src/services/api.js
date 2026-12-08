@@ -56,6 +56,9 @@ const api = {
   fetchContent: async (lang = 'de') => {
     const response = await fetch(`${API_BASE}/public/content?lang=${lang}`);
     if (!response.ok) {
+      if (response.status === 429) {
+        throw new Error(rateLimitMessage(response, await response.json().catch(() => null)));
+      }
       throw new Error('Content konnte nicht geladen werden: ' + response.status);
     }
     return response.json();
@@ -64,6 +67,9 @@ const api = {
   fetchBranding: async () => {
     const response = await fetch(`${API_BASE}/public/branding`);
     if (!response.ok) {
+      if (response.status === 429) {
+        throw new Error(rateLimitMessage(response, await response.json().catch(() => null)));
+      }
       throw new Error('Branding konnte nicht geladen werden: ' + response.status);
     }
     return response.json();
@@ -72,6 +78,9 @@ const api = {
   fetchSettings: async () => {
     const response = await fetch(`${API_BASE}/public/settings`);
     if (!response.ok) {
+      if (response.status === 429) {
+        throw new Error(rateLimitMessage(response, await response.json().catch(() => null)));
+      }
       throw new Error('Settings konnten nicht geladen werden: ' + response.status);
     }
     return response.json();
@@ -80,6 +89,9 @@ const api = {
   fetchUiSettings: async () => {
     const response = await fetch(`${API_BASE}/public/settings/ui`);
     if (!response.ok) {
+      if (response.status === 429) {
+        throw new Error(rateLimitMessage(response, await response.json().catch(() => null)));
+      }
       throw new Error('UI-Settings konnten nicht geladen werden: ' + response.status);
     }
     return response.json();
