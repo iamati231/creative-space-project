@@ -461,14 +461,14 @@
   box-shadow: 0 4px 14px color-mix(in srgb, var(--cta-background) 40%, transparent);
 }
 
-.btn-primary:hover:not(:disabled) {
+.btn-primary:hover:not(:disabled):not([aria-disabled='true']) {
   transform: translateY(-3px);
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.22); /* color-mix() fallback for older browsers */
   box-shadow: 0 10px 25px color-mix(in srgb, var(--cta-background) 50%, transparent);
   color: var(--cta-text);
 }
 
-.btn-primary:active:not(:disabled) {
+.btn-primary:active:not(:disabled):not([aria-disabled='true']) {
   transform: translateY(0);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); /* color-mix() fallback for older browsers */
   box-shadow: 0 2px 8px color-mix(in srgb, var(--cta-background) 40%, transparent);
@@ -480,14 +480,14 @@
   border: 2px solid rgba(255,255,255,0.9);
 }
 
-.btn-secondary:hover:not(:disabled) {
+.btn-secondary:hover:not(:disabled):not([aria-disabled='true']) {
   background: rgba(255,255,255,0.1);
   border-color: white;
   transform: translateY(-2px);
   color: white;
 }
 
-.btn-secondary:active:not(:disabled) {
+.btn-secondary:active:not(:disabled):not([aria-disabled='true']) {
   background: rgba(255,255,255,0.2);
   border-color: white;
   transform: translateY(0);
