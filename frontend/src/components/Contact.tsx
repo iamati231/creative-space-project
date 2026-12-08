@@ -145,31 +145,55 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
               {status.error && <div className="alert alert-error">❌ {status.error}</div>}
 
               <div className="form-group">
-                <label>{form.namePlaceholder}</label>
-                <input type="text" name="name" value={formData.name} onChange={handleChange} aria-invalid={Boolean(errors.name)} />
-                {errors.name && <div className="field-error">{errors.name}</div>}
+                <label htmlFor="contact-name">{form.namePlaceholder}</label>
+                <input
+                  id="contact-name"
+                  type="text"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleChange}
+                  aria-invalid={Boolean(errors.name)}
+                  aria-describedby={errors.name ? 'contact-name-error' : undefined}
+                />
+                {errors.name && <div className="field-error" id="contact-name-error">{errors.name}</div>}
               </div>
 
               <div className="form-group">
-                <label>{form.emailPlaceholder}</label>
-                <input type="email" name="email" value={formData.email} onChange={handleChange} aria-invalid={Boolean(errors.email)} />
-                {errors.email && <div className="field-error">{errors.email}</div>}
+                <label htmlFor="contact-email">{form.emailPlaceholder}</label>
+                <input
+                  id="contact-email"
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? 'contact-email-error' : undefined}
+                />
+                {errors.email && <div className="field-error" id="contact-email-error">{errors.email}</div>}
               </div>
 
               <div className="form-group">
-                <label>{form.subjectPlaceholder}</label>
-                <input type="text" name="subject" value={formData.subject} onChange={handleChange} />
+                <label htmlFor="contact-subject">{form.subjectPlaceholder}</label>
+                <input id="contact-subject" type="text" name="subject" value={formData.subject} onChange={handleChange} />
               </div>
 
               <div className="form-group">
-                <label>{form.messagePlaceholder}</label>
-                <textarea name="message" rows={4} value={formData.message} onChange={handleChange} aria-invalid={Boolean(errors.message)} />
-                {errors.message && <div className="field-error">{errors.message}</div>}
+                <label htmlFor="contact-message">{form.messagePlaceholder}</label>
+                <textarea
+                  id="contact-message"
+                  name="message"
+                  rows={4}
+                  value={formData.message}
+                  onChange={handleChange}
+                  aria-invalid={Boolean(errors.message)}
+                  aria-describedby={errors.message ? 'contact-message-error' : undefined}
+                />
+                {errors.message && <div className="field-error" id="contact-message-error">{errors.message}</div>}
               </div>
 
               {uploadsEnabled && (
                 <div className="form-group">
-                  <label>{form.uploadLabel}</label>
+                  <label htmlFor="contact-upload" id="contact-upload-label">{form.uploadLabel}</label>
                   <div
                     className={`dropzone ${uploadBlocked ? 'disabled' : ''} ${isDragging ? 'dragging' : ''} ${files.length > 0 ? 'has-files' : ''}`}
                     onDragEnter={uploadBlocked ? undefined : handleDragEnter}
@@ -179,9 +203,11 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
                     onClick={() => !uploadBlocked && fileInputRef.current?.click()}
                   >
                     <input
+                      id="contact-upload"
                       ref={fileInputRef}
                       type="file"
                       multiple
+                      aria-labelledby="contact-upload-label"
                       accept={allowedTypes.map((ext) => `.${ext}`).join(',')}
                       onChange={(e) => addFiles(Array.from(e.target.files || []))}
                       style={{ display: 'none' }}
@@ -203,7 +229,7 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
                             <span className="file-name">{file.name}</span>
                             <span className="file-size">{formatSize(file.size)}</span>
                           </div>
-                          <button type="button" className="file-remove" onClick={(ev) => { ev.stopPropagation(); removeFile(index); }}>
+                          <button type="button" className="file-remove" aria-label={`${file.name} entfernen`} onClick={(ev) => { ev.stopPropagation(); removeFile(index); }}>
                             <i className="fas fa-times"></i>
                           </button>
                         </div>

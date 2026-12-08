@@ -89,6 +89,7 @@ const ContentContext = createContext(EMPTY_CONTENT);
 export function ContentProvider({ children }) {
   const [content, setContent] = useState(EMPTY_CONTENT);
   const [loadError, setLoadError] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const { i18n } = useTranslation();
   const currentLang = (i18n.resolvedLanguage || i18n.language || 'de').split('-')[0];
 
@@ -134,6 +135,8 @@ export function ContentProvider({ children }) {
       } catch (error) {
         console.warn('Failed to load content from backend', error);
         if (mounted) setLoadError(true);
+      } finally {
+        if (mounted) setIsLoading(false);
       }
     };
 
@@ -145,7 +148,7 @@ export function ContentProvider({ children }) {
   }, [currentLang]);
 
   return (
-    <ContentContext.Provider value={{ ...content, loadError }}>
+    <ContentContext.Provider value={{ ...content, loadError, isLoading }}>
       {loadError && (
         <div
           role="alert"
