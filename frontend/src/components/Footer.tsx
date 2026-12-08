@@ -66,6 +66,9 @@ const Footer: React.FC = () => {
 
   if (variant === 'large-cta') {
     // Reuses the footer's own existing "Kontakt" nav link - no new content field needed.
+    // shortcut: if no visible #contact link exists (removed from content, or its feature
+    // flag disabled), the banner is silently omitted and only the bottom bar renders - no
+    // fallback CTA. Upgrade if an admin needs large-cta without a #contact link.
     const ctaLink = visibleNavLinks.find((link: any) => link.href === '#contact');
     return (
       <footer data-footer-variant={variant}>
