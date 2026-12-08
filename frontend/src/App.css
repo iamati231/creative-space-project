@@ -1049,6 +1049,9 @@
 .blog-related-card img {
   width: 92px;
   height: 70px;
+  /* A flex item's auto min-width follows the loaded image's own size, so a portrait image
+     would shrink the thumbnail (and re-wrap the title beside it) once it arrives. */
+  flex-shrink: 0;
   object-fit: cover;
   border-radius: 8px;
 }

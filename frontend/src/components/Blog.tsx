@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useContent } from '../context/ContentContext';
 import { slugify } from '../utils/slug';
+import ResponsiveImage from './ResponsiveImage';
 
 const Blog: React.FC = () => {
   const content = useContent() as any;
@@ -22,7 +23,7 @@ const Blog: React.FC = () => {
                 data-aos="fade-up"
                 data-aos-delay={index * 100}
               >
-                <img src={post.image} alt={post.title} />
+                <ResponsiveImage src={post.image} alt={post.title} aspectRatio="16 / 9" />
 
                 <div className="blog-content">
                   <div className="blog-meta">
