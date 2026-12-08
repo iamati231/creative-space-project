@@ -16,10 +16,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.web.util.matcher.IpAddressMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.LocaleResolver;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -28,6 +30,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -67,15 +70,31 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final Cache<Boolean, Set<String>> trustedProxyAddressCache;
     private volatile Set<String> lastKnownGoodProxyAddresses = Set.of();
     private static final ObjectMapper objectMapper = new ObjectMapper();
+    private final MessageSource messageSource;
+    private final LocaleResolver localeResolver;
 
     @Autowired
-    public RateLimitFilter(AppProperties appProperties) {
+    public RateLimitFilter(AppProperties appProperties, MessageSource messageSource, LocaleResolver localeResolver) {
+        this(appProperties, messageSource, localeResolver, Ticker.systemTicker(), DEFAULT_MAX_CACHE_ENTRIES);
+    }
+
+    // Test-only convenience: resolves messages/locale the same way the real I18nConfig beans do
+    // (same classpath bundle, same default locale), so existing tests exercise real translations
+    // instead of a stub and don't need to change.
+    RateLimitFilter(AppProperties appProperties) {
         this(appProperties, Ticker.systemTicker(), DEFAULT_MAX_CACHE_ENTRIES);
     }
 
     // Package-private: lets tests inject a virtual clock and a small cache bound to make
     // expiry/eviction deterministic and fast, without changing production behavior or defaults.
     RateLimitFilter(AppProperties appProperties, Ticker ticker, long maxCacheEntries) {
+        this(appProperties, I18nConfig.buildMessageSource(), I18nConfig.buildLocaleResolver(), ticker, maxCacheEntries);
+    }
+
+    private RateLimitFilter(AppProperties appProperties, MessageSource messageSource, LocaleResolver localeResolver,
+                             Ticker ticker, long maxCacheEntries) {
+        this.messageSource = messageSource;
+        this.localeResolver = localeResolver;
         this.limits = appProperties.getRateLimit();
         requirePositive(limits.getPublicPerMinute(), "app.rate-limit.public-per-minute");
         requirePositive(limits.getContactPerMinute(), "app.rate-limit.contact-per-minute");
@@ -134,8 +153,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
                 response.setHeader("Retry-After", String.valueOf(retryAfterSeconds));
                 response.setContentType("application/json");
-                response.getWriter().write(objectMapper.writeValueAsString(
-                        ApiResponse.error("Zu viele Anfragen. Bitte versuchen Sie es später erneut.")));
+                Locale locale = localeResolver.resolveLocale(request);
+                String message = messageSource.getMessage("api.error.rate_limit", null,
+                        "Zu viele Anfragen. Bitte versuchen Sie es später erneut.", locale);
+                response.getWriter().write(objectMapper.writeValueAsString(ApiResponse.error(message)));
             }
         } else {
             filterChain.doFilter(request, response);
