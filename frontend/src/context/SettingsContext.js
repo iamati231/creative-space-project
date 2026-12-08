@@ -93,9 +93,27 @@ export function SettingsProvider({ children }) {
     }
   };
 
-  const getSetting = (key, fallback = '') => settings[key] ?? fallback;
+  // SettingsSeeder seeds every known key (even optional overrides, as an empty-string
+  // sentinel) before the frontend ever loads, so once loading is done, a key that's still
+  // undefined here almost always means the caller used the wrong accessor/category for it
+  // (e.g. a BRANDING-only setting requested via getSetting, which only ever sees SYSTEM) -
+  // the same class of bug Header.tsx and Footer.tsx each independently had. Warn instead of
+  // silently handing back the fallback forever.
+  const getSetting = (key, fallback = '') => {
+    const value = settings[key];
+    if (value === undefined && !loading && process.env.NODE_ENV !== 'production') {
+      console.warn(`getSetting: unknown key "${key}" - is this a category setting that needs getUiSetting() instead?`);
+    }
+    return value ?? fallback;
+  };
 
-  const getUiSetting = (category, key, fallback = '') => uiSettings?.[category]?.[key] ?? fallback;
+  const getUiSetting = (category, key, fallback = '') => {
+    const value = uiSettings?.[category]?.[key];
+    if (value === undefined && !loading && process.env.NODE_ENV !== 'production') {
+      console.warn(`getUiSetting: unknown setting "${category}.${key}" - check it's seeded under this category.`);
+    }
+    return value ?? fallback;
+  };
 
   const getFeatureEnabled = (key, fallback = true) => {
     const value = getUiSetting('feature', key, String(fallback));

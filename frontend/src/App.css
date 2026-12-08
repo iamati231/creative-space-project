@@ -1534,57 +1534,89 @@ footer {
   margin: 0;
 }
 
-/* Alte Footer Klassen (Kompatibilität) */
-.footer-logo {
+/* Footer variants (Issue #29). "minimal" above (.footer-content et al.) is the default and
+   original layout - unchanged. These two are the new alternatives, selected via footer.variant. */
+
+.footer-columns {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 3rem;
+  margin-bottom: 3rem;
+}
+
+.footer-col-brand h3 {
   font-size: 1.8rem;
   font-weight: 700;
   color: white;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 1.2rem;
-}
-
-.footer-about {
-  color: rgba(255,255,255,0.6);
-  line-height: 1.8;
-  font-size: 0.95rem;
-  margin-bottom: 0;
-}
-
-.footer-heading {
-  font-size: 1.05rem;
-  font-weight: 600;
-  margin-bottom: 1.5rem;
-  color: white;
-}
-
-.footer-links {
-  list-style: none;
-}
-
-.footer-links li {
   margin-bottom: 0.75rem;
 }
 
-.footer-links a {
+.footer-col-brand p {
+  color: rgba(255,255,255,0.6);
+  line-height: 1.8;
+  font-size: 0.95rem;
+}
+
+.footer-col h4 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: white;
+  margin-bottom: 1rem;
+}
+
+.footer-col-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.footer-col-nav a {
   color: rgba(255,255,255,0.6);
   font-size: 0.95rem;
   transition: color 0.3s ease, padding-left 0.3s ease;
   display: inline-block;
 }
 
-.footer-links a:hover {
+.footer-col-nav a:hover {
   color: white;
   padding-left: 0.375rem;
 }
 
-.copyright {
+.footer-cta-banner {
   text-align: center;
-  padding-top: 2rem;
-  border-top: 1px solid rgba(255,255,255,0.08);
+  padding: 2rem 0 3rem;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  margin-bottom: 2rem;
+}
+
+.footer-cta-banner h3 {
+  color: white;
+  font-size: 1.8rem;
+  margin-bottom: 1.5rem;
+}
+
+.footer-cta-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  text-align: left;
+  border-top: none;
+  padding-top: 0;
+}
+
+.footer-cta-brand {
+  font-weight: 700;
+  color: white;
+}
+
+.footer-cta-bottom p {
   color: rgba(255,255,255,0.6);
   font-size: 0.9rem;
+  margin: 0;
+  width: 100%;
+  text-align: center;
 }
 
 /* ==========================================
@@ -1650,6 +1682,11 @@ footer {
   }
 
   .footer-content {
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+  }
+
+  .footer-columns {
     grid-template-columns: 1fr 1fr;
     gap: 2rem;
   }
@@ -1760,6 +1797,11 @@ footer {
 
   .footer-content {
     grid-template-columns: 1fr;
+  }
+
+  .footer-columns {
+    grid-template-columns: 1fr;
+    gap: 2rem;
   }
 
   .about-stats {
