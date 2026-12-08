@@ -1,19 +1,9 @@
 const fs = require('fs');
 const path = require('path');
+const { findRuleBody } = require('./utils/cssRules');
 
 const css = fs.readFileSync(path.join(__dirname, 'App.css'), 'utf8');
-
-// Pull out a single top-level rule's body by selector text (exact match at line start, before '{').
-// Selector parts can be separated by `,` to match a multi-line selector list.
-function ruleBody(selector) {
-  const escaped = selector
-    .split(',')
-    .map((part) => part.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('\\s*,\\s*');
-  const re = new RegExp('(?:^|\\r?\\n)' + escaped + '\\s*\\{([^}]*)\\}', 'm');
-  const match = css.match(re);
-  return match ? match[1] : null;
-}
+const ruleBody = (selector) => findRuleBody(css, selector);
 
 describe('.btn primary/secondary interactive states', () => {
   it('defines hover, active and disabled states for .btn-primary', () => {

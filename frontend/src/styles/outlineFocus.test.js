@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { parseRules } = require('../utils/cssRules');
 
 // Walk src/**/*.css without adding a glob dependency.
 function findCssFiles(dir) {
@@ -13,37 +14,6 @@ function findCssFiles(dir) {
     }
   }
   return results;
-}
-
-// Split a stylesheet into { selector, body } rules. @media/@supports etc. are
-// recursed into so their nested rules are scoped independently, instead of being
-// flattened into one body where an unrelated sibling selector's declarations
-// could be mistaken for the indicator of the rule actually being checked.
-function parseRules(css) {
-  const rules = [];
-  let depth = 0;
-  let selectorStart = 0;
-  let braceStart = 0;
-  for (let i = 0; i < css.length; i++) {
-    const ch = css[i];
-    if (ch === '{') {
-      if (depth === 0) braceStart = i;
-      depth++;
-    } else if (ch === '}') {
-      depth--;
-      if (depth === 0) {
-        const selector = css.slice(selectorStart, braceStart).trim();
-        const body = css.slice(braceStart + 1, i);
-        if (selector.startsWith('@')) {
-          rules.push(...parseRules(body));
-        } else {
-          rules.push({ selector, body });
-        }
-        selectorStart = i + 1;
-      }
-    }
-  }
-  return rules;
 }
 
 // Strip a trailing interactive pseudo-class so ".btn:focus" and ".btn:hover" both
