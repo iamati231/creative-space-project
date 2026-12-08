@@ -385,6 +385,10 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
                 head + ",\"title\":\"Again\"}",                              // duplicate key at the top level
                 head + ",\"content\":[\"a\\u0000b\"]}",                      // U+0000: jsonb cannot store it
                 head + ",\"content\":[1e999]}",                              // a number that overflows
+                head + ",\"content\":[\"a\\ud83cb\"]}",                      // an unpaired surrogate would be stored as '?'
+                head + ",\"translationsSnapshot\":{\"de\":{\"k\\udf89\":1}}}", // ... in a property name as well
+                "{\"slug\":\"about\",\"title\":\"a\\u0000b\",\"content\":[]}",  // U+0000 in the title: a database error otherwise
+                "{\"slug\":\"about\",\"title\":\"cut \\ud83c\",\"content\":[]}", // an unpaired surrogate in the title
                 head + ",\"content\":[]} trailing",                          // anything after the document
                 head + ",\"content\":[}",                                    // syntax error
                 head + ",\"content\":[\"" + "x".repeat(PageService.MAX_JSON_LENGTH) + "\"]}", // over the size limit

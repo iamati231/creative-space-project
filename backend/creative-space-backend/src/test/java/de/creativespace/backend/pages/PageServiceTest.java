@@ -450,7 +450,12 @@ class PageServiceTest extends AbstractIntegrationTest {
                 new PageDraft("a".repeat(PageService.MAX_SLUG_LENGTH + 1), "T", false, empty(), null),
                 new PageDraft("ok", " ", false, empty(), null),
                 new PageDraft("ok", null, false, empty(), null),
-                new PageDraft("ok", "t".repeat(PageService.MAX_TITLE_LENGTH + 1), false, empty(), null)));
+                new PageDraft("ok", "t".repeat(PageService.MAX_TITLE_LENGTH + 1), false, empty(), null),
+                // what the title column cannot hold: U+0000 (a database error, not a 400) and an unpaired surrogate
+                // (no character at all: the driver would store '?')
+                new PageDraft("ok", "a\0b", false, empty(), null),
+                new PageDraft("ok", "cut in half \uD83C", false, empty(), null),
+                new PageDraft("ok", "\uDF89 and the other half", false, empty(), null)));
         invalid.add(null);
 
         for (PageDraft draft : invalid) {
@@ -831,6 +836,10 @@ class PageServiceTest extends AbstractIntegrationTest {
     void invalidDocuments_areRejectedBeforeAnythingIsWritten() {
         ObjectNode withNulInName = JsonNodeFactory.instance.objectNode();
         withNulInName.put("a\0b", 1);
+        ObjectNode withLoneSurrogateInName = JsonNodeFactory.instance.objectNode();
+        withLoneSurrogateInName.put("k\uDF89", 1);
+        ObjectNode withLoneSurrogateInTranslation = JsonNodeFactory.instance.objectNode();
+        withLoneSurrogateInTranslation.putObject("de").put("k", "x\uD83C");
         List<PageDraft> invalid = List.of(
                 // content must be an array ...
                 documents(json("{}"), null), documents(json("{\"sections\":[]}"), null),
@@ -843,6 +852,12 @@ class PageServiceTest extends AbstractIntegrationTest {
                 documents(JsonNodeFactory.instance.arrayNode().add(withNulInName), null),
                 documents(empty(), json("{\"de\":{\"k\":\"x\\u0000\"}}")),
                 documents(JsonNodeFactory.instance.arrayNode().add(Double.POSITIVE_INFINITY), null),
+                // an unpaired surrogate is no character: written as '?', the revision would silently differ from what
+                // was saved (a valid pair, like the emoji in richContent(), is stored and read back unchanged)
+                documents(JsonNodeFactory.instance.arrayNode().add("lone \uD83C high"), null),
+                documents(JsonNodeFactory.instance.arrayNode().add("lone \uDF89 low"), null),
+                documents(JsonNodeFactory.instance.arrayNode().add(withLoneSurrogateInName), null),
+                documents(empty(), withLoneSurrogateInTranslation),
                 // over the size limit
                 documents(JsonNodeFactory.instance.arrayNode().add("x".repeat(PageService.MAX_JSON_LENGTH)), null),
                 documents(empty(), JsonNodeFactory.instance.objectNode().put("de", "x".repeat(PageService.MAX_JSON_LENGTH))));

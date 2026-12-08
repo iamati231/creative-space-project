@@ -380,6 +380,10 @@ public class PageService {
         if (title.isEmpty() || title.length() > MAX_TITLE_LENGTH) {
             throw new PageValidationException("Der Titel ist erforderlich (max. " + MAX_TITLE_LENGTH + " Zeichen).");
         }
+        if (!storableText(title)) {
+            throw new PageValidationException("Der Titel enthält ein Zeichen, das nicht gespeichert werden kann "
+                    + "(U+0000 oder ein unvollständiges Unicode-Zeichen).");
+        }
         return new PageDraft(slug, title, draft.home(),
                 content(draft.content()), translations(draft.translationsSnapshot()));
     }
@@ -416,25 +420,26 @@ public class PageService {
         }
         if (holdsUnstorableValue(document)) {
             throw new PageValidationException("'" + field + "' enthält einen Wert, der nicht gespeichert werden kann "
-                    + "(das Zeichen U+0000 oder eine Zahl außerhalb des Zahlenbereichs).");
+                    + "(U+0000, ein unvollständiges Unicode-Zeichen oder eine Zahl außerhalb des Zahlenbereichs).");
         }
         return document;
     }
 
     /**
      * jsonb refuses U+0000 in strings and property names (a database error, not a 400, if it got that
-     * far), and a number that overflowed to Infinity would be written back as the string "Infinity".
+     * far), a number that overflowed to Infinity would be written back as the string "Infinity", and
+     * text with an unpaired surrogate is stored with a '?' in its place (see {@link #storableText}).
      */
     private static boolean holdsUnstorableValue(JsonNode node) {
         if (node.isString()) {
-            return node.stringValue().indexOf('\0') >= 0;
+            return !storableText(node.stringValue());
         }
         if (node.isFloatingPointNumber()) {
             return !Double.isFinite(node.doubleValue());
         }
         if (node.isObject()) {
             for (Map.Entry<String, JsonNode> property : node.properties()) {
-                if (property.getKey().indexOf('\0') >= 0 || holdsUnstorableValue(property.getValue())) {
+                if (!storableText(property.getKey()) || holdsUnstorableValue(property.getValue())) {
                     return true;
                 }
             }
@@ -446,5 +451,26 @@ public class PageService {
             }
         }
         return false;
+    }
+
+    /**
+     * Text the database keeps exactly as sent: no U+0000 (Postgres refuses it in text and jsonb), and no
+     * unpaired surrogate (it has no UTF-8 encoding, so the driver writes '?' and the stored page would
+     * silently differ from the one that was saved). A valid surrogate pair, e.g. an emoji, is fine.
+     */
+    private static boolean storableText(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '\0' || Character.isLowSurrogate(c)) {
+                return false;
+            }
+            if (Character.isHighSurrogate(c)) {
+                if (i + 1 == text.length() || !Character.isLowSurrogate(text.charAt(i + 1))) {
+                    return false;
+                }
+                i++;
+            }
+        }
+        return true;
     }
 }
