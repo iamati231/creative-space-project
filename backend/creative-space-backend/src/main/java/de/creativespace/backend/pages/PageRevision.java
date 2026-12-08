@@ -3,6 +3,10 @@ package de.creativespace.backend.pages;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 import java.time.LocalDateTime;
 
@@ -32,13 +36,15 @@ public class PageRevision {
     @Column(name = "is_home", nullable = false)
     private boolean home;
 
-    /** Block content as a JSON document (validated on write, stored verbatim). */
-    @Column(nullable = false, columnDefinition = "TEXT")
-    private String content = "[]";
+    /** The page's ordered list of sections: always a JSON array (CHECK page_revisions_content_is_array). */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false)
+    private JsonNode content = JsonNodeFactory.instance.arrayNode();
 
-    /** JSON snapshot of the page's translations at the time of this revision; may be NULL. */
-    @Column(name = "translations_snapshot", columnDefinition = "TEXT")
-    private String translationsSnapshot;
+    /** The page's translations when this revision was saved: a JSON object keyed by language, or NULL. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "translations_snapshot")
+    private JsonNode translationsSnapshot;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();

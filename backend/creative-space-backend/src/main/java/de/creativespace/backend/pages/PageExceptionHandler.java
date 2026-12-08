@@ -9,13 +9,14 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
- * Maps the page domain exceptions to 404/400/409. Scoped to this package and ordered first because
- * GlobalExceptionHandler's catch-all {@code Exception.class} would otherwise turn them into a 500
- * whenever it is consulted before this advice.
+ * Maps the page domain exceptions (and unreadable request bodies) to 404/400/409. Scoped to this
+ * package and ordered first because GlobalExceptionHandler's catch-all {@code Exception.class} would
+ * otherwise turn them into a 500 whenever it is consulted before this advice.
  */
 @RestControllerAdvice(basePackageClasses = PageExceptionHandler.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -35,6 +36,16 @@ class PageExceptionHandler {
     @ExceptionHandler(PageValidationException.class)
     ResponseEntity<ApiResponse<Void>> invalid(PageValidationException e) {
         return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+    }
+
+    /**
+     * A missing or malformed body on the endpoints that read a typed one (publish, unpublish, discard,
+     * restore). Spring's own message for this names the controller method and parser internals.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ApiResponse<Void>> unreadable() {
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.error("Der Request-Body fehlt oder ist kein gültiges JSON-Dokument."));
     }
 
     /** {@code data} carries the page's current state so the client can reconcile without a second request. */

@@ -1,8 +1,5 @@
 package de.creativespace.backend.pages;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import de.creativespace.backend.audit.AuditLogService;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -10,6 +7,8 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -35,11 +34,15 @@ public class PageService {
 
     public enum PageState { DRAFT, PUBLISHED, PUBLISHED_WITH_DRAFT, UNPUBLISHED }
 
-    /** Everything a revision holds; both the write input and what {@link #restore} copies. */
-    public record PageDraft(String slug, String title, boolean home, String content, String translationsSnapshot) {}
+    /**
+     * Everything a revision holds; both the write input and what {@link #restore} copies.
+     * {@code content} is the ordered list of sections (a JSON array), {@code translationsSnapshot} a JSON
+     * object keyed by language; both are structured documents, not JSON text.
+     */
+    public record PageDraft(String slug, String title, boolean home, JsonNode content, JsonNode translationsSnapshot) {}
 
-    public record RevisionView(Long id, Long pageId, String slug, String title, boolean home, String content,
-                               String translationsSnapshot, LocalDateTime createdAt) {}
+    public record RevisionView(Long id, Long pageId, String slug, String title, boolean home, JsonNode content,
+                               JsonNode translationsSnapshot, LocalDateTime createdAt) {}
 
     /** The complete current state of a page: returned by every admin operation and by a 409. */
     public record PageView(Long id, PageState state, Long version, Long draftRevisionId, Long publishedRevisionId,
@@ -53,7 +56,7 @@ public class PageService {
                               LocalDateTime publishedAt, LocalDateTime updatedAt) {}
 
     /** What an anonymous visitor may see: published revision data only, never the draft. */
-    public record PublicPageView(String slug, String title, boolean home, String content, String translations,
+    public record PublicPageView(String slug, String title, boolean home, JsonNode content, JsonNode translations,
                                  LocalDateTime publishedAt) {}
 
     public static class PageNotFoundException extends RuntimeException {
@@ -91,8 +94,8 @@ public class PageService {
     private static final Pattern SLUG = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
     static final int MAX_SLUG_LENGTH = 100;
     static final int MAX_TITLE_LENGTH = 255;
+    /** Per document, measured on its compact JSON text. */
     static final int MAX_JSON_LENGTH = 1_000_000;
-    private static final ObjectMapper JSON = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     private final PageRepository pages;
     private final PageRevisionRepository revisions;
@@ -194,8 +197,10 @@ public class PageService {
         Page page = load(pageId, expectedVersion);
         PageRevision source = revisions.findByIdAndPageId(revisionId, pageId)
                 .orElseThrow(() -> new PageNotFoundException("Revision " + revisionId + " gehört nicht zu Seite " + pageId));
+        // Copies of the trees, so the draft and the (possibly published) source never share a node.
         writeDraft(page, new PageDraft(source.getSlug(), source.getTitle(), source.isHome(),
-                source.getContent(), source.getTranslationsSnapshot()));
+                source.getContent().deepCopy(),
+                source.getTranslationsSnapshot() == null ? null : source.getTranslationsSnapshot().deepCopy()));
         persist(page);
         audit("PAGE_RESTORE", page, "Revision " + revisionId + " als Entwurf wiederhergestellt: " + source.getSlug());
         return view(page);
@@ -376,22 +381,70 @@ public class PageService {
             throw new PageValidationException("Der Titel ist erforderlich (max. " + MAX_TITLE_LENGTH + " Zeichen).");
         }
         return new PageDraft(slug, title, draft.home(),
-                json(draft.content(), "content", "[]"),
-                json(draft.translationsSnapshot(), "translationsSnapshot", null));
+                content(draft.content()), translations(draft.translationsSnapshot()));
     }
 
-    private static String json(String raw, String field, String valueWhenBlank) {
-        if (raw == null || raw.isBlank()) {
-            return valueWhenBlank;
+    // Only the shape is checked here (array / object, size, storability). What a section must look
+    // like is the section schema's business (#34).
+
+    /** The ordered list of sections: a JSON array; absent or null means no sections yet. */
+    private static JsonNode content(JsonNode raw) {
+        if (raw == null || raw.isNull()) {
+            return JsonNodeFactory.instance.arrayNode();
         }
-        if (raw.length() > MAX_JSON_LENGTH) {
+        if (!raw.isArray()) {
+            throw new PageValidationException("'content' muss ein JSON-Array (die Liste der Abschnitte) sein.");
+        }
+        return storable(raw, "content");
+    }
+
+    /** The translations at the time of the revision: a JSON object keyed by language; absent or null means none. */
+    private static JsonNode translations(JsonNode raw) {
+        if (raw == null || raw.isNull()) {
+            return null;
+        }
+        if (!raw.isObject()) {
+            throw new PageValidationException("'translationsSnapshot' muss ein JSON-Objekt sein.");
+        }
+        return storable(raw, "translationsSnapshot");
+    }
+
+    /** Enforces the size limit and rejects what jsonb cannot hold or would silently change. */
+    private static JsonNode storable(JsonNode document, String field) {
+        if (document.toString().length() > MAX_JSON_LENGTH) {
             throw new PageValidationException("'" + field + "' ist zu groß (max. " + MAX_JSON_LENGTH + " Zeichen).");
         }
-        try {
-            JSON.readTree(raw);
-        } catch (JsonProcessingException e) {
-            throw new PageValidationException("'" + field + "' ist kein gültiges JSON.");
+        if (holdsUnstorableValue(document)) {
+            throw new PageValidationException("'" + field + "' enthält einen Wert, der nicht gespeichert werden kann "
+                    + "(das Zeichen U+0000 oder eine Zahl außerhalb des Zahlenbereichs).");
         }
-        return raw;
+        return document;
+    }
+
+    /**
+     * jsonb refuses U+0000 in strings and property names (a database error, not a 400, if it got that
+     * far), and a number that overflowed to Infinity would be written back as the string "Infinity".
+     */
+    private static boolean holdsUnstorableValue(JsonNode node) {
+        if (node.isString()) {
+            return node.stringValue().indexOf('\0') >= 0;
+        }
+        if (node.isFloatingPointNumber()) {
+            return !Double.isFinite(node.doubleValue());
+        }
+        if (node.isObject()) {
+            for (Map.Entry<String, JsonNode> property : node.properties()) {
+                if (property.getKey().indexOf('\0') >= 0 || holdsUnstorableValue(property.getValue())) {
+                    return true;
+                }
+            }
+        } else if (node.isArray()) {
+            for (JsonNode element : node.values()) {
+                if (holdsUnstorableValue(element)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

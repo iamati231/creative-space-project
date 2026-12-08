@@ -7,6 +7,7 @@ import de.creativespace.backend.pages.PageService.PageValidationException;
 import de.creativespace.backend.pages.PageService.PageView;
 import de.creativespace.backend.pages.PageService.RevisionView;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 
@@ -28,9 +30,13 @@ import java.util.List;
 @RequestMapping("/api/admin/pages")
 public class PageAdminController {
 
-    /** Body for creating a page or saving a draft; {@code expectedVersion} only applies to saves. */
-    public record PageRequest(Long expectedVersion, String slug, String title, Boolean home, String content,
-                              String translationsSnapshot) {
+    /**
+     * Body for creating a page or saving a draft; {@code expectedVersion} only applies to saves.
+     * {@code content} (a JSON array of sections) and {@code translationsSnapshot} (a JSON object) are
+     * nested JSON in the body, not JSON inside a string.
+     */
+    public record PageRequest(Long expectedVersion, String slug, String title, Boolean home, JsonNode content,
+                              JsonNode translationsSnapshot) {
         PageDraft toDraft() {
             return new PageDraft(slug, title, Boolean.TRUE.equals(home), content, translationsSnapshot);
         }
@@ -49,10 +55,12 @@ public class PageAdminController {
         return ResponseEntity.ok(ApiResponse.ok("OK", pageService.list()));
     }
 
-    @PostMapping
-    public ResponseEntity<ApiResponse<PageView>> create(@RequestBody PageRequest body) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.ok("Seite angelegt", pageService.createPage(draftOf(body))));
+    // The two endpoints that carry documents take the raw body and parse it through PageJson (strict,
+    // see there); `consumes` keeps the 415 for other content types that a typed @RequestBody gave.
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ApiResponse<PageView>> create(@RequestBody(required = false) byte[] body) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Seite angelegt",
+                pageService.createPage(PageJson.read(body, PageRequest.class).toDraft())));
     }
 
     @GetMapping("/{id}")
@@ -65,9 +73,11 @@ public class PageAdminController {
         return ResponseEntity.ok(ApiResponse.ok("OK", pageService.revisions(id)));
     }
 
-    @PutMapping("/{id}/draft")
-    public ResponseEntity<ApiResponse<PageView>> saveDraft(@PathVariable Long id, @RequestBody PageRequest body) {
-        PageView saved = pageService.saveDraft(id, versionOf(body == null ? null : body.expectedVersion()), draftOf(body));
+    @PutMapping(value = "/{id}/draft", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ApiResponse<PageView>> saveDraft(@PathVariable Long id,
+                                                           @RequestBody(required = false) byte[] body) {
+        PageRequest request = PageJson.read(body, PageRequest.class);
+        PageView saved = pageService.saveDraft(id, versionOf(request.expectedVersion()), request.toDraft());
         return ResponseEntity.ok(ApiResponse.ok("Entwurf gespeichert", saved));
     }
 
@@ -94,13 +104,6 @@ public class PageAdminController {
                                                          @RequestBody VersionRequest body) {
         return ResponseEntity.ok(ApiResponse.ok("Revision als Entwurf wiederhergestellt",
                 pageService.restore(id, revisionId, versionOf(body == null ? null : body.expectedVersion()))));
-    }
-
-    private static PageDraft draftOf(PageRequest body) {
-        if (body == null) {
-            throw new PageValidationException("Request-Body fehlt.");
-        }
-        return body.toDraft();
     }
 
     private static long versionOf(Long expectedVersion) {

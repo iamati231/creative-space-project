@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -158,7 +159,7 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
         JsonNode published = adminPost(page, "publish", 200).path("data");
         JsonNode visible = send(get("/api/pages/about"), 200).path("data");
         assertEquals("About us", visible.path("title").asText());
-        assertEquals("[\"live\"]", visible.path("content").asText());
+        assertEquals(objectMapper.readTree("[\"live\"]"), visible.path("content"));
         assertEquals("about", visible.path("slug").asText());
 
         JsonNode withDraft = send(admin(put(ADMIN_PAGES + "/" + id(published) + "/draft"),
@@ -292,7 +293,6 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
     void invalidRequests_return400() throws Exception {
         send(admin(post(ADMIN_PAGES), pageBody("Not A Slug", "T", false, "[]")), 400);
         send(admin(post(ADMIN_PAGES), pageBody("ok", "  ", false, "[]")), 400);
-        send(admin(post(ADMIN_PAGES), pageBody("ok", "T", false, "{broken")), 400);
         send(admin(post(ADMIN_PAGES), Map.of("title", "no slug")), 400);
 
         JsonNode page = create("about", "About", "[]");
@@ -307,6 +307,163 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
                 .andReturn().getResponse().getStatus();
         assertEquals(400, notJson);
         assertEquals(1, pageCount(), "only the one valid page may exist");
+    }
+
+    // ── JSONB documents over HTTP ─────────────────────────────────────────────
+
+    private static final String SECTIONS = "[{\"id\":\"hero\",\"type\":\"hero\",\"props\":{\"title\":\"Grüße aus İstanbul – şğ\","
+            + "\"n\":[1,2,3],\"nested\":{\"a\":{\"b\":[true,false,null]}}}},{\"id\":\"cta\",\"type\":\"cta\"}]";
+    private static final String TRANSLATIONS = "{\"de\":{\"k\":\"Größe\"},\"en\":{\"k\":\"Size\"},\"tr\":{\"k\":\"Boyut – ışık\"}}";
+
+    private String documentsBody(String sections, String translations) {
+        return "{\"slug\":\"about\",\"title\":\"About\",\"content\":" + sections
+                + ",\"translationsSnapshot\":" + translations + "}";
+    }
+
+    @Test
+    void documents_areNestedJsonInRequestsAndResponses_notJsonInsideAString() throws Exception {
+        JsonNode created = sendRaw(post(ADMIN_PAGES), documentsBody(SECTIONS, TRANSLATIONS), 201).path("data");
+
+        JsonNode draft = created.path("draft");
+        assertTrue(draft.path("content").isArray(), "content is an array in the response, not a string");
+        assertTrue(draft.path("translationsSnapshot").isObject());
+        assertEquals(objectMapper.readTree(SECTIONS), draft.path("content"));
+        assertEquals(objectMapper.readTree(TRANSLATIONS), draft.path("translationsSnapshot"));
+
+        adminPost(created, "publish", 200);
+        JsonNode visible = send(get("/api/pages/about"), 200).path("data");
+        assertTrue(visible.path("content").isArray());
+        assertTrue(visible.path("translations").isObject());
+        assertEquals(objectMapper.readTree(SECTIONS), visible.path("content"));
+        assertEquals(objectMapper.readTree(TRANSLATIONS), visible.path("translations"));
+    }
+
+    @Test
+    void saveRestoreAndUnpublish_overHttp_keepTheDocumentsOfEveryRevision() throws Exception {
+        String v2Sections = "[{\"id\":\"v2\"}]";
+        String v2Translations = "{\"de\":{\"k\":\"zwei\"}}";
+        JsonNode v1 = adminPost(sendRaw(post(ADMIN_PAGES), documentsBody(SECTIONS, TRANSLATIONS), 201).path("data"),
+                "publish", 200).path("data");
+        long v1Revision = v1.path("publishedRevisionId").asLong();
+
+        JsonNode d2 = sendRaw(put(ADMIN_PAGES + "/" + id(v1) + "/draft"),
+                "{\"expectedVersion\":" + v1.path("version").asLong() + ",\"slug\":\"about\",\"title\":\"v2\",\"content\":"
+                        + v2Sections + ",\"translationsSnapshot\":" + v2Translations + "}", 200).path("data");
+        JsonNode v2 = adminPost(d2, "publish", 200).path("data");
+
+        JsonNode restored = send(admin(post(ADMIN_PAGES + "/" + id(v2) + "/revisions/" + v1Revision + "/restore"),
+                Map.of("expectedVersion", v2.path("version").asLong())), 200).path("data");
+
+        assertEquals(objectMapper.readTree(SECTIONS), restored.path("draft").path("content"));
+        assertEquals(objectMapper.readTree(TRANSLATIONS), restored.path("draft").path("translationsSnapshot"));
+        assertEquals(objectMapper.readTree(v2Sections), restored.path("published").path("content"));
+        assertEquals(objectMapper.readTree(v2Translations), restored.path("published").path("translationsSnapshot"));
+        assertEquals(objectMapper.readTree(v2Sections), send(get("/api/pages/about"), 200).path("data").path("content"),
+                "the public page shows the published revision, not the restored draft");
+
+        JsonNode unpublished = adminPost(restored, "unpublish", 200).path("data");
+        send(get("/api/pages/about"), 404);
+        JsonNode history = send(admin(get(ADMIN_PAGES + "/" + id(unpublished) + "/revisions")), 200).path("data");
+        assertEquals(3, history.size());
+        assertEquals(objectMapper.readTree(SECTIONS), history.get(0).path("content")); // the restored copy
+        assertEquals(objectMapper.readTree(v2Sections), history.get(1).path("content"));
+        assertEquals(objectMapper.readTree(SECTIONS), history.get(2).path("content")); // v1 as it was published
+        assertEquals(objectMapper.readTree(TRANSLATIONS), history.get(2).path("translationsSnapshot"));
+    }
+
+    @Test
+    void invalidDocuments_return400_withAControlledMessage_andWriteNothing() throws Exception {
+        String head = "{\"slug\":\"about\",\"title\":\"About\"";
+        List<String> invalidBodies = List.of(
+                head + ",\"content\":{}}",                                   // content is not an array
+                head + ",\"content\":\"[]\"}",                               // ... JSON text inside a string
+                head + ",\"content\":1}",
+                head + ",\"translationsSnapshot\":[]}",                      // translations are not an object
+                head + ",\"translationsSnapshot\":\"{}\"}",
+                head + ",\"content\":[{\"id\":\"a\",\"id\":\"b\"}]}",        // duplicate key inside a section
+                head + ",\"translationsSnapshot\":{\"de\":{},\"de\":{}}}",   // duplicate language
+                head + ",\"title\":\"Again\"}",                              // duplicate key at the top level
+                head + ",\"content\":[\"a\\u0000b\"]}",                      // U+0000: jsonb cannot store it
+                head + ",\"content\":[1e999]}",                              // a number that overflows
+                head + ",\"content\":[]} trailing",                          // anything after the document
+                head + ",\"content\":[}",                                    // syntax error
+                head + ",\"content\":[\"" + "x".repeat(PageService.MAX_JSON_LENGTH) + "\"]}", // over the size limit
+                "{broken", "not json", "[]", "\"text\"", "null", "");
+
+        for (String body : invalidBodies) {
+            String label = body.length() > 80 ? body.substring(0, 80) + "..." : body;
+            JsonNode error = sendRaw(post(ADMIN_PAGES), body, 400);
+
+            assertFalse(error.path("success").asBoolean(), label);
+            assertFalse(error.path("message").asText().isBlank(), "a message, for " + label);
+            assertNoInternals(error.toString(), label);
+        }
+        assertEquals(0, pageCount(), "nothing may have been written");
+
+        // The body is JSON or it is not accepted at all.
+        mockMvc.perform(admin(post(ADMIN_PAGES)).contentType(MediaType.TEXT_PLAIN).content("[]"))
+                .andExpect(status().isUnsupportedMediaType());
+    }
+
+    @Test
+    void anInvalidDraft_onAnExistingPage_changesNothing() throws Exception {
+        JsonNode page = create("about", "About", "[{\"id\":\"keep\"}]");
+        String put = ADMIN_PAGES + "/" + id(page) + "/draft";
+        String prefix = "{\"expectedVersion\":" + page.path("version").asLong() + ",\"slug\":\"about\",\"title\":\"T\"";
+
+        for (String body : List.of(prefix + ",\"content\":{}}", prefix + ",\"content\":[{\"a\":1,\"a\":2}]}",
+                prefix + ",\"translationsSnapshot\":\"x\"}", prefix + ",\"content\":[}")) {
+            assertNoInternals(sendRaw(put(put), body, 400).toString(), body);
+        }
+
+        JsonNode unchanged = send(admin(get(ADMIN_PAGES + "/" + id(page))), 200).path("data");
+        assertEquals(page.path("version").asLong(), unchanged.path("version").asLong());
+        assertEquals(objectMapper.readTree("[{\"id\":\"keep\"}]"), unchanged.path("draft").path("content"));
+        assertEquals("About", unchanged.path("draft").path("title").asText());
+    }
+
+    @Test
+    void versionOnlyEndpoints_answerAnUnreadableBodyWithAControlledMessage() throws Exception {
+        JsonNode page = create("about", "About", "[]");
+        String publish = ADMIN_PAGES + "/" + id(page) + "/publish";
+
+        for (String body : List.of("{broken", "not json", "[1]", "")) {
+            JsonNode error = sendRaw(post(publish), body, 400);
+
+            assertFalse(error.path("success").asBoolean(), body);
+            assertNoInternals(error.toString(), body);
+        }
+        assertEquals("DRAFT", send(admin(get(ADMIN_PAGES + "/" + id(page))), 200).path("data").path("state").asText());
+    }
+
+    @Test
+    void anUnexpectedDatabaseError_isAGenericServerError_withoutDatabaseDetails() throws Exception {
+        // A constraint the service knows nothing about, so the insert fails in the database like a real bug would.
+        jdbc.execute("ALTER TABLE page_revisions ADD CONSTRAINT zz_error_probe CHECK (title <> 'db-error-probe')");
+        try {
+            String body = mockMvc.perform(admin(post(ADMIN_PAGES), pageBody("probe", "db-error-probe", false, "[]")))
+                    .andExpect(status().isInternalServerError())
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+            JsonNode error = objectMapper.readTree(body);
+            assertFalse(error.path("success").asBoolean());
+            assertEquals("Ein interner Fehler ist aufgetreten.", error.path("message").asText());
+            for (String internal : List.of("zz_error_probe", "page_revisions", "violates", "constraint", "Failing row",
+                    "ERROR", "SQL", "Postgre", "Hibernate")) {
+                assertFalse(body.contains(internal), "the response must not contain '" + internal + "': " + body);
+            }
+            assertEquals(0, pageCount(), "the failed request is rolled back completely");
+        } finally {
+            jdbc.execute("ALTER TABLE page_revisions DROP CONSTRAINT zz_error_probe");
+        }
+    }
+
+    /** Nothing of the parser, the persistence layer or the database may reach the client. */
+    private static void assertNoInternals(String response, String label) {
+        for (String internal : List.of("tools.jackson", "com.fasterxml", "java.lang", "de.creativespace", "at [Source",
+                "Exception", "page_revisions", "jsonb", "violates", "ERROR:", "SQL")) {
+            assertFalse(response.contains(internal), "'" + internal + "' leaked for " + label + ": " + response);
+        }
     }
 
     @Test
@@ -387,8 +544,14 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
 
     private JsonNode send(MockHttpServletRequestBuilder request, int expectedStatus) throws Exception {
         String body = mockMvc.perform(request).andExpect(status().is(expectedStatus))
-                .andReturn().getResponse().getContentAsString();
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         return objectMapper.readTree(body);
+    }
+
+    /** Sends {@code rawBody} as it is (no serialising through a Map), for bodies that are not valid JSON on purpose. */
+    private JsonNode sendRaw(MockHttpServletRequestBuilder request, String rawBody, int expectedStatus) throws Exception {
+        return send(admin(request).contentType(MediaType.APPLICATION_JSON).content(rawBody.getBytes(StandardCharsets.UTF_8)),
+                expectedStatus);
     }
 
     private MockHttpServletRequestBuilder admin(MockHttpServletRequestBuilder request) {
@@ -399,14 +562,15 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
         return admin(request).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body));
     }
 
-    private Map<String, Object> pageBody(String slug, String title, boolean home, String content) {
-        return Map.of("slug", slug, "title", title, "home", home, "content", content);
+    /** {@code content} is JSON text; it goes into the body as a nested array, which is what the API takes. */
+    private Map<String, Object> pageBody(String slug, String title, boolean home, String content) throws Exception {
+        return Map.of("slug", slug, "title", title, "home", home, "content", objectMapper.readTree(content));
     }
 
     /** A draft-save body carrying the version of {@code page}. */
-    private Map<String, Object> draftBody(JsonNode page, String slug, String title, String content) {
+    private Map<String, Object> draftBody(JsonNode page, String slug, String title, String content) throws Exception {
         return Map.of("expectedVersion", page.path("version").asLong(), "slug", slug, "title", title,
-                "home", false, "content", content);
+                "home", false, "content", objectMapper.readTree(content));
     }
 
     /** Creates a page and returns its {@code data} node. */

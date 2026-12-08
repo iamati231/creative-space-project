@@ -12,6 +12,18 @@
 --     database guarantee, while historical revisions carry no unique constraint on slug.
 --   * The CHECK constraints make impossible pointer combinations unrepresentable.
 --
+-- The documents of a revision are JSONB, not TEXT:
+--   * content is the page's ordered list of sections, so it must be a JSON array
+--     (page_revisions_content_is_array); the order of the array elements is preserved.
+--   * translations_snapshot is NULL or a JSON object keyed by language
+--     (page_revisions_translations_is_object); JSON null is not a valid snapshot.
+--   * jsonb normalises what it stores: whitespace, the order of object keys and the spelling of
+--     numbers (1e2 is stored as 100) are not preserved, and for duplicate object keys only the last
+--     survives. A revision is therefore semantically, not byte-for-byte, what was saved. The
+--     service rejects duplicate keys and U+0000 (which jsonb cannot store) before they get here.
+--   * No GIN index: nothing queries inside these documents. Add one together with the first query
+--     that needs it.
+--
 -- State, derived from the two pointers (see PageService):
 --   published NULL,     draft non-NULL  -> DRAFT (never published, or unpublished with a draft)
 --   published non-NULL, draft = pub     -> PUBLISHED
@@ -44,10 +56,14 @@ CREATE TABLE page_revisions (
     slug                  TEXT      NOT NULL,
     title                 TEXT      NOT NULL,
     is_home               BOOLEAN   NOT NULL DEFAULT FALSE,
-    content               TEXT      NOT NULL DEFAULT '[]',
-    translations_snapshot TEXT,
+    content               JSONB     NOT NULL DEFAULT '[]'::jsonb,
+    translations_snapshot JSONB,
     created_at            TIMESTAMP NOT NULL DEFAULT NOW(),
-    CONSTRAINT page_revisions_page_uniq UNIQUE (id, page_id)
+    CONSTRAINT page_revisions_page_uniq UNIQUE (id, page_id),
+    CONSTRAINT page_revisions_content_is_array
+        CHECK (jsonb_typeof(content) = 'array'),
+    CONSTRAINT page_revisions_translations_is_object
+        CHECK (translations_snapshot IS NULL OR jsonb_typeof(translations_snapshot) = 'object')
 );
 
 CREATE INDEX idx_page_revisions_page_id ON page_revisions (page_id, id DESC);

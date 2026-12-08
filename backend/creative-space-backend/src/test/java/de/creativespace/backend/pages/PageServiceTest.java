@@ -17,8 +17,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.NullNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -27,6 +33,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import static de.creativespace.backend.pages.PageTestJson.assertJsonEquals;
+import static de.creativespace.backend.pages.PageTestJson.json;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -81,12 +90,12 @@ class PageServiceTest extends AbstractIntegrationTest {
         PageView created = create("about");
 
         PageView saved = pageService.saveDraft(created.id(), created.version(),
-                new PageDraft("about", "New title", false, "[{\"type\":\"text\"}]", "{\"de\":{}}"));
+                new PageDraft("about", "New title", false, json("[{\"type\":\"text\"}]"), json("{\"de\":{}}")));
 
         assertEquals(created.draftRevisionId(), saved.draftRevisionId());
         assertEquals("New title", saved.draft().title());
-        assertEquals("[{\"type\":\"text\"}]", saved.draft().content());
-        assertEquals("{\"de\":{}}", saved.draft().translationsSnapshot());
+        assertJsonEquals(json("[{\"type\":\"text\"}]"), saved.draft().content());
+        assertJsonEquals(json("{\"de\":{}}"), saved.draft().translationsSnapshot());
         assertEquals(1, revisionCount(saved.id()));
         assertTrue(saved.version() > created.version());
     }
@@ -157,13 +166,13 @@ class PageServiceTest extends AbstractIntegrationTest {
         PageView published = publish(create("about"));
 
         PageView withDraft = pageService.saveDraft(published.id(), published.version(),
-                new PageDraft("about", "Draft title", false, "[\"draft\"]", null));
+                new PageDraft("about", "Draft title", false, json("[\"draft\"]"), null));
 
         assertEquals(PageState.PUBLISHED_WITH_DRAFT, withDraft.state());
         assertNotEquals(withDraft.draftRevisionId(), withDraft.publishedRevisionId());
         assertEquals(published.publishedRevisionId(), withDraft.publishedRevisionId());
         assertEquals("Title about", withDraft.published().title());
-        assertEquals("[]", withDraft.published().content());
+        assertJsonEquals(json("[]"), withDraft.published().content());
         assertEquals(2, revisionCount(withDraft.id()));
 
         PageView edited = pageService.saveDraft(withDraft.id(), withDraft.version(), titled("about", "Edited again"));
@@ -381,12 +390,12 @@ class PageServiceTest extends AbstractIntegrationTest {
     void getPublicPage_neverLeaksTheDraft() {
         PageView published = publish(create("about"));
         pageService.saveDraft(published.id(), published.version(),
-                new PageDraft("about", "Secret draft", false, "[\"secret\"]", "{\"secret\":true}"));
+                new PageDraft("about", "Secret draft", false, json("[\"secret\"]"), json("{\"secret\":true}")));
 
         PublicPageView visible = pageService.getPublicPage("about");
 
         assertEquals("Title about", visible.title());
-        assertEquals("[]", visible.content());
+        assertJsonEquals(json("[]"), visible.content());
         assertNull(visible.translations());
     }
 
@@ -432,19 +441,16 @@ class PageServiceTest extends AbstractIntegrationTest {
     @Test
     void invalidInput_isRejectedBeforeAnythingIsWritten() {
         List<PageDraft> invalid = new ArrayList<>(List.of(
-                new PageDraft(null, "T", false, "[]", null),
-                new PageDraft("", "T", false, "[]", null),
-                new PageDraft("Has Caps", "T", false, "[]", null),
-                new PageDraft("under_score", "T", false, "[]", null),
-                new PageDraft("-leading", "T", false, "[]", null),
-                new PageDraft("double--dash", "T", false, "[]", null),
-                new PageDraft("a".repeat(PageService.MAX_SLUG_LENGTH + 1), "T", false, "[]", null),
-                new PageDraft("ok", " ", false, "[]", null),
-                new PageDraft("ok", null, false, "[]", null),
-                new PageDraft("ok", "t".repeat(PageService.MAX_TITLE_LENGTH + 1), false, "[]", null),
-                new PageDraft("ok", "T", false, "{not json", null),
-                new PageDraft("ok", "T", false, "[1] trailing", null),
-                new PageDraft("ok", "T", false, "[]", "{broken")));
+                new PageDraft(null, "T", false, empty(), null),
+                new PageDraft("", "T", false, empty(), null),
+                new PageDraft("Has Caps", "T", false, empty(), null),
+                new PageDraft("under_score", "T", false, empty(), null),
+                new PageDraft("-leading", "T", false, empty(), null),
+                new PageDraft("double--dash", "T", false, empty(), null),
+                new PageDraft("a".repeat(PageService.MAX_SLUG_LENGTH + 1), "T", false, empty(), null),
+                new PageDraft("ok", " ", false, empty(), null),
+                new PageDraft("ok", null, false, empty(), null),
+                new PageDraft("ok", "t".repeat(PageService.MAX_TITLE_LENGTH + 1), false, empty(), null)));
         invalid.add(null);
 
         for (PageDraft draft : invalid) {
@@ -464,11 +470,16 @@ class PageServiceTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void blankContent_defaultsToAnEmptyBlockList() {
-        PageView created = pageService.createPage(new PageDraft("about", "T", false, " ", null));
+    void absentAndJsonNullDocuments_becomeAnEmptySectionList_andSqlNullTranslations() {
+        for (PageDraft draft : List.of(new PageDraft("a", "T", false, null, null),
+                new PageDraft("b", "T", false, NullNode.instance, NullNode.instance))) {
+            PageView created = pageService.createPage(draft);
 
-        assertEquals("[]", created.draft().content());
-        assertNull(created.draft().translationsSnapshot());
+            assertJsonEquals(json("[]"), created.draft().content());
+            assertNull(created.draft().translationsSnapshot());
+            assertNull(jdbc.queryForObject("SELECT translations_snapshot FROM page_revisions WHERE id = ?",
+                    String.class, created.draftRevisionId()), "SQL NULL, not the JSON value null");
+        }
     }
 
     // ── Database guarantees (bypassing the service on purpose) ────────────────
@@ -592,14 +603,332 @@ class PageServiceTest extends AbstractIntegrationTest {
         assertEquals(1, revisionCount(page.id()));
     }
 
+    @Test
+    void concurrentDraftSaveAndPublish_withTheSameExpectedVersion_exactlyOneWins_andNoDocumentIsMixed() throws Exception {
+        PageView page = pageService.createPage(
+                new PageDraft("race", "Original", false, json("[{\"id\":\"original\"}]"), json("{\"de\":{\"k\":\"original\"}}")));
+
+        List<Object> outcomes = runConcurrently(
+                () -> publishOutcome(page),
+                () -> {
+                    try {
+                        pageService.saveDraft(page.id(), page.version(), new PageDraft("race", "Edited", false,
+                                json("[{\"id\":\"edited\"}]"), json("{\"de\":{\"k\":\"edited\"}}")));
+                        return "ok";
+                    } catch (PageConflictException e) {
+                        return e;
+                    }
+                });
+
+        assertEquals(1, outcomes.stream().filter("ok"::equals).count(), "outcomes: " + outcomes);
+        assertEquals(1, outcomes.stream().filter(o -> o instanceof PageConflictException).count(), "outcomes: " + outcomes);
+        PageView after = pageService.get(page.id());
+        assertEquals(1, revisionCount(page.id()));
+        if (after.state() == PageState.PUBLISHED) {
+            // The publish won: what went live is the original, and the lost save left no trace in it.
+            assertJsonEquals(json("[{\"id\":\"original\"}]"), after.published().content());
+            assertJsonEquals(json("{\"de\":{\"k\":\"original\"}}"), after.published().translationsSnapshot());
+        } else {
+            // The save won: nothing is published, and the draft holds the edit, whole.
+            assertEquals(PageState.DRAFT, after.state());
+            assertNull(after.published());
+            assertJsonEquals(json("[{\"id\":\"edited\"}]"), after.draft().content());
+            assertJsonEquals(json("{\"de\":{\"k\":\"edited\"}}"), after.draft().translationsSnapshot());
+        }
+    }
+
+    // ── JSONB documents ───────────────────────────────────────────────────────
+
+    @Test
+    void database_storesTheDocumentsAsJsonb_withTheDocumentedConstraints() {
+        for (String column : List.of("content", "translations_snapshot")) {
+            assertEquals("jsonb", jdbc.queryForObject("SELECT data_type FROM information_schema.columns "
+                    + "WHERE table_name = 'page_revisions' AND column_name = ?", String.class, column), column);
+        }
+        assertEquals("NO", columnNullable("content"));
+        assertEquals("YES", columnNullable("translations_snapshot"));
+        assertTrue(jdbc.queryForObject("SELECT column_default FROM information_schema.columns "
+                + "WHERE table_name = 'page_revisions' AND column_name = 'content'", String.class)
+                .contains("'[]'::jsonb"), "content defaults to an empty array");
+
+        assertTrue(constraintNames("page_revisions", "c")
+                .containsAll(List.of("page_revisions_content_is_array", "page_revisions_translations_is_object")));
+        // What V11 already guaranteed is still there.
+        assertTrue(constraintNames("page_revisions", "u").contains("page_revisions_page_uniq"));
+        assertTrue(constraintNames("pages", "f").containsAll(List.of("pages_draft_fk", "pages_pub_fk")));
+        assertTrue(constraintNames("pages", "c").containsAll(List.of("pages_published_requires_draft",
+                "pages_active_slug_iff_published", "pages_home_requires_published")));
+        assertEquals(List.of("pages_active_home_idx", "pages_active_slug_idx"), jdbc.queryForList(
+                "SELECT indexname FROM pg_indexes WHERE tablename = 'pages' AND indexname LIKE 'pages_active_%' "
+                        + "ORDER BY indexname", String.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM pg_indexes WHERE tablename IN ('pages', 'page_revisions') "
+                + "AND indexdef ILIKE '% USING gin %'", Integer.class), "no GIN index until a query needs one");
+    }
+
+    @Test
+    void database_rejectsContentThatIsNotAnArray() {
+        PageView page = create("about");
+
+        // "[]" in quotes is a JSON string: what a document that was serialised twice looks like.
+        for (String notAnArray : List.of("{}", "{\"sections\":[]}", "\"[]\"", "1", "true", "null")) {
+            assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                    "UPDATE page_revisions SET content = ?::jsonb WHERE id = ?", notAnArray, page.draftRevisionId()),
+                    notAnArray);
+        }
+        assertThrows(DataIntegrityViolationException.class,
+                () -> jdbc.update("UPDATE page_revisions SET content = NULL WHERE id = ?", page.draftRevisionId()));
+        assertEquals(1, jdbc.update("UPDATE page_revisions SET content = '[1, \"two\", null, [], {}]'::jsonb WHERE id = ?",
+                page.draftRevisionId()), "any array is fine; what is inside is the section schema's business");
+    }
+
+    @Test
+    void database_rejectsATranslationsSnapshotThatIsNotAnObject() {
+        PageView page = create("about");
+
+        for (String notAnObject : List.of("[]", "[{\"de\":{}}]", "\"{}\"", "1", "false", "null")) {
+            assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                    "UPDATE page_revisions SET translations_snapshot = ?::jsonb WHERE id = ?",
+                    notAnObject, page.draftRevisionId()), notAnObject);
+        }
+        assertEquals(1, jdbc.update("UPDATE page_revisions SET translations_snapshot = '{}'::jsonb WHERE id = ?",
+                page.draftRevisionId()));
+        assertEquals(1, jdbc.update("UPDATE page_revisions SET translations_snapshot = NULL WHERE id = ?",
+                page.draftRevisionId()), "SQL NULL means no snapshot");
+    }
+
+    @Test
+    void documents_roundTripThroughJsonb_withNestedSectionsAndAllThreeLanguages() {
+        PageView saved = pageService.createPage(
+                new PageDraft("about", "About", false, richContent(), richTranslations()));
+
+        PageView read = pageService.get(saved.id()); // a new transaction: loaded from the database, not cached
+
+        assertJsonEquals(richContent(), read.draft().content());
+        assertJsonEquals(richTranslations(), read.draft().translationsSnapshot());
+        // In the database they are real documents, not JSON text inside a JSON string.
+        assertEquals("array", jdbc.queryForObject("SELECT jsonb_typeof(content) FROM page_revisions WHERE id = ?",
+                String.class, saved.draftRevisionId()));
+        assertEquals("object", jdbc.queryForObject(
+                "SELECT jsonb_typeof(translations_snapshot) FROM page_revisions WHERE id = ?", String.class,
+                saved.draftRevisionId()));
+        assertEquals("İstanbul'da güzel bir gün: şğıİ", jdbc.queryForObject(
+                "SELECT content -> 0 -> 'props' ->> 'subtitle' FROM page_revisions WHERE id = ?", String.class,
+                saved.draftRevisionId()));
+        assertEquals("İletişime geçin", jdbc.queryForObject(
+                "SELECT translations_snapshot -> 'tr' ->> 'cta' FROM page_revisions WHERE id = ?", String.class,
+                saved.draftRevisionId()));
+    }
+
+    @Test
+    void documents_comeBackSemanticallyEqual_notByteIdentical() {
+        String saved = "[ {\"zeta\": 1,   \"alpha\": [3, 1, 2]},\n  1e2, 1.50 ]";
+
+        PageView created = pageService.createPage(new PageDraft("about", "About", false, json(saved), null));
+
+        String stored = jdbc.queryForObject("SELECT content::text FROM page_revisions WHERE id = ?", String.class,
+                created.draftRevisionId());
+        assertNotEquals(saved, stored, "jsonb does not keep whitespace, key order or number spelling");
+        JsonNode read = pageService.get(created.id()).draft().content();
+        assertJsonEquals(json(saved), read);
+        assertEquals("[3,1,2]", read.get(0).get("alpha").toString(), "array order is part of the document");
+    }
+
+    @Test
+    void sectionOrder_isPreservedThroughSavePublishAndRestore() {
+        List<String> descending = new ArrayList<>();
+        for (int i = 20; i >= 1; i--) {
+            descending.add("section-" + i); // not alphabetical, not by length: nothing the database could sort it back into
+        }
+        PageView v1 = publish(pageService.createPage(new PageDraft("about", "v1", false, sections(descending), null)));
+        assertEquals(descending, sectionIds(pageService.get(v1.id()).published().content()));
+
+        List<String> reversed = new ArrayList<>(descending);
+        Collections.reverse(reversed);
+        PageView d2 = pageService.saveDraft(v1.id(), v1.version(), new PageDraft("about", "v2", false, sections(reversed), null));
+        assertEquals(reversed, sectionIds(d2.draft().content()));
+        assertEquals(descending, sectionIds(d2.published().content()), "the published order is untouched by the draft");
+
+        PageView restored = pageService.restore(d2.id(), v1.publishedRevisionId(), d2.version());
+        assertEquals(descending, sectionIds(restored.draft().content()));
+        assertEquals(descending, sectionIds(pageService.getPublicPage("about").content()));
+    }
+
+    @Test
+    void publishUnpublishRestore_keepEveryRevisionsDocumentsIntact() {
+        PageView v1 = publish(pageService.createPage(new PageDraft("about", "v1", false, richContent(), richTranslations())));
+        JsonNode v2Content = json("[{\"id\":\"only\",\"type\":\"text\"}]");
+        JsonNode v2Translations = json("{\"de\":{\"a\":\"b\"}}");
+        PageView d2 = pageService.saveDraft(v1.id(), v1.version(), new PageDraft("about", "v2", false, v2Content, v2Translations));
+        PageView v2 = pageService.publish(d2.id(), d2.version());
+
+        PageView restored = pageService.restore(v2.id(), v1.publishedRevisionId(), v2.version());
+
+        assertJsonEquals(richContent(), restored.draft().content());
+        assertJsonEquals(richTranslations(), restored.draft().translationsSnapshot());
+        assertJsonEquals(v2Content, restored.published().content());
+        assertJsonEquals(v2Translations, restored.published().translationsSnapshot());
+
+        PageView unpublished = pageService.unpublish(restored.id(), restored.version());
+        List<RevisionView> history = pageService.revisions(unpublished.id()); // newest first
+        assertEquals(3, history.size());
+        assertJsonEquals(richContent(), history.get(0).content());       // the restored copy
+        assertJsonEquals(richTranslations(), history.get(0).translationsSnapshot());
+        assertJsonEquals(v2Content, history.get(1).content());           // v2
+        assertJsonEquals(v2Translations, history.get(1).translationsSnapshot());
+        assertJsonEquals(richContent(), history.get(2).content());       // v1, as it was published
+        assertJsonEquals(richTranslations(), history.get(2).translationsSnapshot());
+    }
+
+    @Test
+    void aPublishedRevision_isNeverMutatedLater() {
+        PageView published = publish(pageService.createPage(
+                new PageDraft("about", "Live", false, richContent(), richTranslations())));
+        String before = revisionDocuments(published.publishedRevisionId());
+
+        PageView draft = pageService.saveDraft(published.id(), published.version(),
+                new PageDraft("about", "Next", false, json("[{\"id\":\"next\"}]"), json("{\"de\":{}}")));
+        draft = pageService.saveDraft(draft.id(), draft.version(), new PageDraft("about", "Next again", false, json("[1]"), null));
+        draft = pageService.restore(draft.id(), published.publishedRevisionId(), draft.version());
+        draft = pageService.saveDraft(draft.id(), draft.version(), titled("about", "And again"));
+        PageView discarded = pageService.discardDraft(draft.id(), draft.version());
+        PageView republished = publish(pageService.saveDraft(discarded.id(), discarded.version(), titled("about", "Final")));
+        pageService.unpublish(republished.id(), republished.version());
+
+        assertEquals(before, revisionDocuments(published.publishedRevisionId()),
+                "the documents of a revision that was published are the same rows as when it was published");
+        assertEquals("Live", jdbc.queryForObject("SELECT title FROM page_revisions WHERE id = ?", String.class,
+                published.publishedRevisionId()));
+    }
+
+    @Test
+    void draftAndPublishedDocuments_areStrictlyIsolated_inBothDirections() {
+        JsonNode liveContent = json("[{\"id\":\"live\"}]");
+        JsonNode liveTranslations = json("{\"de\":{\"k\":\"live\"}}");
+        JsonNode draftContent = json("[{\"id\":\"draft\"}]");
+        JsonNode draftTranslations = json("{\"de\":{\"k\":\"draft\"}}");
+        PageView published = publish(pageService.createPage(new PageDraft("about", "Live", false, liveContent, liveTranslations)));
+
+        PageView withDraft = pageService.saveDraft(published.id(), published.version(),
+                new PageDraft("about", "Draft", false, draftContent, draftTranslations));
+
+        assertJsonEquals(liveContent, withDraft.published().content());
+        assertJsonEquals(liveTranslations, withDraft.published().translationsSnapshot());
+        assertJsonEquals(draftContent, withDraft.draft().content());
+        assertJsonEquals(draftTranslations, withDraft.draft().translationsSnapshot());
+        PublicPageView visible = pageService.getPublicPage("about");
+        assertJsonEquals(liveContent, visible.content());
+        assertJsonEquals(liveTranslations, visible.translations());
+
+        // And editing the draft once more reaches neither the published revision nor what the public sees.
+        PageView edited = pageService.saveDraft(withDraft.id(), withDraft.version(),
+                new PageDraft("about", "Draft 2", false, json("[{\"id\":\"draft-2\"}]"), null));
+        assertJsonEquals(liveContent, edited.published().content());
+        assertJsonEquals(liveContent, pageService.getPublicPage("about").content());
+        assertJsonEquals(liveTranslations, pageService.getPublicPage("about").translations());
+    }
+
+    @Test
+    void invalidDocuments_areRejectedBeforeAnythingIsWritten() {
+        ObjectNode withNulInName = JsonNodeFactory.instance.objectNode();
+        withNulInName.put("a\0b", 1);
+        List<PageDraft> invalid = List.of(
+                // content must be an array ...
+                documents(json("{}"), null), documents(json("{\"sections\":[]}"), null),
+                documents(json("\"[]\""), null), documents(json("1"), null), documents(json("true"), null),
+                // ... and translationsSnapshot an object
+                documents(empty(), json("[]")), documents(empty(), json("\"{}\"")), documents(empty(), json("1")),
+                documents(empty(), json("false")),
+                // what jsonb cannot store: U+0000 in a string or a property name, and a number that is no number
+                documents(json("[\"a\\u0000b\"]"), null),
+                documents(JsonNodeFactory.instance.arrayNode().add(withNulInName), null),
+                documents(empty(), json("{\"de\":{\"k\":\"x\\u0000\"}}")),
+                documents(JsonNodeFactory.instance.arrayNode().add(Double.POSITIVE_INFINITY), null),
+                // over the size limit
+                documents(JsonNodeFactory.instance.arrayNode().add("x".repeat(PageService.MAX_JSON_LENGTH)), null),
+                documents(empty(), JsonNodeFactory.instance.objectNode().put("de", "x".repeat(PageService.MAX_JSON_LENGTH))));
+
+        for (int i = 0; i < invalid.size(); i++) {
+            PageDraft draft = invalid.get(i);
+            assertThrows(PageValidationException.class, () -> pageService.createPage(draft), "invalid draft #" + i);
+        }
+        assertEquals(0, pageCount());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM page_revisions", Integer.class));
+    }
+
+    @Test
+    void documents_atExactlyTheSizeLimit_areStored() {
+        ArrayNode atLimit = JsonNodeFactory.instance.arrayNode().add("x".repeat(PageService.MAX_JSON_LENGTH - 4));
+        assertEquals(PageService.MAX_JSON_LENGTH, atLimit.toString().length(), "[\"...\"] is the string plus four characters");
+
+        PageView created = assertDoesNotThrow(
+                () -> pageService.createPage(new PageDraft("big", "Big", false, atLimit, null)));
+
+        assertJsonEquals(atLimit, pageService.get(created.id()).draft().content());
+    }
+
+    private static PageDraft documents(JsonNode content, JsonNode translations) {
+        return new PageDraft("ok", "T", false, content, translations);
+    }
+
+    private static JsonNode richContent() {
+        return json("""
+                [
+                  {"id":"hero","type":"hero","props":{"title":"Größe & Maß – Büro","subtitle":"İstanbul'da güzel bir gün: şğıİ",
+                    "emoji":"🎨","count":0,"neg":-1,"ratio":1.5,"big":12345678901,"on":true,"off":false,"nothing":null,
+                    "tags":["a","b",["nested",{"deep":[1,2,3]}]]}},
+                  {"id":"text","type":"text","props":{"html":"<p class=\\"x\\">quote \\" backslash \\\\ newline \\n</p>"}},
+                  {"id":"cta","type":"cta","props":{}}
+                ]""");
+    }
+
+    private static JsonNode richTranslations() {
+        return json("""
+                {"de":{"hero.title":"Willkommen – schön, dass Sie da sind","cta":"Jetzt anfragen"},
+                 "en":{"hero.title":"Welcome – glad you're here","cta":"Get in touch"},
+                 "tr":{"hero.title":"Hoş geldiniz – burada olmanız güzel","cta":"İletişime geçin"}}""");
+    }
+
+    private static ArrayNode sections(List<String> ids) {
+        ArrayNode sections = JsonNodeFactory.instance.arrayNode();
+        ids.forEach(id -> sections.addObject().put("id", id));
+        return sections;
+    }
+
+    private static List<String> sectionIds(JsonNode content) {
+        List<String> ids = new ArrayList<>();
+        content.values().forEach(section -> ids.add(section.get("id").stringValue()));
+        return ids;
+    }
+
+    private String columnNullable(String column) {
+        return jdbc.queryForObject("SELECT is_nullable FROM information_schema.columns "
+                + "WHERE table_name = 'page_revisions' AND column_name = ?", String.class, column);
+    }
+
+    private List<String> constraintNames(String table, String type) {
+        return jdbc.queryForList("SELECT conname FROM pg_constraint WHERE conrelid = to_regclass(?) AND contype::text = ?",
+                String.class, table, type);
+    }
+
+    /** The stored text of both documents of a revision, as the database canonicalised it. */
+    private String revisionDocuments(Long revisionId) {
+        return jdbc.queryForObject("SELECT content::text || ' | ' || COALESCE(translations_snapshot::text, 'NULL') "
+                + "FROM page_revisions WHERE id = ?", String.class, revisionId);
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
+    /** A fresh empty section list each time: nodes are mutable, so drafts never share one. */
+    private static JsonNode empty() {
+        return json("[]");
+    }
+
     private static PageDraft draft(String slug) {
-        return new PageDraft(slug, "Title " + slug, false, "[]", null);
+        return new PageDraft(slug, "Title " + slug, false, empty(), null);
     }
 
     private static PageDraft titled(String slug, String title) {
-        return new PageDraft(slug, title, false, "[]", null);
+        return new PageDraft(slug, title, false, empty(), null);
     }
 
     private PageView create(String slug) {
@@ -607,7 +936,7 @@ class PageServiceTest extends AbstractIntegrationTest {
     }
 
     private PageView createHome(String slug) {
-        return pageService.createPage(new PageDraft(slug, "Title " + slug, true, "[]", null));
+        return pageService.createPage(new PageDraft(slug, "Title " + slug, true, empty(), null));
     }
 
     private PageView publish(PageView page) {
