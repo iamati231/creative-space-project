@@ -5,6 +5,12 @@ import { useSettings } from '../context/SettingsContext';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+// Shared id/aria-invalid/aria-describedby wiring so every field (including ones with no
+// validation today, like subject) follows the same pattern instead of being hand-copied.
+function fieldProps(id: string, error?: string) {
+  return { id, 'aria-invalid': Boolean(error), 'aria-describedby': error ? `${id}-error` : undefined };
+}
+
 type ContactProps = { uploadsEnabled?: boolean };
 
 const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
@@ -146,48 +152,25 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
 
               <div className="form-group">
                 <label htmlFor="contact-name">{form.namePlaceholder}</label>
-                <input
-                  id="contact-name"
-                  type="text"
-                  name="name"
-                  value={formData.name}
-                  onChange={handleChange}
-                  aria-invalid={Boolean(errors.name)}
-                  aria-describedby={errors.name ? 'contact-name-error' : undefined}
-                />
+                <input type="text" name="name" value={formData.name} onChange={handleChange} {...fieldProps('contact-name', errors.name)} />
                 {errors.name && <div className="field-error" id="contact-name-error">{errors.name}</div>}
               </div>
 
               <div className="form-group">
                 <label htmlFor="contact-email">{form.emailPlaceholder}</label>
-                <input
-                  id="contact-email"
-                  type="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  aria-invalid={Boolean(errors.email)}
-                  aria-describedby={errors.email ? 'contact-email-error' : undefined}
-                />
+                <input type="email" name="email" value={formData.email} onChange={handleChange} {...fieldProps('contact-email', errors.email)} />
                 {errors.email && <div className="field-error" id="contact-email-error">{errors.email}</div>}
               </div>
 
               <div className="form-group">
                 <label htmlFor="contact-subject">{form.subjectPlaceholder}</label>
-                <input id="contact-subject" type="text" name="subject" value={formData.subject} onChange={handleChange} />
+                <input type="text" name="subject" value={formData.subject} onChange={handleChange} {...fieldProps('contact-subject', errors.subject)} />
+                {errors.subject && <div className="field-error" id="contact-subject-error">{errors.subject}</div>}
               </div>
 
               <div className="form-group">
                 <label htmlFor="contact-message">{form.messagePlaceholder}</label>
-                <textarea
-                  id="contact-message"
-                  name="message"
-                  rows={4}
-                  value={formData.message}
-                  onChange={handleChange}
-                  aria-invalid={Boolean(errors.message)}
-                  aria-describedby={errors.message ? 'contact-message-error' : undefined}
-                />
+                <textarea name="message" rows={4} value={formData.message} onChange={handleChange} {...fieldProps('contact-message', errors.message)} />
                 {errors.message && <div className="field-error" id="contact-message-error">{errors.message}</div>}
               </div>
 

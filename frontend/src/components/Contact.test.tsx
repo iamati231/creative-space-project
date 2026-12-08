@@ -57,3 +57,10 @@ test('a validation error is wired to its field via aria-describedby', () => {
   expect(errorNode?.textContent).toMatch(/Name/i);
   expect(nameInput).toHaveAttribute('aria-invalid', 'true');
 });
+
+test('the subject field carries the same aria wiring as the validated fields', () => {
+  render(<Contact />);
+  const subjectInput = screen.getByLabelText('Betreff');
+  expect(subjectInput).toHaveAttribute('id', 'contact-subject');
+  expect(subjectInput).toHaveAttribute('aria-invalid', 'false');
+});
