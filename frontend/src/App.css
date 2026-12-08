@@ -1298,6 +1298,39 @@
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
 }
 
+/* Text inputs of the contact form (name, subject). The admin stylesheets are bundled into every page and
+   BrandingSettings.css has unscoped `.form-group input[type='text']` rules that out-rank the generic rules
+   above: name and subject rendered 40.8px tall, borderless and without a visible focus ring. These
+   higher-specificity rules keep them on the form's own look. */
+.contact-form .form-group input[type='text'] {
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--border-color);
+  font-size: 1rem;
+  margin-bottom: 0;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.contact-form .form-group input[type='text']:focus {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2); /* color-mix() fallback for older browsers */
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 20%, transparent);
+}
+
+.contact-form .form-group input[type='text'][aria-invalid='true'] {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+/* An invalid field looks the same focused or not (red border and glow win over the focus styles above),
+   so the focus ring is added back on top - otherwise keyboard focus is invisible exactly where the user
+   has to fix something. */
+.form-group input[aria-invalid='true']:focus-visible,
+.form-group textarea[aria-invalid='true']:focus-visible,
+.contact-form .form-group input[type='text'][aria-invalid='true']:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .alert {
   padding: 1rem 1.5rem;
   border-radius: 8px;
@@ -1475,6 +1508,8 @@ footer {
   background: var(--brand-bg-dark);
   color: white;
   padding: 5rem 0 2rem;
+  /* The footer is dark in light mode too, where --focus-ring is the light-mode ring (2.3:1 on it). */
+  --focus-ring: var(--focus-ring-dark);
 }
 
 .footer-content {
@@ -1724,8 +1759,23 @@ footer {
 
   .nav ul li a {
     display: block;
+    min-width: 44px; /* the list centers its items, so a short word ("Blog") was only ~31px wide */
     padding: 1rem 0;
     border-bottom: 1px solid var(--border-color);
+  }
+
+  /* Touch targets (#30): the logo link (28.8px), the language pill (38px) and the dark-mode button (28px)
+     are shorter than 44px. The pill grows; the logo text and the 52x28 toggle track keep their size and
+     position, centered inside the taller box. */
+  .logo,
+  .lang-toggle,
+  .dark-mode-toggle {
+    min-height: 44px;
+  }
+
+  .dark-mode-toggle {
+    display: flex;
+    align-items: center;
   }
 
   .hero p,
@@ -1873,5 +1923,15 @@ footer {
   }
   .header-container {
     gap: 0;
+  }
+}
+
+/* 401-500 px (e.g. a 412 px Pixel 7, a 430 px iPhone Pro Max) was not covered by the ≤400 px fix above:
+   "CreativeSpace" at 1.8 rem is 190-230 px wide depending on the font, which with the three header buttons
+   (204 px), the 16 px gap and the 2x16 px padding pushed the hamburger partly or completely out of the
+   viewport. At 1.1 rem the logo is 125-145 px and everything fits down to 401 px in each of those fonts. */
+@media (min-width: 401px) and (max-width: 500px) {
+  .logo-text-label {
+    font-size: 1.1rem;
   }
 }

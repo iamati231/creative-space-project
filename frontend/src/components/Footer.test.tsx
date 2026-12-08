@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { contrastRatio, MIN_CONTRAST_TEXT, resolvePalette } from '../utils/themePalette';
 import { TOP_THEME_TEMPLATES } from '../config/themeTemplates';
 import Footer from './Footer';
@@ -38,6 +38,13 @@ describe('Footer renders for every variant', () => {
       expect(container.textContent).toContain(CONTENT.footer.brand);
       expect(container.textContent).toContain(CONTENT.footer.copyright);
       expect(container.textContent).toContain('Kontakt');
+    });
+
+    test(`${v} gives its icon-only social links an accessible name (axe link-name)`, () => {
+      mockVariant = v;
+      render(<Footer />);
+      const link = screen.getByRole('link', { name: 'Facebook' });
+      expect(link.querySelector('i')).toHaveAttribute('aria-hidden', 'true');
     });
   });
 });

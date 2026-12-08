@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback } from 'react';
 import api from '../services/api';
 import { useContent } from '../context/ContentContext';
 import { useSettings } from '../context/SettingsContext';
+import { socialLabel } from '../utils/socialLabel';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -140,7 +141,7 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
 
             <div className="social-links">
               {socials.map((s: any, i: number) => (
-                <a key={i} href={s.href} className="social-link"><i className={s.icon}></i></a>
+                <a key={i} href={s.href} className="social-link" aria-label={socialLabel(s)}><i className={s.icon} aria-hidden="true"></i></a>
               ))}
             </div>
           </div>
@@ -182,6 +183,8 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
                     role="button"
                     tabIndex={uploadBlocked ? -1 : 0}
                     aria-labelledby="contact-upload-label"
+                    aria-describedby="contact-upload-text contact-upload-hint"
+                    aria-disabled={uploadBlocked}
                     onDragEnter={uploadBlocked ? undefined : handleDragEnter}
                     onDragLeave={uploadBlocked ? undefined : handleDragLeave}
                     onDragOver={uploadBlocked ? undefined : handleDragOver}
@@ -212,8 +215,8 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
                     />
                     <div className="dropzone-content">
                       <i className={`fas ${isDragging ? 'fa-cloud-download-alt' : 'fa-cloud-upload-alt'} dropzone-icon`}></i>
-                      <p className="dropzone-text">{uploadBlocked ? `Maximal ${maxFiles} Dateien erreicht` : (isDragging ? form.dropzoneDragging : form.dropzoneText)}</p>
-                      <span className="dropzone-hint">{uploadHint}</span>
+                      <p className="dropzone-text" id="contact-upload-text">{uploadBlocked ? `Maximal ${maxFiles} Dateien erreicht` : (isDragging ? form.dropzoneDragging : form.dropzoneText)}</p>
+                      <span className="dropzone-hint" id="contact-upload-hint">{uploadHint}</span>
                     </div>
                   </div>
 

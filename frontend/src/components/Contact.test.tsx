@@ -13,7 +13,10 @@ jest.mock('../context/ContentContext', () => ({
       heading: 'Lass uns reden',
       subtext: '',
       info: {},
-      socials: [],
+      socials: [
+        { icon: 'fab fa-linkedin-in', href: '#' },
+        { icon: 'fab fa-twitter', href: '#', label: 'Unser Blog' },
+      ],
       form: {
         namePlaceholder: 'Name',
         emailPlaceholder: 'E-Mail',
@@ -75,6 +78,46 @@ test('the upload dropzone is keyboard-operable (the real file input is display:n
   fireEvent.keyDown(dropzone, { key: 'Enter' });
   fireEvent.keyDown(dropzone, { key: ' ' });
   expect(clickSpy).toHaveBeenCalledTimes(2);
+
+  clickSpy.mockRestore();
+});
+
+const describedBy = (el: HTMLElement) =>
+  (el.getAttribute('aria-describedby') || '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent)
+    .join(' ');
+
+test('the icon-only social links have an accessible name and hide their icon from assistive technology', () => {
+  render(<Contact />);
+  const linkedin = screen.getByRole('link', { name: 'LinkedIn' });
+  expect(linkedin.querySelector('i')).toHaveAttribute('aria-hidden', 'true');
+  expect(screen.getByRole('link', { name: 'Unser Blog' })).toBeInTheDocument();
+});
+
+test('the enabled dropzone is not aria-disabled and is described by its instruction and constraints', () => {
+  render(<Contact />);
+  const dropzone = screen.getByRole('button', { name: 'Dateien' });
+  expect(dropzone).toHaveAttribute('aria-disabled', 'false');
+  expect(describedBy(dropzone)).toMatch(/max\. 10MB/);
+});
+
+test('at the file limit the dropzone is exposed as disabled: aria-disabled, out of the tab order, reason announced, inert', () => {
+  const clickSpy = jest.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+  render(<Contact />);
+  const files = Array.from({ length: 5 }, (_, i) => new File(['x'], `anhang-${i}.pdf`, { type: 'application/pdf' }));
+  fireEvent.change(document.getElementById('contact-upload') as HTMLInputElement, { target: { files } });
+
+  const dropzone = screen.getByRole('button', { name: 'Dateien' });
+  expect(dropzone).toHaveAttribute('aria-disabled', 'true');
+  expect(dropzone).toHaveAttribute('tabindex', '-1');
+  expect(describedBy(dropzone)).toMatch(/Maximal 5 Dateien erreicht/);
+  expect(document.getElementById('contact-upload')).toBeDisabled();
+
+  fireEvent.keyDown(dropzone, { key: 'Enter' });
+  fireEvent.keyDown(dropzone, { key: ' ' });
+  fireEvent.click(dropzone);
+  expect(clickSpy).not.toHaveBeenCalled();
 
   clickSpy.mockRestore();
 });
