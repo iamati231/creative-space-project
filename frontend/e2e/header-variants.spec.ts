@@ -581,9 +581,9 @@ test.describe('Visual regression', () => {
       // targets, plus anything else App.css ties to .sticky (e.g. box-shadow).
       await page.waitForTimeout(300);
 
-      await expect(header).toHaveScreenshot(`header-${variant}-${theme}-${mode}.png`, {
-        maxDiffPixelRatio: 0.02,
-      });
+      // No maxDiffPixelRatio override here - the global 0.02 in playwright.config.ts already
+      // applies and this screenshot isn't inherently more variable than any other.
+      await expect(header).toHaveScreenshot(`header-${variant}-${theme}-${mode}.png`);
     });
   }
 });
@@ -651,7 +651,11 @@ async function adminApiRequest(page: Page, method: 'GET' | 'PUT', path: string, 
 test.describe('header.variant admin round-trip', () => {
   // This test mutates a real, shared DB setting and restores it afterwards; running the
   // desktop/mobile copies concurrently would let one project's restore clobber the other's
-  // in-flight change. Serial keeps that safe regardless of the configured worker count.
+  // in-flight change. The actual cross-project safety comes from playwright.config.ts's
+  // global `workers: 1`/`fullyParallel: false` (only one test anywhere ever runs at a time) -
+  // `serial` here only orders this describe block's own tests within that one worker. If
+  // workers/fullyParallel are ever relaxed to speed up CI, this block's desktop/mobile copies
+  // could then race on the same DB row and this `serial` would NOT prevent that by itself.
   test.describe.configure({ mode: 'serial' });
   test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'E2E_ADMIN_USERNAME/E2E_ADMIN_PASSWORD not set');
 
