@@ -33,7 +33,7 @@ beforeEach(() => {
 test('shows a loading state while content is loading', () => {
   mockContent = { portfolio: { sectionTitle: 'Portfolio', slides: [] }, isLoading: true };
   render(<Portfolio />);
-  expect(screen.getByRole('status')).toHaveTextContent(/wird geladen/i);
+  expect(screen.getByText(/wird geladen/i)).toBeInTheDocument();
 });
 
 test('shows an empty state once loaded with no slides', () => {

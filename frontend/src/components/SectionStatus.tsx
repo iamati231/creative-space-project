@@ -9,7 +9,10 @@ type Props = {
 
 /**
  * Shared loading/empty state for content-driven sections (Blog, Portfolio, Services).
- * Errors are already surfaced globally by ContentContext's load-error banner.
+ * Errors are already surfaced globally by ContentContext's load-error banner, and the
+ * loading announcement is a single shared live region there too (ContentContext renders
+ * one for the whole page) - this component has no role="status" of its own, so mounting
+ * it in several sections at once doesn't trigger duplicate screen-reader announcements.
  */
 const SectionStatus: React.FC<Props> = ({
   loading,
@@ -19,7 +22,7 @@ const SectionStatus: React.FC<Props> = ({
 }) => {
   if (loading) {
     return (
-      <p className="section-status section-status--loading" role="status">
+      <p className="section-status section-status--loading">
         {loadingLabel}
       </p>
     );

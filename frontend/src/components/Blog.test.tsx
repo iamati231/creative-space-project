@@ -13,7 +13,7 @@ const renderBlog = () => render(<MemoryRouter><Blog /></MemoryRouter>);
 test('shows a loading state while content is loading', () => {
   mockContent = { blog: { sectionTitle: 'Blog', posts: [] }, isLoading: true };
   renderBlog();
-  expect(screen.getByRole('status')).toHaveTextContent(/wird geladen/i);
+  expect(screen.getByText(/wird geladen/i)).toBeInTheDocument();
 });
 
 test('shows an empty state once loaded with no posts', () => {
