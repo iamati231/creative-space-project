@@ -74,7 +74,11 @@ jobs:
 
       - name: Regenerate snapshots
         working-directory: frontend
-        run: yarn playwright test e2e/typography-regression.spec.ts e2e/header-variants.spec.ts --update-snapshots
+        # All e2e specs, not a hardcoded subset - only ones using toHaveScreenshot() ever
+        # write a baseline, and every sibling PR adding a new visual-regression spec
+        # previously had to append its own filename to this line and the git add line
+        # below, which guaranteed a merge conflict between any two such PRs.
+        run: yarn playwright test e2e/*.spec.ts --update-snapshots
         env:
           E2E_BASE_URL: http://localhost:3000
 
@@ -82,7 +86,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add frontend/e2e/typography-regression.spec.ts-snapshots/ frontend/e2e/header-variants.spec.ts-snapshots/
+          git add frontend/e2e/*.spec.ts-snapshots/
           if git diff --staged --quiet; then
             echo "No snapshot changes — baselines are already up to date."
           else
