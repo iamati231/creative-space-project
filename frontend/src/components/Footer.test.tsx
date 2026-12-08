@@ -1,6 +1,7 @@
 import React from 'react';
 import { render } from '@testing-library/react';
-import { contrastRatio, MIN_CONTRAST_TEXT } from '../utils/themePalette';
+import { contrastRatio, MIN_CONTRAST_TEXT, resolvePalette } from '../utils/themePalette';
+import { TOP_THEME_TEMPLATES } from '../config/themeTemplates';
 import Footer from './Footer';
 
 const CONTENT = {
@@ -42,14 +43,15 @@ describe('Footer renders for every variant', () => {
 });
 
 // ── Footer-link contrast (Issue #29) ───────────────────────────────────────────
-// The footer's background and link colors are fixed CSS constants (App.css), not resolved
-// per-theme like the rest of the site (see footer { background: var(--brand-bg-dark) } and
-// .footer-nav a / .footer-col-nav a { color: rgba(255,255,255,0.6) }) -
-// so unlike theme-driven colors (already covered by themePalette.test.js), these values are
-// duplicated here deliberately, not derived from a shared source: this test must catch a
-// drift between App.css and these known-good values, not just confirm App.css agrees with
-// itself. Keep these two constants in sync with App.css if either one changes.
-const FOOTER_BG = '#0f172a'; // theme.css --brand-bg-dark, used directly by `footer { background }`
+// The footer's link/heading text colors are fixed CSS constants (App.css: .footer-nav a /
+// .footer-col-nav a { color: rgba(255,255,255,0.6) }, headings solid white) - deliberately
+// theme-independent, confirmed via grep. Its background is NOT: footer { background:
+// var(--brand-bg-dark) } is set per-theme by ThemeContext (applyPaletteVars -> resolvePalette(
+// values).dark.background), so a preset with a lighter dark-mode background could leave this
+// fixed-opacity text failing contrast even though a hardcoded single background always passed.
+// Resolving each preset's real background via resolvePalette (the same function the live app
+// calls), instead of a hand-copied hex duplicated from theme.css, means this can never drift
+// out of sync with either side.
 const FOOTER_LINK_OPACITY = 0.6; // rgba(255,255,255,0.6) on footer-nav/footer-col-nav a
 
 /** rgba(255,255,255,alpha) composited over an opaque background, as hex - matches how a
@@ -65,13 +67,17 @@ function compositeWhiteOver(bgHex: string, alpha: number): string {
   return `#${toHex(mix(bgR))}${toHex(mix(bgG))}${toHex(mix(bgB))}`;
 }
 
-test('footer link text meets WCAG AA contrast (4.5:1) against the footer background', () => {
-  const effectiveLinkColor = compositeWhiteOver(FOOTER_BG, FOOTER_LINK_OPACITY);
-  const ratio = contrastRatio(effectiveLinkColor, FOOTER_BG);
-  expect(ratio).toBeGreaterThanOrEqual(MIN_CONTRAST_TEXT);
-});
+describe.each(TOP_THEME_TEMPLATES)('footer background ($id preset)', (preset) => {
+  const footerBg = resolvePalette(preset.values).dark.background;
 
-test('footer heading/brand text (solid white) meets WCAG AA contrast against the footer background', () => {
-  const ratio = contrastRatio('#ffffff', FOOTER_BG);
-  expect(ratio).toBeGreaterThanOrEqual(MIN_CONTRAST_TEXT);
+  test('footer link text meets WCAG AA contrast (4.5:1) against the footer background', () => {
+    const effectiveLinkColor = compositeWhiteOver(footerBg, FOOTER_LINK_OPACITY);
+    const ratio = contrastRatio(effectiveLinkColor, footerBg);
+    expect(ratio).toBeGreaterThanOrEqual(MIN_CONTRAST_TEXT);
+  });
+
+  test('footer heading/brand text (solid white) meets WCAG AA contrast against the footer background', () => {
+    const ratio = contrastRatio('#ffffff', footerBg);
+    expect(ratio).toBeGreaterThanOrEqual(MIN_CONTRAST_TEXT);
+  });
 });
