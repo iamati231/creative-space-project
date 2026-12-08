@@ -305,21 +305,32 @@ async function gotoWithVariant(page: Page, variant: Variant, mode: Mode, theme: 
  *  reproducible flake (confirmed live: a measured `rgb(202, 204, 208)` was exactly the ~22%
  *  interpolation point between white and navy), not a timeout to paper over. */
 async function waitForStyleToSettle(locator: Locator, property: 'color' | 'backgroundColor'): Promise<void> {
-  await locator.evaluate((el, prop) => {
+  // Polling getComputedStyle across rAF frames (the previous approach) can resolve on a
+  // transient frame where two consecutive samples of an in-flight 0.3s ease transition
+  // happen to stringify the same - more likely under the heavier/slower conditions a full
+  // suite run creates - capturing an intermediate color instead of the final one (root
+  // cause of header-variants' dark-mode theme screenshots occasionally colliding: two
+  // different themes' mid-transition frames can coincide even though their final colors
+  // differ). transitionend is the browser's own authoritative "this transition finished"
+  // signal, so it can't resolve early; the timeout is only a fallback for when no
+  // transition is in flight at all (property already at rest, prefers-reduced-motion).
+  const cssProperty = property === 'backgroundColor' ? 'background-color' : 'color';
+  await locator.evaluate((el, cssProp) => {
     return new Promise<void>((resolve) => {
-      let previous = getComputedStyle(el)[prop];
-      const check = () => {
-        const current = getComputedStyle(el)[prop];
-        if (current === previous) {
-          resolve();
-          return;
-        }
-        previous = current;
-        requestAnimationFrame(check);
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        el.removeEventListener('transitionend', onEnd);
+        resolve();
       };
-      requestAnimationFrame(check);
+      const onEnd = (e: TransitionEvent) => {
+        if (e.propertyName === cssProp) finish();
+      };
+      el.addEventListener('transitionend', onEnd);
+      setTimeout(finish, 500);
     });
-  }, property);
+  }, cssProperty);
 }
 
 async function readComputedColor(locator: Locator): Promise<string> {
