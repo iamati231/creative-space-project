@@ -1,9 +1,24 @@
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import Portfolio from './Portfolio';
 
+let mockContent: any = {
+  portfolio: {
+    sectionTitle: 'Portfolio',
+    slides: [
+      { title: 'Project Alpha', subtitle: 'Web Design', bg: '/img1.jpg', tag: 'Design' },
+      { title: '', subtitle: 'Mobile App', bg: '/img2.jpg', tag: 'Dev' },
+      { title: '', subtitle: '', bg: '/img3.jpg', tag: 'Photo' },
+    ],
+  },
+};
+
 jest.mock('../context/ContentContext', () => ({
-  useContent: () => ({
+  useContent: () => mockContent,
+}));
+
+beforeEach(() => {
+  mockContent = {
     portfolio: {
       sectionTitle: 'Portfolio',
       slides: [
@@ -12,8 +27,20 @@ jest.mock('../context/ContentContext', () => ({
         { title: '', subtitle: '', bg: '/img3.jpg', tag: 'Photo' },
       ],
     },
-  }),
-}));
+  };
+});
+
+test('shows a loading state while content is loading', () => {
+  mockContent = { portfolio: { sectionTitle: 'Portfolio', slides: [] }, isLoading: true };
+  render(<Portfolio />);
+  expect(screen.getByText(/wird geladen/i)).toBeInTheDocument();
+});
+
+test('shows an empty state once loaded with no slides', () => {
+  mockContent = { portfolio: { sectionTitle: 'Portfolio', slides: [] }, isLoading: false };
+  render(<Portfolio />);
+  expect(screen.getByText(/keine portfolio-projekte/i)).toBeInTheDocument();
+});
 
 test('each portfolio slide has a non-empty aria-label', () => {
   const { container } = render(<Portfolio />);

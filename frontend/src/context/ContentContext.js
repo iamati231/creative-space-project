@@ -89,11 +89,13 @@ const ContentContext = createContext(EMPTY_CONTENT);
 export function ContentProvider({ children }) {
   const [content, setContent] = useState(EMPTY_CONTENT);
   const [loadError, setLoadError] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const { i18n } = useTranslation();
   const currentLang = (i18n.resolvedLanguage || i18n.language || 'de').split('-')[0];
 
   useEffect(() => {
     let mounted = true;
+    setIsLoading(true);
 
     const loadContent = async () => {
       try {
@@ -134,6 +136,8 @@ export function ContentProvider({ children }) {
       } catch (error) {
         console.warn('Failed to load content from backend', error);
         if (mounted) setLoadError(true);
+      } finally {
+        if (mounted) setIsLoading(false);
       }
     };
 
@@ -145,7 +149,25 @@ export function ContentProvider({ children }) {
   }, [currentLang]);
 
   return (
-    <ContentContext.Provider value={{ ...content, loadError }}>
+    <ContentContext.Provider value={{ ...content, loadError, isLoading }}>
+      {isLoading && (
+        <p
+          role="status"
+          style={{
+            position: 'absolute',
+            width: 1,
+            height: 1,
+            padding: 0,
+            margin: -1,
+            overflow: 'hidden',
+            clip: 'rect(0,0,0,0)',
+            whiteSpace: 'nowrap',
+            border: 0,
+          }}
+        >
+          Inhalte werden geladen …
+        </p>
+      )}
       {loadError && (
         <div
           role="alert"

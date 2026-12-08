@@ -1,11 +1,16 @@
 import React from 'react';
 import { useContent } from '../context/ContentContext';
 import { useSettings } from '../context/SettingsContext';
+import { prefersReducedMotion } from '../utils/aosConfig';
+
+type FooterVariant = 'minimal' | 'multi-column' | 'large-cta';
 
 const Footer: React.FC = () => {
   const content = useContent() as any;
-  const { getFeatureEnabled } = useSettings();
+  const { getUiSetting, getFeatureEnabled } = useSettings() as any;
   const { brand, tagline, navLinks = [], socials = [], copyright } = content.footer || {};
+  const variant: FooterVariant = getUiSetting('branding', 'footer.variant', 'minimal') as FooterVariant;
+
   const visibleNavLinks = navLinks.filter((link: any) => {
     if (link.href === '#blog') return getFeatureEnabled('feature.blog.enabled', true);
     if (link.href === '#portfolio') return getFeatureEnabled('feature.portfolio.enabled', true);
@@ -14,26 +19,96 @@ const Footer: React.FC = () => {
 
   const scrollTo = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault();
-    document.querySelector(href)?.scrollIntoView({ behavior: 'smooth' });
+    document.querySelector(href)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   };
 
+  const socialLinks = (
+    <div className="social-links">
+      {socials.map((s: any, i: number) => (
+        <a key={i} href={s.href} className="social-link">
+          <i className={s.icon}></i>
+        </a>
+      ))}
+    </div>
+  );
+
+  if (variant === 'multi-column') {
+    return (
+      <footer data-footer-variant={variant}>
+        <div className="container">
+          <div className="footer-columns">
+            <div className="footer-col footer-col-brand">
+              <h3>{brand}</h3>
+              <p>{tagline}</p>
+            </div>
+
+            <nav className="footer-col footer-col-nav" aria-label="Footer-Navigation">
+              <h4>Navigation</h4>
+              {visibleNavLinks.map((link: any, i: number) => (
+                <a key={i} href={link.href} onClick={(e) => scrollTo(e, link.href)}>
+                  {link.label}
+                </a>
+              ))}
+            </nav>
+
+            <div className="footer-col footer-col-social">
+              <h4>Social Media</h4>
+              {socialLinks}
+            </div>
+          </div>
+
+          <div className="footer-bottom">
+            <p>{copyright}</p>
+          </div>
+        </div>
+      </footer>
+    );
+  }
+
+  if (variant === 'large-cta') {
+    // Reuses the footer's own existing "Kontakt" nav link - no new content field needed.
+    // shortcut: if no visible #contact link exists (removed from content, or its feature
+    // flag disabled), the banner is silently omitted and only the bottom bar renders - no
+    // fallback CTA. Upgrade if an admin needs large-cta without a #contact link.
+    const ctaLink = visibleNavLinks.find((link: any) => link.href === '#contact');
+    return (
+      <footer data-footer-variant={variant}>
+        <div className="container">
+          {ctaLink && (
+            <div className="footer-cta-banner">
+              <h3>{tagline}</h3>
+              <a
+                href={ctaLink.href}
+                className="btn btn-primary"
+                onClick={(e) => scrollTo(e, ctaLink.href)}
+              >
+                {ctaLink.label}
+              </a>
+            </div>
+          )}
+          <div className="footer-bottom footer-cta-bottom">
+            <span className="footer-cta-brand">{brand}</span>
+            {socialLinks}
+            <p>{copyright}</p>
+          </div>
+        </div>
+      </footer>
+    );
+  }
+
+  // 'minimal' (default) - this is the footer's original, pre-existing layout; kept
+  // byte-for-byte so existing installations see no visual change from adding this setting.
   return (
-    <footer>
+    <footer data-footer-variant={variant}>
       <div className="container">
         <div className="footer-content">
           <div className="footer-brand">
             <h3>{brand}</h3>
             <p>{tagline}</p>
-            <div className="social-links">
-              {socials.map((s: any, i: number) => (
-                <a key={i} href={s.href} className="social-link">
-                  <i className={s.icon}></i>
-                </a>
-              ))}
-            </div>
+            {socialLinks}
           </div>
 
-          <nav className="footer-nav">
+          <nav className="footer-nav" aria-label="Footer-Navigation">
             {visibleNavLinks.map((link: any, i: number) => (
               <a key={i} href={link.href} onClick={(e) => scrollTo(e, link.href)}>
                 {link.label}

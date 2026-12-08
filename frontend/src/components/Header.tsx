@@ -4,6 +4,7 @@ import { useContent } from '../context/ContentContext';
 import { useTheme } from '../context/ThemeContext';
 import { useTranslation } from 'react-i18next';
 import { useSettings } from '../context/SettingsContext';
+import { prefersReducedMotion } from '../utils/aosConfig';
 
 type HeaderVariant = 'classic' | 'floating' | 'minimal';
 
@@ -13,7 +14,7 @@ const Header: React.FC = () => {
   const content = useContent() as any;
   const { getLogo, colorMode, setColorMode } = useTheme() as any;
   const { i18n } = useTranslation();
-  const { getSetting, getFeatureEnabled } = useSettings() as any;
+  const { getUiSetting, getFeatureEnabled } = useSettings() as any;
   const location = useLocation();
   const navigate = useNavigate();
   const { brand, navLinks = [] } = content.header || {};
@@ -21,7 +22,11 @@ const Header: React.FC = () => {
     ? Object.fromEntries(content.blockOrder.map((b: any) => [b.id, b.enabled !== false]))
     : {};
 
-  const variant: HeaderVariant = getSetting('header.variant', 'floating') as HeaderVariant;
+  // header.variant is a BRANDING-category setting (SettingsSeeder.java) - only reachable via
+  // getUiSetting('branding', ...); getSetting() only ever sees the SYSTEM category and would
+  // silently fall back to 'floating' regardless of what the admin configured (bug: #28's own
+  // "Admin -> Speichern -> Seiten-Reload" round-trip criterion didn't actually hold before this).
+  const variant: HeaderVariant = getUiSetting('branding', 'header.variant', 'floating') as HeaderVariant;
 
   const visibleNavLinks = navLinks.filter((link: any) => {
     const sectionId = String(link.href || '').replace('#', '');
@@ -123,7 +128,7 @@ const Header: React.FC = () => {
       closeMenu();
       return;
     }
-    document.querySelector(id)?.scrollIntoView({ behavior: 'smooth' });
+    document.querySelector(id)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     closeMenu();
   };
 

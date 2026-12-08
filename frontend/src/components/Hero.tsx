@@ -1,6 +1,7 @@
 import React from 'react';
 import { FaChevronDown } from 'react-icons/fa';
 import { useContent } from '../context/ContentContext';
+import { prefersReducedMotion } from '../utils/aosConfig';
 
 const Hero: React.FC = () => {
   const content = useContent() as any;
@@ -8,7 +9,7 @@ const Hero: React.FC = () => {
 
   const handleScrollDown = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
-    document.querySelector('#about')?.scrollIntoView({ behavior: 'smooth' });
+    document.querySelector('#about')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   };
 
   return (
