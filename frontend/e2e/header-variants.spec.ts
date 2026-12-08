@@ -186,10 +186,16 @@ async function interceptJsonData(
   injectData: (data: Record<string, unknown>) => Record<string, unknown>,
   errorSink: [string | null]
 ) {
+  // Two routes (UI settings + branding) share one errorSink per gotoWithVariant call, so a
+  // violation on one must not silently overwrite one already recorded on the other.
+  const recordError = (message: string) => {
+    errorSink[0] = errorSink[0] ? `${errorSink[0]} | ${message}` : message;
+  };
+
   await page.route(matcher, async (route) => {
     const response = await route.fetch();
     if (!response.ok()) {
-      errorSink[0] = `${pathname} returned HTTP ${response.status()}`;
+      recordError(`${pathname} returned HTTP ${response.status()}`);
       await route.fulfill({ response });
       return;
     }
@@ -197,16 +203,28 @@ async function interceptJsonData(
     try {
       body = await response.json();
     } catch {
-      errorSink[0] = `${pathname} did not return valid JSON`;
+      recordError(`${pathname} did not return valid JSON`);
       await route.fulfill({ response });
       return;
     }
     if (!isApiSuccessShape(body)) {
-      errorSink[0] = `${pathname} returned an unexpected shape: ${JSON.stringify(body)}`;
+      recordError(`${pathname} returned an unexpected shape: ${JSON.stringify(body)}`);
       await route.fulfill({ response });
       return;
     }
-    await route.fulfill({ json: { ...body, data: injectData(body.data) } });
+    // injectData can throw (e.g. an unexpected data.branding shape) - caught here so that
+    // turns into the same clear errorSink failure as the checks above, not an uncaught
+    // rejection that leaves the route unfulfilled and the awaiting waitForResponse() timing
+    // out 15s later with no indication why.
+    let injected: Record<string, unknown>;
+    try {
+      injected = injectData(body.data);
+    } catch (err) {
+      recordError(`${pathname} injectData failed: ${err instanceof Error ? err.message : String(err)}`);
+      await route.fulfill({ response });
+      return;
+    }
+    await route.fulfill({ json: { ...body, data: injected } });
   });
 }
 
@@ -248,10 +266,15 @@ async function gotoWithVariant(page: Page, variant: Variant, mode: Mode, theme: 
 
   const routeError: [string | null] = [null];
 
-  await interceptJsonData(page, UI_SETTINGS_PATHNAME, isUiSettingsRequestUrl, (data) => ({
-    ...data,
-    branding: { ...(data.branding as Record<string, string>), 'header.variant': variant },
-  }), routeError);
+  await interceptJsonData(page, UI_SETTINGS_PATHNAME, isUiSettingsRequestUrl, (data) => {
+    if (typeof data.branding !== 'object' || data.branding === null) {
+      throw new Error(`data.branding missing or not an object: ${JSON.stringify(data.branding)}`);
+    }
+    return {
+      ...data,
+      branding: { ...(data.branding as Record<string, string>), 'header.variant': variant },
+    };
+  }, routeError);
 
   await interceptJsonData(page, BRANDING_PATHNAME, isBrandingRequestUrl, (data) => {
     const withoutSavedPalette = Object.fromEntries(
@@ -325,7 +348,10 @@ async function waitForStyleToSettle(locator: Locator, property: 'color' | 'backg
         resolve();
       };
       const onEnd = (e: TransitionEvent) => {
-        if (e.propertyName === cssProp) finish();
+        // transitionend bubbles: a descendant with its own same-named transition (e.g.
+        // .toggle-track's `transition: background …`, which also fires a bubbled
+        // "background-color" event) must not satisfy this element's own settle-wait.
+        if (e.target === el && e.propertyName === cssProp) finish();
       };
       el.addEventListener('transitionend', onEnd);
       setTimeout(finish, 500);
@@ -621,6 +647,10 @@ async function adminApiRequest(page: Page, method: 'GET' | 'PUT', path: string, 
 }
 
 test.describe('header.variant admin round-trip', () => {
+  // This test mutates a real, shared DB setting and restores it afterwards; running the
+  // desktop/mobile copies concurrently would let one project's restore clobber the other's
+  // in-flight change. Serial keeps that safe regardless of the configured worker count.
+  test.describe.configure({ mode: 'serial' });
   test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'E2E_ADMIN_USERNAME/E2E_ADMIN_PASSWORD not set');
 
   test('Admin-saved header.variant is reflected after a page reload', async ({ page }) => {
@@ -632,7 +662,8 @@ test.describe('header.variant admin round-trip', () => {
     const before = settings.find((s) => s.key === 'header.variant')?.value;
     expect(before, 'header.variant must be seeded (SettingsSeeder.java)').toBeTruthy();
 
-    const next = VARIANTS.find((v) => v !== before) as Variant;
+    const next = VARIANTS.find((v) => v !== before);
+    expect(next, `no variant in ${JSON.stringify(VARIANTS)} differs from seeded "${before}"`).toBeTruthy();
 
     try {
       const put = await adminApiRequest(page, 'PUT', '/api/admin/settings/header.variant', { value: next });
@@ -641,8 +672,45 @@ test.describe('header.variant admin round-trip', () => {
       await page.goto('/');
       await page.waitForSelector(`header.header[data-header-variant="${next}"]`, { timeout: 15_000 });
     } finally {
-      // Restore regardless of outcome — this mutates real, shared DB state.
-      await adminApiRequest(page, 'PUT', '/api/admin/settings/header.variant', { value: before });
+      // Restore regardless of outcome — this mutates real, shared DB state. Asserted (not
+      // just awaited) so a failed restore fails the test loudly instead of silently leaving
+      // the shared setting stuck on `next` for every test/user after this one.
+      const restore = await adminApiRequest(page, 'PUT', '/api/admin/settings/header.variant', { value: before });
+      expect(restore.ok(), `restore header.variant=${before}`).toBeTruthy();
+    }
+  });
+
+  // Issue #70: there was no admin-UI control for header.variant at all (API-only). The test
+  // above proves the API round-trip; this one proves the actual UI control added to
+  // BrandingSettings.tsx drives that same setting, so the acceptance criterion ("no raw API
+  // call needed") is backed by more than reading the component's source.
+  test('Admin can change header.variant from the Branding settings UI', async ({ page }) => {
+    await login(page);
+
+    const current = await adminApiRequest(page, 'GET', '/api/admin/settings/category/BRANDING');
+    expect(current.ok(), 'GET /api/admin/settings/category/BRANDING').toBeTruthy();
+    const settings: { key: string; value: string }[] = (await current.json()).data;
+    const before = settings.find((s) => s.key === 'header.variant')?.value;
+    expect(before, 'header.variant must be seeded (SettingsSeeder.java)').toBeTruthy();
+
+    const next = VARIANTS.find((v) => v !== before);
+    expect(next, `no variant in ${JSON.stringify(VARIANTS)} differs from seeded "${before}"`).toBeTruthy();
+
+    try {
+      await page.goto('/admin/branding');
+      await page.getByTestId(`header-variant-${next}`).click();
+      // handleSave's own success message confirms the PUT resolved before checking the DB.
+      await expect(page.getByText('Gespeichert')).toBeVisible({ timeout: 10_000 });
+
+      const after = await adminApiRequest(page, 'GET', '/api/admin/settings/category/BRANDING');
+      const afterValue = (await after.json()).data.find((s: { key: string }) => s.key === 'header.variant')?.value;
+      expect(afterValue, 'header.variant after clicking the UI control').toBe(next);
+
+      await page.goto('/');
+      await page.waitForSelector(`header.header[data-header-variant="${next}"]`, { timeout: 15_000 });
+    } finally {
+      const restore = await adminApiRequest(page, 'PUT', '/api/admin/settings/header.variant', { value: before });
+      expect(restore.ok(), `restore header.variant=${before}`).toBeTruthy();
     }
   });
 });
