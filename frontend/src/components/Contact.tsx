@@ -179,12 +179,25 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
                   <label htmlFor="contact-upload" id="contact-upload-label">{form.uploadLabel}</label>
                   <div
                     className={`dropzone ${uploadBlocked ? 'disabled' : ''} ${isDragging ? 'dragging' : ''} ${files.length > 0 ? 'has-files' : ''}`}
+                    role="button"
+                    tabIndex={uploadBlocked ? -1 : 0}
+                    aria-labelledby="contact-upload-label"
                     onDragEnter={uploadBlocked ? undefined : handleDragEnter}
                     onDragLeave={uploadBlocked ? undefined : handleDragLeave}
                     onDragOver={uploadBlocked ? undefined : handleDragOver}
                     onDrop={uploadBlocked ? undefined : handleDrop}
                     onClick={() => !uploadBlocked && fileInputRef.current?.click()}
+                    onKeyDown={(e) => {
+                      if (!uploadBlocked && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        fileInputRef.current?.click();
+                      }
+                    }}
                   >
+                    {/* The actual control is this div (role="button", keyboard-operable above) -
+                        the native input is display:none so it's unfocusable and never reached
+                        by Tab or a screen reader; its id/aria-labelledby just keep the element
+                        itself correctly labeled for the rare case something queries it directly. */}
                     <input
                       id="contact-upload"
                       ref={fileInputRef}
@@ -195,6 +208,7 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
                       onChange={(e) => addFiles(Array.from(e.target.files || []))}
                       style={{ display: 'none' }}
                       disabled={uploadBlocked}
+                      tabIndex={-1}
                     />
                     <div className="dropzone-content">
                       <i className={`fas ${isDragging ? 'fa-cloud-download-alt' : 'fa-cloud-upload-alt'} dropzone-icon`}></i>

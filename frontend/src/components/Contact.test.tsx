@@ -64,3 +64,17 @@ test('the subject field carries the same aria wiring as the validated fields', (
   expect(subjectInput).toHaveAttribute('id', 'contact-subject');
   expect(subjectInput).toHaveAttribute('aria-invalid', 'false');
 });
+
+test('the upload dropzone is keyboard-operable (the real file input is display:none, so Tab/Enter must land on the dropzone itself)', () => {
+  const clickSpy = jest.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+  render(<Contact />);
+
+  const dropzone = screen.getByRole('button', { name: 'Dateien' });
+  expect(dropzone).toHaveAttribute('tabindex', '0');
+
+  fireEvent.keyDown(dropzone, { key: 'Enter' });
+  fireEvent.keyDown(dropzone, { key: ' ' });
+  expect(clickSpy).toHaveBeenCalledTimes(2);
+
+  clickSpy.mockRestore();
+});
