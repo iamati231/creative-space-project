@@ -6,7 +6,7 @@
  * which is what exposed a leaked admin rule that made the contact form's name/subject fields 36.8px
  * tall even though the form's own CSS asks for more.
  *
- * Covered: the mobile navigation (header controls + the opened menu), the contact form including the
+ * Covered: the header controls (both projects) and the opened mobile menu, the contact form including the
  * upload dropzone and its remove-file buttons, and the social links in the contact section and footer.
  */
 import { test, expect, Locator } from '@playwright/test';
@@ -26,9 +26,22 @@ async function undersized(locator: Locator, label: string): Promise<string[]> {
 }
 
 test.describe('touch targets are at least 44x44px', () => {
-  test('mobile navigation: header controls', async ({ page, isMobile }) => {
-    test.skip(!isMobile, 'the mobile header controls only apply below 768px');
+  test('header controls: logo, language toggle, dark-mode toggle (and the menu button where the header shows it)', async ({ page, isMobile }) => {
+    // Runs in both projects: the desktop header is what tablets in landscape get, and it used to be 36px / 28px tall.
     await gotoPinned(page);
+    const header = page.locator('header');
+    const offenders = [
+      ...(await undersized(header.locator('.logo'), 'logo link')),
+      ...(await undersized(header.locator('.lang-toggle'), 'language toggle')),
+      ...(await undersized(header.locator('.dark-mode-toggle'), 'dark-mode toggle')),
+    ];
+    if (isMobile) offenders.push(...(await undersized(header.locator('.mobile-menu-btn'), 'menu button')));
+    else await expect(header.locator('.mobile-menu-btn'), 'the Floating header has no hamburger on desktop').toBeHidden();
+    expect(offenders).toEqual([]);
+  });
+
+  test('header controls in the Minimal header, whose menu button is also shown on desktop', async ({ page }) => {
+    await gotoPinned(page, '/', { headerVariant: 'minimal' });
     const header = page.locator('header');
     expect([
       ...(await undersized(header.locator('.logo'), 'logo link')),

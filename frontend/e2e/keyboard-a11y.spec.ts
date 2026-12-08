@@ -9,9 +9,9 @@
  *
  * Both Playwright projects run every test; tests that only make sense for the mobile menu skip on desktop.
  */
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Locator, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { gotoPinned, tabTo } from './support/a11y';
+import { expectFocusIndicatorOverPhoto, expectReadableText, gotoPinned, stubHeroPhoto, tabTo, tabToOverPhoto } from './support/a11y';
 
 // Reduced motion: AOS elements appear at once (axe would otherwise evaluate half-transparent
 // elements) and the header links scroll instantly instead of smoothly.
@@ -101,9 +101,44 @@ test.describe('visible keyboard focus indicators', () => {
   });
 });
 
+// The header is transparent above the fold and sits on the hero photo, which the DOM cannot describe. The hero
+// paints rgba(0,0,0,.6) over it, so any photo lies between a black and a white one: the darkest and the brightest
+// backdrop the controls can ever have. An indicator that reaches 3:1 on both is visible on every photo.
+test.describe('focus indicators over the hero photo (transparent header)', () => {
+  for (const variant of ['floating', 'minimal'] as const) {
+    for (const shade of ['white', 'black'] as const) {
+      test(`${variant} header over a ${shade} photo: every control shows a visible indicator on all four sides`, async ({ page }) => {
+        await stubHeroPhoto(page, shade);
+        await gotoPinned(page, '/', { headerVariant: variant });
+        const header = page.locator('header');
+        await expect(header, 'the header has to be the transparent one for this test').not.toHaveClass(/sticky|solid/);
+        await enterKeyboardModality(page);
+
+        const controls: [string, Locator][] = [['logo', header.locator('.logo')]];
+        const links = header.locator('nav a');
+        for (let i = 0; i < (await links.count()); i++) controls.push([`nav link ${i + 1}`, links.nth(i)]);
+        controls.push(
+          ['language toggle', header.locator('.lang-toggle')],
+          ['dark-mode toggle', header.locator('.dark-mode-toggle')],
+          ['menu button', header.locator('.mobile-menu-btn')],
+        );
+
+        let checked = 0;
+        for (const [name, control] of controls) {
+          if (!(await control.isVisible())) continue; // e.g. no hamburger in the desktop Floating header
+          await expectFocusIndicatorOverPhoto(page, control, `${variant} header, ${shade} photo, ${name}`);
+          checked += 1;
+        }
+        expect(checked, 'logo, language toggle and dark-mode toggle are always checked').toBeGreaterThanOrEqual(3);
+      });
+    }
+  }
+});
+
 test.describe('keyboard operation', () => {
   test('mobile navigation: Enter/Space open it, Tab stays inside, Escape and Enter on a link close it', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'the hamburger menu only exists below 768px');
+    await stubHeroPhoto(page, 'white'); // the brightest photo the transparent header can sit on
     await gotoPinned(page);
     const header = page.locator('header');
     const button = header.locator('.mobile-menu-btn');
@@ -111,10 +146,11 @@ test.describe('keyboard operation', () => {
     const links = nav.locator('a');
 
     // Reach the menu button with real Tab presses: logo -> language toggle -> dark-mode toggle -> menu button.
-    await tabTo(page, header.locator('.logo'), 'logo');
-    await tabTo(page, header.locator('.lang-toggle'), 'language toggle');
-    await tabTo(page, header.locator('.dark-mode-toggle'), 'dark-mode toggle');
-    await tabTo(page, button, 'menu button');
+    // The page is not scrolled, so these four sit on the transparent header over the photo.
+    await tabToOverPhoto(page, header.locator('.logo'), 'logo');
+    await tabToOverPhoto(page, header.locator('.lang-toggle'), 'language toggle');
+    await tabToOverPhoto(page, header.locator('.dark-mode-toggle'), 'dark-mode toggle');
+    await tabToOverPhoto(page, button, 'menu button');
     await expect(button).toHaveAttribute('aria-expanded', 'false');
 
     await page.keyboard.press('Enter');
@@ -274,6 +310,62 @@ test.describe('keyboard operation', () => {
     await expect(dropzone).toHaveAttribute('tabindex', '0');
     await expect(form.locator('#contact-upload')).toBeEnabled();
   });
+
+  test('upload dropzone: a file dropped on the enabled dropzone is added', async ({ page }) => {
+    await gotoPinned(page);
+    await page.locator('.contact-form .dropzone').drop({ files: pdf(1) });
+    await expect(page.locator('.file-item')).toHaveCount(1);
+    await expect(page.locator('.file-name')).toHaveText('anhang-1.pdf');
+  });
+
+  test('upload dropzone: a file dragged onto the disabled dropzone is swallowed - no navigation, no upload, no extra file', async ({ page }) => {
+    await gotoPinned(page);
+    const form = page.locator('.contact-form');
+    const dropzone = form.locator('.dropzone');
+    await fillToLimit(page);
+    await expect(dropzone).toHaveAttribute('aria-disabled', 'true');
+    await form.locator('#contact-name').fill('Erika Muster'); // what a navigation to the dropped file would destroy
+
+    // Every drag event, and whether the page cancelled it, read once the event has been fully dispatched. A
+    // cancelled drag is never handed to the browser's default: opening the dropped file in this tab.
+    await page.evaluate(() => {
+      const seen: { type: string; cancelled: boolean | null }[] = [];
+      (window as any).__dragEvents = seen;
+      for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) {
+        document.addEventListener(type, (event) => {
+          const record = { type, cancelled: null as boolean | null };
+          seen.push(record);
+          setTimeout(() => { record.cancelled = event.defaultPrevented; }, 0);
+        }, true);
+      }
+    });
+    const urlBefore = page.url();
+    const requests: string[] = [];
+    let navigations = 0;
+    let choosers = 0;
+    page.on('request', (request) => {
+      if (request.method() !== 'GET' || request.url().includes('/api/contact')) requests.push(`${request.method()} ${request.url()}`);
+    });
+    page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) navigations += 1; });
+    page.on('filechooser', () => { choosers += 1; });
+
+    // Playwright fails this call when the dragover handler does not call preventDefault(), i.e. the drop is refused.
+    await dropzone.drop({ files: { name: 'zu-viel.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') } });
+    await page.waitForTimeout(500); // an upload or a navigation would start within a few ms; there is nothing to wait for
+
+    const events = await page.evaluate(() => (window as any).__dragEvents as { type: string; cancelled: boolean | null }[]);
+    expect(events.map((e) => e.type)).toEqual(['dragenter', 'dragover', 'drop']);
+    expect(events.filter((e) => !e.cancelled).map((e) => e.type), 'drag events the page did not cancel').toEqual([]);
+
+    expect(page.url()).toBe(urlBefore);
+    expect(navigations, 'main-frame navigations').toBe(0);
+    expect(requests, 'uploads or other writes').toEqual([]);
+    expect(choosers, 'file choosers').toBe(0);
+    await expect(form.locator('#contact-name'), 'the form is untouched').toHaveValue('Erika Muster');
+    await expect(form.locator('.file-item')).toHaveCount(MAX_FILES);
+    await expect(form.locator('.file-name').filter({ hasText: 'zu-viel.pdf' })).toHaveCount(0);
+    await expect(form.locator('.alert-error'), 'the visitor is told why').toContainText(`Maximal ${MAX_FILES}`);
+  });
 });
 
 test.describe('axe-core (WCAG 2.x A/AA)', () => {
@@ -289,6 +381,24 @@ test.describe('axe-core (WCAG 2.x A/AA)', () => {
       expect(await axeViolations(page, ['header'])).toEqual([]);
     }
   });
+
+  // Regression: the white text of the transparent header also applied to the opened menu, a solid card, so
+  // its links were white on white (light mode, page not scrolled, Floating/Minimal header).
+  for (const variant of ['floating', 'minimal'] as const) {
+    test(`${variant} header: the opened menu above the fold has readable links and a visible indicator`, async ({ page, isMobile }) => {
+      test.skip(!isMobile && variant === 'floating', 'the Floating header has no hamburger on desktop');
+      await gotoPinned(page, '/', { headerVariant: variant });
+      await expect(page.locator('header')).not.toHaveClass(/sticky|solid/);
+      await page.locator('.mobile-menu-btn').click();
+      const nav = page.locator('#mobile-nav');
+      await expect(nav).toHaveClass(/active/);
+      expect(await axeViolations(page, ['#mobile-nav'])).toEqual([]);
+      const links = nav.locator('a');
+      for (let i = 0; i < (await links.count()); i++) await expectReadableText(links.nth(i), `menu link ${i + 1}`);
+      // The card is not the photo: its links keep the themed indicator (a white one would vanish on the card).
+      await tabTo(page, nav.locator('a').nth(1), 'second menu link');
+    });
+  }
 
   test('contact section with the upload dropzone enabled', async ({ page }) => {
     await gotoPinned(page);

@@ -121,3 +121,39 @@ test('at the file limit the dropzone is exposed as disabled: aria-disabled, out 
 
   clickSpy.mockRestore();
 });
+
+test('a file dropped on the enabled dropzone is added; the zone shows its dragging state in between', () => {
+  render(<Contact />);
+  const dropzone = screen.getByRole('button', { name: 'Dateien' });
+  const data = { dataTransfer: { files: [new File(['x'], 'bericht.pdf', { type: 'application/pdf' })] } };
+
+  expect(fireEvent.dragEnter(dropzone, data)).toBe(false);
+  expect(dropzone).toHaveClass('dragging');
+  expect(fireEvent.drop(dropzone, data)).toBe(false);
+  expect(dropzone).not.toHaveClass('dragging');
+  expect(screen.getByText('bericht.pdf')).toBeInTheDocument();
+});
+
+test('a file dragged onto the disabled dropzone is swallowed: every drag event is cancelled, the cursor says "not allowed", nothing is added', () => {
+  render(<Contact />);
+  const first = Array.from({ length: 5 }, (_, i) => new File(['x'], `anhang-${i}.pdf`, { type: 'application/pdf' }));
+  fireEvent.change(document.getElementById('contact-upload') as HTMLInputElement, { target: { files: first } });
+  const dropzone = screen.getByRole('button', { name: 'Dateien' });
+  expect(dropzone).toHaveAttribute('aria-disabled', 'true');
+
+  // fireEvent returns false when the event was cancelled. Left uncancelled, the browser's default for a
+  // dropped file is to open it in this tab - the visitor would lose everything typed into the form.
+  const data = { dataTransfer: { files: [new File(['x'], 'zu-viel.pdf', { type: 'application/pdf' })], dropEffect: 'copy' } };
+  expect(fireEvent.dragEnter(dropzone, data)).toBe(false);
+  expect(fireEvent.dragOver(dropzone, data)).toBe(false);
+  expect(data.dataTransfer.dropEffect).toBe('none');
+  expect(dropzone).not.toHaveClass('dragging');
+  fireEvent.dragLeave(dropzone, data); // not cancelable by definition; it must simply not throw or change state
+  expect(dropzone).not.toHaveClass('dragging');
+  // A drop that reaches the zone anyway is cancelled too and rejected with the reason.
+  expect(fireEvent.drop(dropzone, data)).toBe(false);
+
+  expect(document.querySelectorAll('.file-item')).toHaveLength(5);
+  expect(screen.queryByText('zu-viel.pdf')).toBeNull();
+  expect(screen.getByText(/Maximal 5 Dateien erlaubt/)).toBeInTheDocument();
+});

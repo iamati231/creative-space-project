@@ -42,6 +42,13 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
   const handleDragEnter = useCallback((e: React.DragEvent<HTMLDivElement>) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); }, []);
   const handleDragLeave = useCallback((e: React.DragEvent<HTMLDivElement>) => { e.preventDefault(); e.stopPropagation(); setIsDragging(false); }, []);
   const handleDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => { e.preventDefault(); e.stopPropagation(); }, []);
+  // A disabled dropzone must still swallow file drags: left alone, the browser opens the dropped file in this tab and
+  // the visitor loses everything typed into the form. "none" shows the not-allowed cursor and withdraws the drop.
+  const handleBlockedDrag = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+  }, []);
 
   const addFiles = (newFiles: File[]) => {
     if (!uploadsEnabled) {
@@ -185,10 +192,10 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
                     aria-labelledby="contact-upload-label"
                     aria-describedby="contact-upload-text contact-upload-hint"
                     aria-disabled={uploadBlocked}
-                    onDragEnter={uploadBlocked ? undefined : handleDragEnter}
-                    onDragLeave={uploadBlocked ? undefined : handleDragLeave}
-                    onDragOver={uploadBlocked ? undefined : handleDragOver}
-                    onDrop={uploadBlocked ? undefined : handleDrop}
+                    onDragEnter={uploadBlocked ? handleBlockedDrag : handleDragEnter}
+                    onDragLeave={uploadBlocked ? handleBlockedDrag : handleDragLeave}
+                    onDragOver={uploadBlocked ? handleBlockedDrag : handleDragOver}
+                    onDrop={handleDrop /* when blocked, addFiles rejects it with the reason */}
                     onClick={() => !uploadBlocked && fileInputRef.current?.click()}
                     onKeyDown={(e) => {
                       if (!uploadBlocked && (e.key === 'Enter' || e.key === ' ')) {

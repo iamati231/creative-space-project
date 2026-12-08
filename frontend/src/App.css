@@ -52,6 +52,8 @@
   align-items: center;
   gap: 0.5rem;
   flex-shrink: 0;
+  /* Touch target (#30), at every width: tablets in landscape get the desktop header. The text stays centered. */
+  min-height: 44px;
   transition: color 0.3s ease;
 }
 
@@ -134,6 +136,7 @@
 /* Language Toggle */
 .lang-toggle {
   padding: 0.5rem 1rem;
+  min-height: 44px; /* touch target (#30): the pill was 36px tall; its text stays centered */
   background: rgba(15, 23, 42, 0.08);
   color: var(--text-color);
   border: 2px solid var(--border-color);
@@ -168,6 +171,11 @@
   cursor: pointer;
   padding: 0;
   flex-shrink: 0;
+  /* Touch target (#30): the button was exactly as tall as its 52x28 track. The track keeps its size and
+     is centered in the taller button. */
+  display: flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .toggle-track {
@@ -264,6 +272,15 @@
 /* toggle thumb icons stay readable on any bg */
 .header:not(.sticky):not(.solid) .toggle-track { border: 1px solid rgba(255,255,255,0.4); }
 
+/* Keyboard focus ring over the hero photo (#30). The themed ring (--focus-ring, a mid-tone brand colour) reaches only
+   1.4:1 on the brightest and 2.7:1 on the darkest possible photo, so it all but vanishes. The hero paints
+   rgba(0,0,0,.6) over its photo, i.e. the brightest pixel behind the header is #666: a white ring keeps >= 5.7:1
+   on any photo, like the white text next to it. Not the Classic bar (solid) and not the opened menu (a solid card):
+   both keep the themed ring. */
+.header:not([data-header-variant='classic']):not(.sticky):not(.solid) :is(.logo, .lang-toggle, .dark-mode-toggle, .mobile-menu-btn, .nav:not(.active) a):focus-visible {
+  outline-color: #fff;
+}
+
 /* ==========================================
    HEADER CONTROLS (flex row: lang + dark-toggle + hamburger)
 =========================================== */
@@ -335,6 +352,18 @@
 .header[data-header-variant="minimal"]:not(.sticky):not(.solid) .logo,
 .header[data-header-variant="minimal"]:not(.sticky):not(.solid) .logo-text-label {
   color: white;
+}
+/* The opened menu is a solid card (.nav.active), not the photo: its links must not inherit the white of the
+   transparent header, or they are white on white (light mode, page not scrolled, Floating and Minimal).
+   Same specificity as the white rules above, so this has to stay below them. */
+.header:not(.sticky):not(.solid) .nav.active ul li a {
+  color: var(--text-color);
+}
+.header:not(.sticky):not(.solid) .nav.active ul li a:hover {
+  color: var(--link-color);
+}
+.header:not(.sticky):not(.solid) .nav.active ul li a::after {
+  background: linear-gradient(to right, var(--primary-color), var(--secondary-color));
 }
 /* Hide desktop nav — navigation is hamburger-only */
 .header[data-header-variant="minimal"] .nav:not(.active) {
@@ -1762,20 +1791,6 @@ footer {
     min-width: 44px; /* the list centers its items, so a short word ("Blog") was only ~31px wide */
     padding: 1rem 0;
     border-bottom: 1px solid var(--border-color);
-  }
-
-  /* Touch targets (#30): the logo link (28.8px), the language pill (38px) and the dark-mode button (28px)
-     are shorter than 44px. The pill grows; the logo text and the 52x28 toggle track keep their size and
-     position, centered inside the taller box. */
-  .logo,
-  .lang-toggle,
-  .dark-mode-toggle {
-    min-height: 44px;
-  }
-
-  .dark-mode-toggle {
-    display: flex;
-    align-items: center;
   }
 
   .hero p,
