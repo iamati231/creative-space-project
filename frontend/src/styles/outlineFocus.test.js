@@ -15,8 +15,10 @@ function findCssFiles(dir) {
   return results;
 }
 
-// Split a stylesheet into { selector, body } rules (top-level only; @media etc.
-// are captured whole with their selector-ish header, which is fine for this check).
+// Split a stylesheet into { selector, body } rules. @media/@supports etc. are
+// recursed into so their nested rules are scoped independently, instead of being
+// flattened into one body where an unrelated sibling selector's declarations
+// could be mistaken for the indicator of the rule actually being checked.
 function parseRules(css) {
   const rules = [];
   let depth = 0;
@@ -30,10 +32,13 @@ function parseRules(css) {
     } else if (ch === '}') {
       depth--;
       if (depth === 0) {
-        rules.push({
-          selector: css.slice(selectorStart, braceStart).trim(),
-          body: css.slice(braceStart + 1, i),
-        });
+        const selector = css.slice(selectorStart, braceStart).trim();
+        const body = css.slice(braceStart + 1, i);
+        if (selector.startsWith('@')) {
+          rules.push(...parseRules(body));
+        } else {
+          rules.push({ selector, body });
+        }
         selectorStart = i + 1;
       }
     }
@@ -51,8 +56,35 @@ function baseSelector(selector) {
 }
 
 function hasReplacementIndicator(body) {
-  return /border-color\s*:/i.test(body) || /box-shadow\s*:/i.test(body);
+  const border = body.match(/border-color\s*:\s*([^;]+)/i);
+  if (border && !/^transparent\b/i.test(border[1].trim())) return true;
+  const shadow = body.match(/box-shadow\s*:\s*([^;]+)/i);
+  if (shadow && !/^none\b/i.test(shadow[1].trim())) return true;
+  return false;
 }
+
+describe('parseRules/hasReplacementIndicator helpers', () => {
+  test('parseRules scopes nested @media rules independently instead of flattening them', () => {
+    const rules = parseRules('@media (max-width: 768px) { .a { outline: none; } .b { border-color: red; } }');
+    expect(rules).toEqual([
+      { selector: '.a', body: ' outline: none; ' },
+      { selector: '.b', body: ' border-color: red; ' },
+    ]);
+  });
+
+  test('hasReplacementIndicator rejects a transparent border-color and a none box-shadow', () => {
+    expect(hasReplacementIndicator('border-color: transparent;')).toBe(false);
+    expect(hasReplacementIndicator('box-shadow: none;')).toBe(false);
+    expect(hasReplacementIndicator('border-color: #ff0000;')).toBe(true);
+    expect(hasReplacementIndicator('box-shadow: 0 0 0 2px blue;')).toBe(true);
+  });
+
+  test('outline:0px is detected the same as outline:none', () => {
+    expect(/outline\s*:\s*(none|0(?:px)?)\b/i.test('outline: 0px;')).toBe(true);
+    expect(/outline\s*:\s*(none|0(?:px)?)\b/i.test('outline: none;')).toBe(true);
+    expect(/outline\s*:\s*(none|0(?:px)?)\b/i.test('outline: 0;')).toBe(true);
+  });
+});
 
 describe('outline:none always has a replacement focus indicator', () => {
   const srcDir = path.join(__dirname, '..');
@@ -69,7 +101,7 @@ describe('outline:none always has a replacement focus indicator', () => {
       const rules = parseRules(css);
 
       const violations = rules.filter((rule) => {
-        if (!/outline\s*:\s*(none|0)\b/i.test(rule.body)) return false;
+        if (!/outline\s*:\s*(none|0(?:px)?)\b/i.test(rule.body)) return false;
         if (hasReplacementIndicator(rule.body)) return false;
 
         // Look for a sibling rule (e.g. the :focus variant of the same selector)
