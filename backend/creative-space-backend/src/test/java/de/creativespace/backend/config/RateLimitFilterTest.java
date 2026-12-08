@@ -51,6 +51,16 @@ class RateLimitFilterTest {
         return request;
     }
 
+    // AcceptHeaderLocaleResolver falls back to request.getLocale() once a non-null Accept-Language
+    // header is seen - a plain mock doesn't parse headers itself, so both must be stubbed to
+    // simulate what a real servlet container would already have resolved.
+    private static HttpServletRequest requestWithLocale(String path, String ip, String acceptLanguage, java.util.Locale locale) {
+        HttpServletRequest request = requestFor(path, ip);
+        when(request.getHeader("Accept-Language")).thenReturn(acceptLanguage);
+        when(request.getLocale()).thenReturn(locale);
+        return request;
+    }
+
     private static boolean allowed(RateLimitFilter filter, HttpServletRequest request) throws Exception {
         HttpServletResponse response = mock(HttpServletResponse.class);
         when(response.getWriter()).thenReturn(new PrintWriter(new StringWriter()));
@@ -217,7 +227,7 @@ class RateLimitFilterTest {
     }
 
     @Test
-    void blockedRequest_returnsJsonErrorBody() throws Exception {
+    void blockedRequest_returnsApiResponseBodyWithRetryAfterHeader() throws Exception {
         RateLimitFilter filter = new RateLimitFilter(propertiesWith(30, 3, 5));
         String ip = "10.0.1.4";
 
@@ -234,7 +244,55 @@ class RateLimitFilterTest {
         verify(chain, never()).doFilter(blocked, response);
         verify(response).setStatus(429);
         verify(response).setContentType("application/json");
-        assertEquals("{\"error\":\"Too many requests. Please try again later.\"}", body.toString());
+        // All three categories refill on a fixed 1-minute window (see createNewBucket), so a bucket
+        // exhausted immediately after creation always has just under 60s left - rounded up to 60.
+        verify(response).setHeader("Retry-After", "60");
+        assertEquals("{\"success\":false,\"message\":\"Zu viele Anfragen. Bitte versuchen Sie es später erneut.\",\"data\":null}",
+                body.toString());
+    }
+
+    @Test
+    void blockedRequest_englishAcceptLanguage_returnsEnglishMessage() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(propertiesWith(30, 3, 5));
+        String ip = "10.0.1.8";
+
+        exhaust(filter, "/api/contact", ip, 3);
+
+        HttpServletRequest blocked = requestWithLocale("/api/contact", ip, "en", java.util.Locale.ENGLISH);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        StringWriter body = new StringWriter();
+        when(response.getWriter()).thenReturn(new PrintWriter(body));
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilterInternal(blocked, response, chain);
+
+        verify(response).setStatus(429);
+        verify(response).setContentType("application/json");
+        verify(response).setHeader("Retry-After", "60");
+        assertEquals("{\"success\":false,\"message\":\"Too many requests. Please try again later.\",\"data\":null}",
+                body.toString());
+    }
+
+    @Test
+    void blockedRequest_turkishAcceptLanguage_returnsTurkishMessage() throws Exception {
+        RateLimitFilter filter = new RateLimitFilter(propertiesWith(30, 3, 5));
+        String ip = "10.0.1.9";
+
+        exhaust(filter, "/api/contact", ip, 3);
+
+        HttpServletRequest blocked = requestWithLocale("/api/contact", ip, "tr", new java.util.Locale("tr"));
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        StringWriter body = new StringWriter();
+        when(response.getWriter()).thenReturn(new PrintWriter(body));
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilterInternal(blocked, response, chain);
+
+        verify(response).setStatus(429);
+        verify(response).setContentType("application/json");
+        verify(response).setHeader("Retry-After", "60");
+        assertEquals("{\"success\":false,\"message\":\"Çok fazla istek. Lütfen daha sonra tekrar deneyin.\",\"data\":null}",
+                body.toString());
     }
 
     @Test
