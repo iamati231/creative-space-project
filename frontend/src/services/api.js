@@ -32,7 +32,7 @@ const apiFetch = async (url, options) => {
 // gesetzt, der Retry-After-Hinweis in Sekunden (siehe RateLimitFilter).
 const rateLimitMessage = (response, body) => {
   const retryAfter = parseInt(response.headers.get('Retry-After'), 10);
-  const base = body?.message || 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.';
+  const base = body?.message ?? 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.';
   return Number.isFinite(retryAfter) && retryAfter > 0 ? `${base} (${retryAfter}s)` : base;
 };
 

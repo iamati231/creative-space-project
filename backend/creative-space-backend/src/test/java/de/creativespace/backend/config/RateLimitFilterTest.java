@@ -266,6 +266,9 @@ class RateLimitFilterTest {
 
         filter.doFilterInternal(blocked, response, chain);
 
+        verify(response).setStatus(429);
+        verify(response).setContentType("application/json");
+        verify(response).setHeader("Retry-After", "60");
         assertEquals("{\"success\":false,\"message\":\"Too many requests. Please try again later.\",\"data\":null}",
                 body.toString());
     }
@@ -285,6 +288,9 @@ class RateLimitFilterTest {
 
         filter.doFilterInternal(blocked, response, chain);
 
+        verify(response).setStatus(429);
+        verify(response).setContentType("application/json");
+        verify(response).setHeader("Retry-After", "60");
         assertEquals("{\"success\":false,\"message\":\"Çok fazla istek. Lütfen daha sonra tekrar deneyin.\",\"data\":null}",
                 body.toString());
     }
