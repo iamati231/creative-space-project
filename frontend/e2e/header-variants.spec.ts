@@ -2,29 +2,80 @@
  * Header-Variants E2E tests (Issue #28)
  *
  * Covers keyboard navigation, focus trap, Escape handling, variant-specific
- * rendering, scroll behavior, and WCAG contrast — for all 3 variants (Classic/
- * Floating/Minimal) in both color modes (light/dark), on both desktop and
- * mobile (the `desktop`/`mobile` Playwright projects in playwright.config.ts
- * already run every test here twice, once per project).
+ * rendering, scroll behavior, WCAG contrast, and visual regression — for all
+ * 3 variants (Classic/Floating/Minimal) across all 5 theme presets (classic/
+ * ocean/minimal/sunset/forest) in both color modes (light/dark), on both
+ * desktop and mobile (the `desktop`/`mobile` Playwright projects in
+ * playwright.config.ts already run every test here twice, once per project).
  *
  * Variant-specific tests inject `header.variant` via route interception on
- * /api/public/settings before navigation, so React itself sets
+ * /api/public/settings/ui before navigation, so React itself sets
  * data-header-variant from the injected value — no DOM patching, no race with
- * concurrent re-renders. Color mode is forced via localStorage (the same
- * visitor-preference key ThemeContext reads), which takes priority over any
- * seeded/admin branding default.
+ * concurrent re-renders. The theme preset is injected the same way via
+ * /api/public/branding (a separate fetch — see ThemeContext.js's loadBranding,
+ * independent of SettingsContext's settings/settings-ui calls). Color mode is
+ * forced via localStorage (the same visitor-preference key ThemeContext
+ * reads), which takes priority over any seeded/admin branding default.
+ *
+ * `header.variant` is intercepted on /api/public/settings/ui (not the flat
+ * /api/public/settings) because that's the endpoint Header.tsx actually reads
+ * it from: it's a BRANDING-category setting, only present in settings/ui's
+ * nested `data.branding`, never in /api/public/settings's SYSTEM-only flat
+ * map. Header.tsx previously read it via the wrong accessor (getSetting,
+ * which only ever sees SYSTEM) and so always silently fell back to the
+ * hardcoded 'floating' default regardless of the admin's real setting - fixed
+ * alongside this test (src/components/Header.tsx), since it's exactly what
+ * this ticket's own "header.variant round-trips: Admin -> Save -> Reload"
+ * acceptance criterion requires and the previous version of this suite's
+ * weak round-trip test (checking only that the live value is *a* valid
+ * variant) couldn't have caught.
  */
 import { test, expect, Page, Locator } from '@playwright/test';
 
+// Requires a running backend/frontend and an admin account whose credentials are supplied
+// via env vars - never hardcoded here. Same convention as theme-regression.spec.ts; see
+// .github/workflows/ci.yml for how CI provisions a dedicated, CI-only test admin.
+const ADMIN_USERNAME = process.env.E2E_ADMIN_USERNAME || '';
+const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || '';
+
 const SETTINGS_PATHNAME = '/api/public/settings';
-const isSettingsRequestUrl = (url: URL) => url.pathname === SETTINGS_PATHNAME;
+const UI_SETTINGS_PATHNAME = '/api/public/settings/ui';
+const BRANDING_PATHNAME = '/api/public/branding';
 const isSettingsResponse = (response: { url(): string }) =>
   new URL(response.url()).pathname === SETTINGS_PATHNAME;
+const isUiSettingsRequestUrl = (url: URL) => url.pathname === UI_SETTINGS_PATHNAME;
+const isUiSettingsResponse = (response: { url(): string }) =>
+  new URL(response.url()).pathname === UI_SETTINGS_PATHNAME;
+const isBrandingRequestUrl = (url: URL) => url.pathname === BRANDING_PATHNAME;
+const isBrandingResponse = (response: { url(): string }) =>
+  new URL(response.url()).pathname === BRANDING_PATHNAME;
 
 type Variant = 'classic' | 'floating' | 'minimal';
 type Mode = 'light' | 'dark';
+type Theme = 'classic' | 'ocean' | 'minimal' | 'sunset' | 'forest';
 const VARIANTS: Variant[] = ['classic', 'floating', 'minimal'];
 const MODES: Mode[] = ['light', 'dark'];
+const THEMES: Theme[] = ['classic', 'ocean', 'minimal', 'sunset', 'forest'];
+
+// Shared by the contrast and visual-regression describe blocks below so the
+// variant x theme x mode iteration shape (30 cases) is defined once, not twice.
+const ALL_VARIANT_THEME_MODE_CASES = VARIANTS.flatMap((variant) =>
+  THEMES.flatMap((theme) => MODES.map((mode) => ({ variant, theme, mode })))
+);
+
+// Per-theme/mode branding.backgroundColor(Dark) (frontend/src/config/themeTemplates.ts) -
+// resolvePalette passes these through to --brand-bg-{mode} unchanged (themePalette.ts:324,
+// 339, 366), which theme.css's [data-theme] rules expose as --bg-color. Used only to detect
+// that an injected theme has actually propagated through ThemeContext's async branding fetch
+// before reading any other style from the page - see waitForThemeSettled below for why this
+// check (rather than data-theme alone) is necessary.
+const EXPECTED_BG: Record<Theme, Record<Mode, string>> = {
+  classic: { light: '#f8fafc', dark: '#111326' },
+  ocean: { light: '#f0f7fa', dark: '#081c29' },
+  minimal: { light: '#fafafa', dark: '#101012' },
+  sunset: { light: '#faf6ef', dark: '#211710' },
+  forest: { light: '#f2f7f1', dark: '#101e17' },
+};
 
 const MIN_CONTRAST_TEXT = 4.5; // WCAG AA, normal text
 
@@ -128,22 +179,29 @@ async function gotoHome(page: Page, mode: Mode, url = '/') {
   });
 }
 
-/**
- * Navigates with a specific header variant injected into the settings API response, and
- * a specific color mode forced via localStorage. Validates the real response's HTTP status
- * and ApiResponse<Map> shape before touching it — on a contract violation the real response
- * is passed through unmodified (so the app's own error path runs, same as production would
- * see) and the violation is surfaced as a clear assertion failure, not a silent pass-through
- * or a bare timeout.
- */
-async function gotoWithVariant(page: Page, variant: Variant, mode: Mode, url = '/') {
-  await page.addInitScript((m) => window.localStorage.setItem('theme', m), mode);
+/** Intercepts one JSON API route, re-fetching the real response and handing its parsed
+ *  `data` to `injectData` for a final value to fulfill with. On any contract violation
+ *  (non-2xx, non-JSON, or not an ApiResponse<Map> shape) the real response is passed through
+ *  unmodified (so the app's own error path runs, same as production would see) and the
+ *  violation is written to `errorSink[0]` as a clear assertion failure, not a silent
+ *  pass-through or a bare timeout. */
+async function interceptJsonData(
+  page: Page,
+  pathname: string,
+  matcher: (url: URL) => boolean,
+  injectData: (data: Record<string, unknown>) => Record<string, unknown>,
+  errorSink: [string | null]
+) {
+  // Two routes (UI settings + branding) share one errorSink per gotoWithVariant call, so a
+  // violation on one must not silently overwrite one already recorded on the other.
+  const recordError = (message: string) => {
+    errorSink[0] = errorSink[0] ? `${errorSink[0]} | ${message}` : message;
+  };
 
-  let routeError: string | null = null;
-  await page.route(isSettingsRequestUrl, async (route) => {
+  await page.route(matcher, async (route) => {
     const response = await route.fetch();
     if (!response.ok()) {
-      routeError = `${SETTINGS_PATHNAME} returned HTTP ${response.status()}`;
+      recordError(`${pathname} returned HTTP ${response.status()}`);
       await route.fulfill({ response });
       return;
     }
@@ -151,25 +209,116 @@ async function gotoWithVariant(page: Page, variant: Variant, mode: Mode, url = '
     try {
       body = await response.json();
     } catch {
-      routeError = `${SETTINGS_PATHNAME} did not return valid JSON`;
+      recordError(`${pathname} did not return valid JSON`);
       await route.fulfill({ response });
       return;
     }
     if (!isApiSuccessShape(body)) {
-      routeError = `${SETTINGS_PATHNAME} returned an unexpected shape: ${JSON.stringify(body)}`;
+      recordError(`${pathname} returned an unexpected shape: ${JSON.stringify(body)}`);
       await route.fulfill({ response });
       return;
     }
-    await route.fulfill({ json: { ...body, data: { ...body.data, 'header.variant': variant } } });
+    // injectData can throw (e.g. an unexpected data.branding shape) - caught here so that
+    // turns into the same clear errorSink failure as the checks above, not an uncaught
+    // rejection that leaves the route unfulfilled and the awaiting waitForResponse() timing
+    // out 15s later with no indication why.
+    let injected: Record<string, unknown>;
+    try {
+      injected = injectData(body.data);
+    } catch (err) {
+      recordError(`${pathname} injectData failed: ${err instanceof Error ? err.message : String(err)}`);
+      await route.fulfill({ response });
+      return;
+    }
+    await route.fulfill({ json: { ...body, data: injected } });
   });
+}
 
-  await Promise.all([page.waitForResponse(isSettingsResponse, { timeout: 15_000 }), page.goto(url)]);
-  expect(routeError, 'settings API contract check before variant injection').toBeNull();
+// Every branding.* key themePalette.ts's resolvePalette reads directly (frontend/src/utils/
+// themePalette.ts) - OMITTED entirely from the injected payload below, never merely set to
+// '' (see gotoWithVariant). The real /api/public/branding response already has these as
+// concrete saved values from earlier manual admin testing (e.g. background/surfaceColor(Dark)
+// frozen at the Sunset preset's own hex values, "theme.active": "classic" notwithstanding),
+// and ThemeContext.js resolves `{...resolveActivePresetValues(brandingData), ...brandingData}`
+// - a plain object spread, where a key PRESENT in brandingData always wins over the preset,
+// even when its value is '' (overrideOrNull's "'' counts as absent" only applies once inside
+// resolvePalette's own *Dark fallback chain, not to this spread - the plain light-mode reads
+// at resolvePalette's top just normalizeHex('', FALLBACK.xxx), a hardcoded constant, never the
+// preset's own value). Only actually deleting the key lets the preset's spread-first value
+// survive. Without this, every injected theme/mode combination resolved to the SAME stale
+// saved palette regardless of `theme`, invisible to the contrast assertions below (which only
+// check ratios, not hue) but caught by the visual-regression screenshots coming out
+// byte-identical across all 5 "different" themes.
+const PALETTE_KEYS_TO_RESET = [
+  'backgroundColor', 'backgroundColorDark', 'surfaceColor', 'surfaceColorDark',
+  'textColor', 'textColorDark', 'primaryColor', 'primaryColorDark',
+  'secondaryColor', 'secondaryColorDark', 'accentColor', 'accentColorDark',
+  'linkColor', 'linkColorDark', 'ctaBackgroundColor', 'ctaBackgroundColorDark',
+  'ctaTextColor', 'ctaTextColorDark', 'focusRingColor', 'focusRingColorDark',
+].map((key) => `branding.${key}`);
+
+/**
+ * Navigates with a specific header variant and theme preset injected into the real API
+ * responses, and a specific color mode forced via localStorage. `header.variant` is a
+ * BRANDING-category setting, so it's injected into /api/public/settings/ui's nested
+ * `data.branding` (the endpoint Header.tsx actually reads it from — see the file header
+ * comment); the theme preset is injected into /api/public/branding's `data` (the separate
+ * fetch ThemeContext.js uses), replacing its theme/preset keys and resetting every palette
+ * key (see PALETTE_KEYS_TO_RESET) so the preset actually governs the resolved colors — other
+ * branding fields (logo, fonts, spacing, ...) pass through unchanged from the real response.
+ */
+async function gotoWithVariant(page: Page, variant: Variant, mode: Mode, theme: Theme = 'classic', url = '/') {
+  await page.addInitScript((m) => window.localStorage.setItem('theme', m), mode);
+
+  const routeError: [string | null] = [null];
+
+  await interceptJsonData(page, UI_SETTINGS_PATHNAME, isUiSettingsRequestUrl, (data) => {
+    if (typeof data.branding !== 'object' || data.branding === null) {
+      throw new Error(`data.branding missing or not an object: ${JSON.stringify(data.branding)}`);
+    }
+    return {
+      ...data,
+      branding: { ...(data.branding as Record<string, string>), 'header.variant': variant },
+    };
+  }, routeError);
+
+  await interceptJsonData(page, BRANDING_PATHNAME, isBrandingRequestUrl, (data) => {
+    const withoutSavedPalette = Object.fromEntries(
+      Object.entries(data).filter(([key]) => !PALETTE_KEYS_TO_RESET.includes(key))
+    );
+    return {
+      ...withoutSavedPalette,
+      'branding.theme.active': theme,
+      'branding.theme.presets': '',
+    };
+  }, routeError);
+
+  await Promise.all([
+    page.waitForResponse(isUiSettingsResponse, { timeout: 15_000 }),
+    page.waitForResponse(isBrandingResponse, { timeout: 15_000 }),
+    page.goto(url),
+  ]);
+  expect(routeError[0], 'settings/branding API contract check before variant/theme injection').toBeNull();
 
   await page.waitForSelector(`header.header[data-header-variant="${variant}"]`, { timeout: 15_000 });
   await page.waitForFunction((m) => document.documentElement.getAttribute('data-theme') === m, mode, {
     timeout: 15_000,
   });
+  // data-theme alone only proves the MODE (light/dark) effect ran (ThemeContext.js applies
+  // the stored visitor mode synchronously on mount, before the branding fetch resolves) - it
+  // says nothing about whether THIS theme's colors (from the branding fetch this function just
+  // intercepted) have propagated yet. Without this, every "theme" iteration below could
+  // silently screenshot/measure theme.css's hardcoded pre-fetch default instead of the
+  // injected preset once the async applyTheme() call lands after the mode check already
+  // passed - which is exactly what happened before this wait existed (5 themes' worth of
+  // "readable" assertions all genuinely passed, since they only check contrast ratios, not
+  // hue; the bug only became visible once the visual-regression screenshots came out
+  // byte-identical across all 5 themes for a given variant/mode).
+  await page.waitForFunction(
+    (expected) => getComputedStyle(document.documentElement).getPropertyValue('--bg-color').trim().toLowerCase() === expected,
+    EXPECTED_BG[theme][mode],
+    { timeout: 15_000 }
+  );
 }
 
 // ── DOM-read helpers — assert existence before reading, so a missing element fails the
@@ -185,21 +334,35 @@ async function gotoWithVariant(page: Page, variant: Variant, mode: Mode, url = '
  *  reproducible flake (confirmed live: a measured `rgb(202, 204, 208)` was exactly the ~22%
  *  interpolation point between white and navy), not a timeout to paper over. */
 async function waitForStyleToSettle(locator: Locator, property: 'color' | 'backgroundColor'): Promise<void> {
-  await locator.evaluate((el, prop) => {
+  // Polling getComputedStyle across rAF frames (the previous approach) can resolve on a
+  // transient frame where two consecutive samples of an in-flight 0.3s ease transition
+  // happen to stringify the same - more likely under the heavier/slower conditions a full
+  // suite run creates - capturing an intermediate color instead of the final one (root
+  // cause of header-variants' dark-mode theme screenshots occasionally colliding: two
+  // different themes' mid-transition frames can coincide even though their final colors
+  // differ). transitionend is the browser's own authoritative "this transition finished"
+  // signal, so it can't resolve early; the timeout is only a fallback for when no
+  // transition is in flight at all (property already at rest, prefers-reduced-motion).
+  const cssProperty = property === 'backgroundColor' ? 'background-color' : 'color';
+  await locator.evaluate((el, cssProp) => {
     return new Promise<void>((resolve) => {
-      let previous = getComputedStyle(el)[prop];
-      const check = () => {
-        const current = getComputedStyle(el)[prop];
-        if (current === previous) {
-          resolve();
-          return;
-        }
-        previous = current;
-        requestAnimationFrame(check);
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        el.removeEventListener('transitionend', onEnd);
+        resolve();
       };
-      requestAnimationFrame(check);
+      const onEnd = (e: TransitionEvent) => {
+        // transitionend bubbles: a descendant with its own same-named transition (e.g.
+        // .toggle-track's `transition: background …`, which also fires a bubbled
+        // "background-color" event) must not satisfy this element's own settle-wait.
+        if (e.target === el && e.propertyName === cssProp) finish();
+      };
+      el.addEventListener('transitionend', onEnd);
+      setTimeout(finish, 500);
     });
-  }, property);
+  }, cssProperty);
 }
 
 async function readComputedColor(locator: Locator): Promise<string> {
@@ -294,47 +457,50 @@ test.describe('Mobile menu keyboard', () => {
   });
 });
 
-// ── 2. Header variant × color mode: pre-scroll rendering + contrast ──────────
-test.describe('Header variant × color mode', () => {
-  for (const variant of VARIANTS) {
-    for (const mode of MODES) {
-      test(`${variant} / ${mode}: readable before and after scroll`, async ({ page }) => {
-        await gotoWithVariant(page, variant, mode);
-        const header = page.locator('header.header');
+// ── 2. Header variant × theme × color mode: pre-scroll rendering + contrast ──
+// All 5 theme presets, not just whatever happens to be active in the test DB (#28's own
+// "all 5 Themes" acceptance criterion — the previous version of this suite only cycled
+// variant × mode against one implicit theme).
+test.describe('Header variant × theme × color mode', () => {
+  for (const { variant, theme, mode } of ALL_VARIANT_THEME_MODE_CASES) {
+    test(`${variant} / ${theme} / ${mode}: readable before and after scroll`, async ({ page }) => {
+      await gotoWithVariant(page, variant, mode, theme);
+      const header = page.locator('header.header');
 
-        // ── Pre-scroll ──
-        await expect(header).not.toHaveClass(/sticky/);
-        await waitForStyleToSettle(header, 'backgroundColor');
-        const preBg = await header.evaluate((el) => getComputedStyle(el).backgroundColor);
+      // ── Pre-scroll ──
+      await expect(header).not.toHaveClass(/sticky/);
+      await waitForStyleToSettle(header, 'backgroundColor');
+      const preBg = await header.evaluate((el) => getComputedStyle(el).backgroundColor);
 
-        if (variant === 'classic') {
-          // Classic is solid from the start, themed via var(--bg-color)/var(--text-color).
-          expect(preBg, 'Classic header background before scroll').not.toBe('rgba(0, 0, 0, 0)');
-          const fg = await readPrimaryNavColor(page);
-          assertContrast(fg, preBg, `Classic/${mode} pre-scroll nav vs header bg`);
-        } else {
-          // Floating/Minimal are transparent over the Hero, whose dark scrim (App.css
-          // `.hero`: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6))) is hardcoded
-          // independent of theme — so white text here is a deliberate, theme-INDEPENDENT
-          // choice, not a blanket assumption: it must stay white in both light and dark.
-          expect(preBg, `${variant} header background before scroll`).toBe('rgba(0, 0, 0, 0)');
-          const fg = await readPrimaryNavColor(page);
-          expect(fg, `${variant}/${mode} pre-scroll nav color must stay white over the hero`).toBe(
-            'rgb(255, 255, 255)'
-          );
-        }
+      if (variant === 'classic') {
+        // Classic is solid from the start, themed via var(--bg-color)/var(--text-color).
+        expect(preBg, `Classic/${theme} header background before scroll`).not.toBe('rgba(0, 0, 0, 0)');
+        const fg = await readPrimaryNavColor(page);
+        assertContrast(fg, preBg, `Classic/${theme}/${mode} pre-scroll nav vs header bg`);
+      } else {
+        // Floating/Minimal are transparent over the Hero, whose dark scrim (App.css
+        // `.hero`: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6))) is hardcoded
+        // independent of theme — so white text here is a deliberate, theme-INDEPENDENT
+        // choice, not a blanket assumption: it must stay white in every theme and mode.
+        expect(preBg, `${variant}/${theme} header background before scroll`).toBe('rgba(0, 0, 0, 0)');
+        const fg = await readPrimaryNavColor(page);
+        expect(fg, `${variant}/${theme}/${mode} pre-scroll nav color must stay white over the hero`).toBe(
+          'rgb(255, 255, 255)'
+        );
+      }
 
-        // ── Post-scroll: every variant solidifies to the same themed background ──
-        await page.evaluate(() => window.scrollTo(0, 300));
-        await expect(header).toHaveClass(/sticky/);
-        await waitForStyleToSettle(header, 'backgroundColor');
+      // ── Post-scroll: every variant solidifies to the same themed background ──
+      await page.evaluate(() => window.scrollTo(0, 300));
+      await expect(header).toHaveClass(/sticky/);
+      await waitForStyleToSettle(header, 'backgroundColor');
 
-        const postBg = await header.evaluate((el) => getComputedStyle(el).backgroundColor);
-        expect(postBg, `${variant}/${mode} must not stay transparent once scrolled`).not.toBe('rgba(0, 0, 0, 0)');
-        const fgAfterScroll = await readPrimaryNavColor(page);
-        assertContrast(fgAfterScroll, postBg, `${variant}/${mode} post-scroll nav vs header bg`);
-      });
-    }
+      const postBg = await header.evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(postBg, `${variant}/${theme}/${mode} must not stay transparent once scrolled`).not.toBe(
+        'rgba(0, 0, 0, 0)'
+      );
+      const fgAfterScroll = await readPrimaryNavColor(page);
+      assertContrast(fgAfterScroll, postBg, `${variant}/${theme}/${mode} post-scroll nav vs header bg`);
+    });
   }
 
   test('Minimal: desktop nav is hidden; hamburger is visible', async ({ page, viewport }) => {
@@ -374,7 +540,55 @@ test.describe('No overflow at 320px', () => {
   }
 });
 
-// ── 4. Accessibility ───────────────────────────────────────────────────────────
+// ── 4. Visual regression: per variant × theme × mode, post-scroll (solid) state ──
+// Baselines generated with `yarn playwright test --update-snapshots` (project convention,
+// see typography-regression.spec.ts). Scoped to the post-scroll/sticky state only: every
+// variant converges to a solid, themed background there, making it the one state that's
+// both meaningful and comparable across all three variants; the pre-scroll transparent
+// state (Floating/Minimal over the Hero) is already covered by the contrast assertions
+// above (background === transparent, text stays white) and adding a second screenshot
+// dimension for it would double an already-large combinatorial matrix (3 variants × 5
+// themes × 2 modes = 30) for comparatively little extra signal. Element-scoped (the header
+// itself, not the full page) so an unrelated change elsewhere on the page can't produce a
+// spurious diff here.
+test.describe('Visual regression', () => {
+  // Block Google Fonts so screenshots are deterministic across CI runs (web fonts change
+  // text metrics -> reflow -> pixel diff; see typography-regression.spec.ts). Registered once
+  // per test here rather than inline per case - same effect, no need to repeat the line 30x.
+  test.beforeEach(async ({ page }) => {
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
+  });
+
+  for (const { variant, theme, mode } of ALL_VARIANT_THEME_MODE_CASES) {
+    test(`${variant} / ${theme} / ${mode}: header appearance`, async ({ page }) => {
+      await gotoWithVariant(page, variant, mode, theme);
+
+      const header = page.locator('header.header');
+
+      await page.evaluate(() => {
+        document.querySelectorAll<HTMLElement>('[data-aos]').forEach((el) => {
+          el.style.transition = 'none';
+          el.style.animation = 'none';
+          el.classList.add('aos-animate');
+        });
+        void document.body.offsetHeight;
+      });
+
+      await page.evaluate(() => window.scrollTo(0, 300));
+      await expect(header).toHaveClass(/sticky/);
+      await waitForStyleToSettle(header, 'backgroundColor');
+      // Settle the same color/background-color transition waitForStyleToSettle already
+      // targets, plus anything else App.css ties to .sticky (e.g. box-shadow).
+      await page.waitForTimeout(300);
+
+      // No maxDiffPixelRatio override here - the global 0.02 in playwright.config.ts already
+      // applies and this screenshot isn't inherently more variable than any other.
+      await expect(header).toHaveScreenshot(`header-${variant}-${theme}-${mode}.png`);
+    });
+  }
+});
+
+// ── 5. Accessibility ───────────────────────────────────────────────────────────
 test.describe('Accessibility', () => {
   test('nav landmark has a non-empty accessible name', async ({ page }) => {
     await gotoHome(page, 'light');
@@ -417,14 +631,95 @@ test.describe('Accessibility', () => {
   });
 });
 
-// ── 5. header.variant round-trips via DOM attribute (real, un-injected settings) ──
-test('data-header-variant attribute reflects the real settings API response', async ({ page }) => {
-  await gotoHome(page, 'light');
+// ── 6. header.variant round-trips: Admin → Save → Reload (Issue #28's own acceptance
+// criterion). There is no admin-UI control for header.variant anywhere in the frontend
+// (confirmed via grep - it's only ever written through the raw admin settings API), so this
+// drives that API directly, authenticated the same way the admin UI itself would be (the real
+// JWT a UI login produces, read out of localStorage - never a hardcoded/shared secret). Filed
+// the missing admin-UI control as a separate follow-up issue (#70) rather than building it
+// here, matching the project's established pattern for bigger out-of-scope findings.
+async function login(page: Page) {
+  await page.goto('/admin/login');
+  await page.getByTestId('admin-username-input').fill(ADMIN_USERNAME);
+  await page.getByTestId('admin-password-input').fill(ADMIN_PASSWORD);
+  await page.getByTestId('admin-login-submit').click();
+  await page.waitForURL('**/admin/dashboard');
+}
 
-  const header = page.locator('header.header[data-header-variant]');
-  await expect(header).toHaveCount(1);
-  const variantAttr = await header.getAttribute('data-header-variant');
-  // Seeded default is 'floating' (SettingsSeeder), but any of the three is valid here —
-  // this test only confirms the real API→React round trip, not a specific value.
-  expect(['classic', 'floating', 'minimal']).toContain(variantAttr);
+async function adminApiRequest(page: Page, method: 'GET' | 'PUT', path: string, data?: unknown) {
+  const token = await page.evaluate(() => window.localStorage.getItem('admin_token'));
+  return page.request.fetch(path, { method, headers: { Authorization: `Bearer ${token}` }, data });
+}
+
+test.describe('header.variant admin round-trip', () => {
+  // This test mutates a real, shared DB setting and restores it afterwards; running the
+  // desktop/mobile copies concurrently would let one project's restore clobber the other's
+  // in-flight change. The actual cross-project safety comes from playwright.config.ts's
+  // global `workers: 1`/`fullyParallel: false` (only one test anywhere ever runs at a time) -
+  // `serial` here only orders this describe block's own tests within that one worker. If
+  // workers/fullyParallel are ever relaxed to speed up CI, this block's desktop/mobile copies
+  // could then race on the same DB row and this `serial` would NOT prevent that by itself.
+  test.describe.configure({ mode: 'serial' });
+  test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'E2E_ADMIN_USERNAME/E2E_ADMIN_PASSWORD not set');
+
+  test('Admin-saved header.variant is reflected after a page reload', async ({ page }) => {
+    await login(page);
+
+    const current = await adminApiRequest(page, 'GET', '/api/admin/settings/category/BRANDING');
+    expect(current.ok(), 'GET /api/admin/settings/category/BRANDING').toBeTruthy();
+    const settings: { key: string; value: string }[] = (await current.json()).data;
+    const before = settings.find((s) => s.key === 'header.variant')?.value;
+    expect(before, 'header.variant must be seeded (SettingsSeeder.java)').toBeTruthy();
+
+    const next = VARIANTS.find((v) => v !== before);
+    expect(next, `no variant in ${JSON.stringify(VARIANTS)} differs from seeded "${before}"`).toBeTruthy();
+
+    try {
+      const put = await adminApiRequest(page, 'PUT', '/api/admin/settings/header.variant', { value: next });
+      expect(put.ok(), `PUT header.variant=${next}`).toBeTruthy();
+
+      await page.goto('/');
+      await page.waitForSelector(`header.header[data-header-variant="${next}"]`, { timeout: 15_000 });
+    } finally {
+      // Restore regardless of outcome — this mutates real, shared DB state. Asserted (not
+      // just awaited) so a failed restore fails the test loudly instead of silently leaving
+      // the shared setting stuck on `next` for every test/user after this one.
+      const restore = await adminApiRequest(page, 'PUT', '/api/admin/settings/header.variant', { value: before });
+      expect(restore.ok(), `restore header.variant=${before}`).toBeTruthy();
+    }
+  });
+
+  // Issue #70: there was no admin-UI control for header.variant at all (API-only). The test
+  // above proves the API round-trip; this one proves the actual UI control added to
+  // BrandingSettings.tsx drives that same setting, so the acceptance criterion ("no raw API
+  // call needed") is backed by more than reading the component's source.
+  test('Admin can change header.variant from the Branding settings UI', async ({ page }) => {
+    await login(page);
+
+    const current = await adminApiRequest(page, 'GET', '/api/admin/settings/category/BRANDING');
+    expect(current.ok(), 'GET /api/admin/settings/category/BRANDING').toBeTruthy();
+    const settings: { key: string; value: string }[] = (await current.json()).data;
+    const before = settings.find((s) => s.key === 'header.variant')?.value;
+    expect(before, 'header.variant must be seeded (SettingsSeeder.java)').toBeTruthy();
+
+    const next = VARIANTS.find((v) => v !== before);
+    expect(next, `no variant in ${JSON.stringify(VARIANTS)} differs from seeded "${before}"`).toBeTruthy();
+
+    try {
+      await page.goto('/admin/branding');
+      await page.getByTestId(`header-variant-${next}`).click();
+      // handleSave's own success message confirms the PUT resolved before checking the DB.
+      await expect(page.getByText('Gespeichert')).toBeVisible({ timeout: 10_000 });
+
+      const after = await adminApiRequest(page, 'GET', '/api/admin/settings/category/BRANDING');
+      const afterValue = (await after.json()).data.find((s: { key: string }) => s.key === 'header.variant')?.value;
+      expect(afterValue, 'header.variant after clicking the UI control').toBe(next);
+
+      await page.goto('/');
+      await page.waitForSelector(`header.header[data-header-variant="${next}"]`, { timeout: 15_000 });
+    } finally {
+      const restore = await adminApiRequest(page, 'PUT', '/api/admin/settings/header.variant', { value: before });
+      expect(restore.ok(), `restore header.variant=${before}`).toBeTruthy();
+    }
+  });
 });
