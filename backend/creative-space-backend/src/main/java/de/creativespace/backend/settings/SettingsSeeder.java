@@ -300,6 +300,10 @@ public class SettingsSeeder implements CommandLineRunner {
         // Header layout variant
         init("header.variant", "floating", "BRANDING", "Header-Variante: classic | floating | minimal");
 
+        // Footer layout variant. Default is "minimal" - the layout the footer already had
+        // before this setting existed, so existing installations see no visual change.
+        init("footer.variant", "minimal", "BRANDING", "Footer-Variante: minimal | multi-column | large-cta");
+
         // Theme-Presets
         init("branding.theme.mode", "preset", "BRANDING", "Theme-Modus: preset | custom");
         init("branding.theme.active", "classic", "BRANDING", "Aktiv gewähltes Theme-Preset");

@@ -133,13 +133,17 @@ jobs:
           E2E_ADMIN_USERNAME: e2e-ci-admin
           E2E_ADMIN_PASSWORD: e2e-ci-password-only
 
+      # continue-on-error here is scoped to the upload step only: if the artifact
+      # store is over quota, that shouldn't mask a real E2E failure (the "Run E2E
+      # suite" step above has no continue-on-error, so it still fails the job).
       - name: Upload Playwright report
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: playwright-report
           path: frontend/playwright-report/
-          retention-days: 7
+          retention-days: 3
 
       # Exit code 137 on a service below means the kernel OOM-killed it - evidence for
       # diagnosing "Target page, context or browser has been closed" E2E flakes.

@@ -299,6 +299,29 @@ function BrandingSettings() {
           </div>
         </div>
 
+        <div className="settings-section">
+          <h2><i className="fas fa-window-maximize"></i> Header-Variante</h2>
+          <p className="page-subtitle">Legt fest, wie die Navigation auf der öffentlichen Website dargestellt wird.</p>
+          <div className="dt-layout-options">
+            {[
+              { value: 'classic', label: 'Classic', icon: 'fa-window-maximize' },
+              { value: 'floating', label: 'Floating', icon: 'fa-layer-group' },
+              { value: 'minimal', label: 'Minimal', icon: 'fa-minus' },
+            ].map(opt => (
+              <button
+                key={opt.value}
+                data-testid={`header-variant-${opt.value}`}
+                className={`dt-option ${(settings['header.variant'] || 'floating') === opt.value ? 'active' : ''}`}
+                onClick={() => handleSave('header.variant', opt.value)}
+                disabled={saving}
+              >
+                <i className={`fas ${opt.icon}`}></i>
+                <span>{opt.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
         {themePresets.length > 0 && !isCustomMode && (
           <div className="settings-section">
             <div className="section-header-row">
