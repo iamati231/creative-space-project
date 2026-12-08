@@ -1660,7 +1660,7 @@ footer {
 =========================================== */
 @media (max-width: 768px) {
   .mobile-menu-btn {
-    display: block;
+    display: flex;
   }
 
   .nav {
