@@ -1,4 +1,4 @@
-import { getAosConfig } from './aosConfig';
+import { getAosConfig, prefersReducedMotion } from './aosConfig';
 
 function mockMatchMedia(matches) {
   window.matchMedia = jest.fn().mockImplementation((query) => ({
@@ -20,5 +20,14 @@ describe('getAosConfig', () => {
     const config = getAosConfig();
     expect(config.duration).toBe(800);
     expect(config.once).toBe(true);
+  });
+});
+
+describe('prefersReducedMotion', () => {
+  it('reflects the matchMedia query result', () => {
+    mockMatchMedia(true);
+    expect(prefersReducedMotion()).toBe(true);
+    mockMatchMedia(false);
+    expect(prefersReducedMotion()).toBe(false);
   });
 });

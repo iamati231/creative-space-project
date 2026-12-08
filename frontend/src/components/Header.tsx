@@ -4,6 +4,7 @@ import { useContent } from '../context/ContentContext';
 import { useTheme } from '../context/ThemeContext';
 import { useTranslation } from 'react-i18next';
 import { useSettings } from '../context/SettingsContext';
+import { prefersReducedMotion } from '../utils/aosConfig';
 
 type HeaderVariant = 'classic' | 'floating' | 'minimal';
 
@@ -123,7 +124,7 @@ const Header: React.FC = () => {
       closeMenu();
       return;
     }
-    document.querySelector(id)?.scrollIntoView({ behavior: 'smooth' });
+    document.querySelector(id)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     closeMenu();
   };
 
