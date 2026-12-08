@@ -95,6 +95,7 @@ export function ContentProvider({ children }) {
 
   useEffect(() => {
     let mounted = true;
+    setIsLoading(true);
 
     const loadContent = async () => {
       try {
