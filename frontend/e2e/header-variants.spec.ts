@@ -57,6 +57,12 @@ const VARIANTS: Variant[] = ['classic', 'floating', 'minimal'];
 const MODES: Mode[] = ['light', 'dark'];
 const THEMES: Theme[] = ['classic', 'ocean', 'minimal', 'sunset', 'forest'];
 
+// Shared by the contrast and visual-regression describe blocks below so the
+// variant x theme x mode iteration shape (30 cases) is defined once, not twice.
+const ALL_VARIANT_THEME_MODE_CASES = VARIANTS.flatMap((variant) =>
+  THEMES.flatMap((theme) => MODES.map((mode) => ({ variant, theme, mode })))
+);
+
 // Per-theme/mode branding.backgroundColor(Dark) (frontend/src/config/themeTemplates.ts) -
 // resolvePalette passes these through to --brand-bg-{mode} unchanged (themePalette.ts:324,
 // 339, 366), which theme.css's [data-theme] rules expose as --bg-color. Used only to detect
@@ -456,49 +462,45 @@ test.describe('Mobile menu keyboard', () => {
 // "all 5 Themes" acceptance criterion — the previous version of this suite only cycled
 // variant × mode against one implicit theme).
 test.describe('Header variant × theme × color mode', () => {
-  for (const variant of VARIANTS) {
-    for (const theme of THEMES) {
-      for (const mode of MODES) {
-        test(`${variant} / ${theme} / ${mode}: readable before and after scroll`, async ({ page }) => {
-          await gotoWithVariant(page, variant, mode, theme);
-          const header = page.locator('header.header');
+  for (const { variant, theme, mode } of ALL_VARIANT_THEME_MODE_CASES) {
+    test(`${variant} / ${theme} / ${mode}: readable before and after scroll`, async ({ page }) => {
+      await gotoWithVariant(page, variant, mode, theme);
+      const header = page.locator('header.header');
 
-          // ── Pre-scroll ──
-          await expect(header).not.toHaveClass(/sticky/);
-          await waitForStyleToSettle(header, 'backgroundColor');
-          const preBg = await header.evaluate((el) => getComputedStyle(el).backgroundColor);
+      // ── Pre-scroll ──
+      await expect(header).not.toHaveClass(/sticky/);
+      await waitForStyleToSettle(header, 'backgroundColor');
+      const preBg = await header.evaluate((el) => getComputedStyle(el).backgroundColor);
 
-          if (variant === 'classic') {
-            // Classic is solid from the start, themed via var(--bg-color)/var(--text-color).
-            expect(preBg, `Classic/${theme} header background before scroll`).not.toBe('rgba(0, 0, 0, 0)');
-            const fg = await readPrimaryNavColor(page);
-            assertContrast(fg, preBg, `Classic/${theme}/${mode} pre-scroll nav vs header bg`);
-          } else {
-            // Floating/Minimal are transparent over the Hero, whose dark scrim (App.css
-            // `.hero`: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6))) is hardcoded
-            // independent of theme — so white text here is a deliberate, theme-INDEPENDENT
-            // choice, not a blanket assumption: it must stay white in every theme and mode.
-            expect(preBg, `${variant}/${theme} header background before scroll`).toBe('rgba(0, 0, 0, 0)');
-            const fg = await readPrimaryNavColor(page);
-            expect(fg, `${variant}/${theme}/${mode} pre-scroll nav color must stay white over the hero`).toBe(
-              'rgb(255, 255, 255)'
-            );
-          }
-
-          // ── Post-scroll: every variant solidifies to the same themed background ──
-          await page.evaluate(() => window.scrollTo(0, 300));
-          await expect(header).toHaveClass(/sticky/);
-          await waitForStyleToSettle(header, 'backgroundColor');
-
-          const postBg = await header.evaluate((el) => getComputedStyle(el).backgroundColor);
-          expect(postBg, `${variant}/${theme}/${mode} must not stay transparent once scrolled`).not.toBe(
-            'rgba(0, 0, 0, 0)'
-          );
-          const fgAfterScroll = await readPrimaryNavColor(page);
-          assertContrast(fgAfterScroll, postBg, `${variant}/${theme}/${mode} post-scroll nav vs header bg`);
-        });
+      if (variant === 'classic') {
+        // Classic is solid from the start, themed via var(--bg-color)/var(--text-color).
+        expect(preBg, `Classic/${theme} header background before scroll`).not.toBe('rgba(0, 0, 0, 0)');
+        const fg = await readPrimaryNavColor(page);
+        assertContrast(fg, preBg, `Classic/${theme}/${mode} pre-scroll nav vs header bg`);
+      } else {
+        // Floating/Minimal are transparent over the Hero, whose dark scrim (App.css
+        // `.hero`: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6))) is hardcoded
+        // independent of theme — so white text here is a deliberate, theme-INDEPENDENT
+        // choice, not a blanket assumption: it must stay white in every theme and mode.
+        expect(preBg, `${variant}/${theme} header background before scroll`).toBe('rgba(0, 0, 0, 0)');
+        const fg = await readPrimaryNavColor(page);
+        expect(fg, `${variant}/${theme}/${mode} pre-scroll nav color must stay white over the hero`).toBe(
+          'rgb(255, 255, 255)'
+        );
       }
-    }
+
+      // ── Post-scroll: every variant solidifies to the same themed background ──
+      await page.evaluate(() => window.scrollTo(0, 300));
+      await expect(header).toHaveClass(/sticky/);
+      await waitForStyleToSettle(header, 'backgroundColor');
+
+      const postBg = await header.evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(postBg, `${variant}/${theme}/${mode} must not stay transparent once scrolled`).not.toBe(
+        'rgba(0, 0, 0, 0)'
+      );
+      const fgAfterScroll = await readPrimaryNavColor(page);
+      assertContrast(fgAfterScroll, postBg, `${variant}/${theme}/${mode} post-scroll nav vs header bg`);
+    });
   }
 
   test('Minimal: desktop nav is hidden; hamburger is visible', async ({ page, viewport }) => {
@@ -550,39 +552,39 @@ test.describe('No overflow at 320px', () => {
 // itself, not the full page) so an unrelated change elsewhere on the page can't produce a
 // spurious diff here.
 test.describe('Visual regression', () => {
-  for (const variant of VARIANTS) {
-    for (const theme of THEMES) {
-      for (const mode of MODES) {
-        test(`${variant} / ${theme} / ${mode}: header appearance`, async ({ page }) => {
-          // Block Google Fonts so screenshots are deterministic across CI runs (web fonts
-          // change text metrics -> reflow -> pixel diff; see typography-regression.spec.ts).
-          await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
-          await gotoWithVariant(page, variant, mode, theme);
+  // Block Google Fonts so screenshots are deterministic across CI runs (web fonts change
+  // text metrics -> reflow -> pixel diff; see typography-regression.spec.ts). Registered once
+  // per test here rather than inline per case - same effect, no need to repeat the line 30x.
+  test.beforeEach(async ({ page }) => {
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
+  });
 
-          const header = page.locator('header.header');
+  for (const { variant, theme, mode } of ALL_VARIANT_THEME_MODE_CASES) {
+    test(`${variant} / ${theme} / ${mode}: header appearance`, async ({ page }) => {
+      await gotoWithVariant(page, variant, mode, theme);
 
-          await page.evaluate(() => {
-            document.querySelectorAll<HTMLElement>('[data-aos]').forEach((el) => {
-              el.style.transition = 'none';
-              el.style.animation = 'none';
-              el.classList.add('aos-animate');
-            });
-            void document.body.offsetHeight;
-          });
+      const header = page.locator('header.header');
 
-          await page.evaluate(() => window.scrollTo(0, 300));
-          await expect(header).toHaveClass(/sticky/);
-          await waitForStyleToSettle(header, 'backgroundColor');
-          // Settle the same color/background-color transition waitForStyleToSettle already
-          // targets, plus anything else App.css ties to .sticky (e.g. box-shadow).
-          await page.waitForTimeout(300);
-
-          await expect(header).toHaveScreenshot(`header-${variant}-${theme}-${mode}.png`, {
-            maxDiffPixelRatio: 0.02,
-          });
+      await page.evaluate(() => {
+        document.querySelectorAll<HTMLElement>('[data-aos]').forEach((el) => {
+          el.style.transition = 'none';
+          el.style.animation = 'none';
+          el.classList.add('aos-animate');
         });
-      }
-    }
+        void document.body.offsetHeight;
+      });
+
+      await page.evaluate(() => window.scrollTo(0, 300));
+      await expect(header).toHaveClass(/sticky/);
+      await waitForStyleToSettle(header, 'backgroundColor');
+      // Settle the same color/background-color transition waitForStyleToSettle already
+      // targets, plus anything else App.css ties to .sticky (e.g. box-shadow).
+      await page.waitForTimeout(300);
+
+      await expect(header).toHaveScreenshot(`header-${variant}-${theme}-${mode}.png`, {
+        maxDiffPixelRatio: 0.02,
+      });
+    });
   }
 });
 
