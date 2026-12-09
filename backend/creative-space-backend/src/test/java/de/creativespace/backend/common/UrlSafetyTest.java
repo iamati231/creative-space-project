@@ -1,0 +1,235 @@
+package de.creativespace.backend.common;
+
+import de.creativespace.backend.common.UrlSafety.Context;
+import de.creativespace.backend.common.UrlSafety.Violation;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The rules that keep a {@code javascript:} link out of stored content (#XSS). The tables of cases are the ones in the
+ * frontend's {@code safeUrl.test.ts}: a case added there belongs here too. Two differences on purpose: an empty value
+ * is allowed here (clearing a field is an edit, the site renders nothing for it), and a malformed host such as
+ * {@code https://[::1} is only refused by the browser's own URL parser, which the frontend uses.
+ */
+class UrlSafetyTest {
+
+    // ── LINK ────────────────────────────────────────────────────────────────
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "#hero", "#", "/", "/impressum", "/api/public/assets/logo.png", "./seite", "../seite", "seite/unterseite", "?x=1",
+            "https://example.org/a?b=1&c=2#d", "http://example.org", "HTTPS://EXAMPLE.ORG/Pfad", "//cdn.example.org/x",
+            "mailto:hallo@example.org", "mailto:hallo@example.org?subject=Guten%20Tag", "tel:+4930123456", "tel:+49 30 123 456",
+            "  https://example.org/  ", "&#106;avascript:alert(1)",
+    })
+    void aLink_isAllowedForRelativeAnchorHttpHttpsMailtoTel(String value) {
+        assertEquals(java.util.Optional.empty(), UrlSafety.reasonToRefuse(value, Context.LINK), value);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "javascript:alert(1)", "JaVaScRiPt:alert(1)", "  javascript:alert(1)", "java\tscript:alert(1)", "java\nscript:alert(1)",
+            "java\rscript:alert(1)", "\0javascript:alert(1)", "\1javascript:alert(1)", "java\u200bscript:alert(1)",
+            "\u202ejavascript:alert(1)", "\u00a0javascript:alert(1)", "vbscript:msgbox(1)",
+            "data:text/html,<script>alert(1)</script>", "data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==",
+            "data:image/png;base64,iVBORw0KGgo=", "file:///etc/passwd", "blob:https://example.org/3f2a", "ftp://example.org/a",
+            "about:blank", "view-source:https://example.org", "intent://example.org#Intent;scheme=https;end",
+            "https:\\\\example.org", "/\\example.org", "http://",
+    })
+    void aLink_isRefusedForAnyOtherScheme_andForDisguisedOnes(String value) {
+        assertTrue(UrlSafety.reasonToRefuse(value, Context.LINK).isPresent(), "refused: " + value);
+    }
+
+    @Test
+    void aLink_isRefusedWhenItIsLongerThan2048Characters() {
+        assertTrue(UrlSafety.reasonToRefuse("https://example.org/" + "a".repeat(2100), Context.LINK).isPresent());
+        assertFalse(UrlSafety.reasonToRefuse("https://example.org/" + "a".repeat(2000), Context.LINK).isPresent());
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "   ", "\t\n"})
+    void anEmptyValue_isNoUrl_soClearingAFieldIsAllowed(String value) {
+        assertFalse(UrlSafety.reasonToRefuse(value, Context.LINK).isPresent());
+        assertFalse(UrlSafety.reasonToRefuse(value, Context.MEDIA).isPresent());
+    }
+
+    // ── MEDIA ───────────────────────────────────────────────────────────────
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "/api/public/assets/foto.png", "bilder/foto.png", "//cdn.example.org/foto.png", "http://example.org/foto.png",
+            "https://images.unsplash.com/photo-1?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+    })
+    void media_isAllowedForRelativeHttpHttps(String value) {
+        assertFalse(UrlSafety.reasonToRefuse(value, Context.MEDIA).isPresent(), value);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "javascript:alert(1)", "JAVASCRIPT:alert(1)", " \tjavascript:alert(1)", "data:image/png;base64,iVBORw0KGgo=",
+            "data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" onload=\"alert(1)\"/>",
+            "data:text/html,<script>alert(1)</script>", "blob:https://example.org/3f2a", "file:///C:/Windows/win.ini",
+            "mailto:hallo@example.org", "tel:+4930123456", "\0/foto.png",
+    })
+    void media_isRefusedForEverythingElse_mailtoAndTelAreLinksNotMedia(String value) {
+        assertTrue(UrlSafety.reasonToRefuse(value, Context.MEDIA).isPresent(), "refused: " + value);
+    }
+
+    @Test
+    void theReason_names_theScheme_andWhatIsAllowed() {
+        assertEquals("das Schema 'javascript:' ist hier nicht erlaubt (erlaubt: http, https, mailto, tel oder ein relativer Link)",
+                UrlSafety.reasonToRefuse("JaVaScRiPt:alert(1)", Context.LINK).orElseThrow());
+        assertEquals("das Schema 'mailto:' ist hier nicht erlaubt (erlaubt: http, https oder ein relativer Link)",
+                UrlSafety.reasonToRefuse("mailto:a@b.c", Context.MEDIA).orElseThrow());
+        assertEquals("enthält ein Steuerzeichen, einen Backslash oder ein unsichtbares Zeichen",
+                UrlSafety.reasonToRefuse("java\tscript:alert(1)", Context.LINK).orElseThrow());
+    }
+
+    // ── which fields are URLs ───────────────────────────────────────────────
+
+    @Test
+    void theFieldName_decidesWhetherAValueIsAUrl_andOfWhichKind() {
+        for (String name : List.of("href", "HREF", "ctaHref", "link", "url", "buttonLink")) {
+            assertEquals(Context.LINK, UrlSafety.contextOfField(name), name);
+        }
+        for (String name : List.of("src", "image", "heroImage", "ogImage", "bg", "poster", "thumbnail", "logo", "logoUrl", "faviconUrl", "imageUrl")) {
+            assertEquals(Context.MEDIA, UrlSafety.contextOfField(name), name);
+        }
+        for (String name : List.of("icon", "label", "title", "text", "description", "message", "author", "email", "phone", "alt", "id", "template", "draft")) {
+            assertNull(UrlSafety.contextOfField(name), name);
+        }
+    }
+
+    // ── settings, drafts, translations ──────────────────────────────────────
+
+    @Test
+    void aJsonSetting_isWalkedAndTheViolationNamesTheJsonPointer() {
+        List<Violation> v = UrlSafety.inSetting("content.hero.buttons",
+                "{\"primary\":{\"label\":\"A\",\"href\":\"javascript:alert(1)\"},\"secondary\":{\"label\":\"B\",\"href\":\"#portfolio\"}}");
+        assertEquals(1, v.size());
+        assertEquals("/primary/href", v.get(0).pointer());
+        assertEquals(Context.LINK, v.get(0).context());
+        assertEquals("javascript:alert(1)", v.get(0).value());
+    }
+
+    @Test
+    void anArrayOfLinks_namesTheIndex() {
+        List<Violation> v = UrlSafety.inSetting("content.contact.socials",
+                "[{\"icon\":\"fab fa-x\",\"href\":\"https://example.org/ok\"},{\"icon\":\"fab fa-y\",\"href\":\"  JaVa\\tScRiPt:x\"}]");
+        assertEquals(1, v.size());
+        assertEquals("/1/href", v.get(0).pointer());
+    }
+
+    @Test
+    void nestedImagesAndButtons_ofACustomSection_areFound() {
+        List<Violation> v = UrlSafety.inSetting("content.page.customSections",
+                "[{\"id\":\"x\",\"template\":\"cards\",\"cards\":[{\"title\":\"c\",\"image\":\"data:text/html,x\"}],"
+                        + "\"button\":{\"label\":\"b\",\"href\":\"vbscript:x\"}}]");
+        assertEquals(List.of("/0/cards/0/image", "/0/button/href"), v.stream().map(Violation::pointer).toList());
+        assertEquals(List.of(Context.MEDIA, Context.LINK), v.stream().map(Violation::context).toList());
+    }
+
+    @Test
+    void anImageObject_isWalkedToItsSrc() {
+        List<Violation> v = UrlSafety.inSetting("content.about.image", "{\"src\":\"data:text/html,x\",\"alt\":\"Team\"}");
+        assertEquals(1, v.size());
+        assertEquals("/src", v.get(0).pointer());
+        assertEquals(Context.MEDIA, v.get(0).context());
+    }
+
+    @Test
+    void aPointer_escapesSlashAndTilde() {
+        List<Violation> v = UrlSafety.inSetting("content.x", "{\"a/b~c\":{\"href\":\"javascript:x\"}}");
+        assertEquals("/a~1b~0c/href", v.get(0).pointer());
+    }
+
+    @Test
+    void aPlainUrlSetting_isCheckedByTheLastSegmentOfItsKey() {
+        for (String key : List.of("branding.logoUrl", "branding.faviconUrl", "seo.ogImage")) {
+            List<Violation> v = UrlSafety.inSetting(key, "javascript:alert(1)");
+            assertEquals(1, v.size(), key);
+            assertEquals("", v.get(0).pointer(), key);
+            assertEquals(Context.MEDIA, v.get(0).context(), key);
+            assertTrue(UrlSafety.inSetting(key, "/api/public/assets/logo.png").isEmpty(), key);
+            assertTrue(UrlSafety.inSetting(key, "").isEmpty(), key);
+        }
+        assertEquals(Context.LINK, UrlSafety.inSetting("site.url", "javascript:x").get(0).context());
+        assertTrue(UrlSafety.inSetting("branding.logoUrl", null).isEmpty());
+    }
+
+    @Test
+    void aDraft_isReadAsTheSettingItIsADraftOf() {
+        assertEquals(1, UrlSafety.inSetting("content.hero.buttons.draft", "{\"primary\":{\"href\":\"javascript:x\"}}").size());
+        assertEquals(1, UrlSafety.inSetting("branding.logoUrl.draft", "javascript:x").size());
+    }
+
+    @Test
+    void aTranslationLeaf_isCheckedByTheLastSegmentOfItsKey_withOrWithoutThePrefix() {
+        assertEquals(1, UrlSafety.inTranslation("content.hero.buttons.primary.href", "javascript:x").size());
+        assertEquals(1, UrlSafety.inTranslation("hero.buttons.primary.href", "data:text/html,x").size());
+        assertEquals(1, UrlSafety.inTranslation("content.blog.posts.2.image", "javascript:x").size());
+        assertTrue(UrlSafety.inTranslation("content.hero.buttons.primary.href", "https://example.org/en").isEmpty());
+        assertTrue(UrlSafety.inTranslation("content.hero.buttons.primary.href", "#contact").isEmpty());
+    }
+
+    @Test
+    void aTranslationThatIsAWholeJsonValue_isWalked() {
+        List<Violation> v = UrlSafety.inTranslation("content.hero.buttons", "{\"primary\":{\"label\":\"Contact\",\"href\":\"javascript:x\"}}");
+        assertEquals("/primary/href", v.get(0).pointer());
+    }
+
+    @Test
+    void freeText_isNotAUrl_whateverItSaysAndWhateverTheKey() {
+        assertTrue(UrlSafety.inSetting("content.hero.subtitle", "Hinweis: javascript:alert(1)").isEmpty());
+        assertTrue(UrlSafety.inTranslation("content.hero.title", "javascript:alert(1)").isEmpty());
+        assertTrue(UrlSafety.inSetting("content.about.paragraphs", "[\"javascript:alert(1)\"]").isEmpty());
+        assertTrue(UrlSafety.inSetting("content.hero.buttons", "{\"primary\":{\"label\":\"javascript:alert(1)\"}}").isEmpty());
+    }
+
+    @Test
+    void aValueThatIsNoJson_isNotWalked_andNothingRendersItAsAStructure() {
+        assertTrue(UrlSafety.inSetting("content.hero.buttons", "{\"primary\":{\"href\":\"javascript:x\"").isEmpty());
+    }
+
+    @Test
+    void theValuesInTheSeed_areAllowed() {
+        assertTrue(UrlSafety.inSetting("content.header.navLinks",
+                "[{\"label\":\"Home\",\"href\":\"#hero\"},{\"label\":\"Kontakt\",\"href\":\"#contact\"}]").isEmpty());
+        assertTrue(UrlSafety.inSetting("content.contact.socials", "[{\"icon\":\"fab fa-facebook-f\",\"href\":\"#\"}]").isEmpty());
+        assertTrue(UrlSafety.inSetting("content.portfolio.slides",
+                "[{\"bg\":\"https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80\",\"title\":\"x\"}]").isEmpty());
+    }
+
+    // ── messages and excerpts ───────────────────────────────────────────────
+
+    @Test
+    void theFirstError_names_theKey_theJsonPointer_andTheReason() {
+        List<Violation> v = UrlSafety.inSetting("content.hero.buttons", "{\"primary\":{\"href\":\"javascript:x\"}}");
+        assertEquals("Ungültige URL in 'content.hero.buttons' bei /primary/href: das Schema 'javascript:' ist hier nicht erlaubt "
+                + "(erlaubt: http, https, mailto, tel oder ein relativer Link)", UrlSafety.firstError("content.hero.buttons", v));
+        assertEquals("Ungültige URL in 'branding.logoUrl': das Schema 'javascript:' ist hier nicht erlaubt "
+                        + "(erlaubt: http, https oder ein relativer Link)",
+                UrlSafety.firstError("branding.logoUrl", UrlSafety.inSetting("branding.logoUrl", "javascript:x")));
+        assertNull(UrlSafety.firstError("x", List.of()));
+    }
+
+    @Test
+    void theExcerpt_isPrintable_andShort() {
+        String value = "java\nscript:alert(1)\u200b" + "a".repeat(200);
+        Violation v = UrlSafety.inSetting("branding.logoUrl", value).get(0);
+        assertFalse(v.value().contains("\n"), "no real line break in a log line");
+        assertTrue(v.value().startsWith("java\\u000ascript:alert(1)\\u200b"), v.value());
+        assertTrue(v.value().endsWith("…"));
+        assertTrue(v.value().length() < 140);
+    }
+}

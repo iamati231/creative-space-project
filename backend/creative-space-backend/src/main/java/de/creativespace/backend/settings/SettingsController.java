@@ -1,6 +1,7 @@
 package de.creativespace.backend.settings;
 
 import de.creativespace.backend.common.ApiResponse;
+import de.creativespace.backend.common.UrlSafety;
 import de.creativespace.backend.audit.AuditLogService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,13 +25,15 @@ public class SettingsController {
     private final AuditLogService auditLogService;
     private final LegacyWriteLock legacyWriteLock;
     private final CutoverGate cutoverGate;
+    private final UrlSafetyAudit urlSafetyAudit;
 
     public SettingsController(SettingsService settingsService, AuditLogService auditLogService,
-                              LegacyWriteLock legacyWriteLock, CutoverGate cutoverGate) {
+                              LegacyWriteLock legacyWriteLock, CutoverGate cutoverGate, UrlSafetyAudit urlSafetyAudit) {
         this.settingsService = settingsService;
         this.auditLogService = auditLogService;
         this.legacyWriteLock = legacyWriteLock;
         this.cutoverGate = cutoverGate;
+        this.urlSafetyAudit = urlSafetyAudit;
     }
 
     /**
@@ -101,6 +104,15 @@ public class SettingsController {
      * z. B. der Page Builder, der seinen Block-Blob darüber speichert. Ohne "version" bleibt das
      * Verhalten ein unbedingtes Schreiben wie bisher.
      */
+    /**
+     * Stored values (settings, drafts, translations) whose URLs the site does not render. Read-only: nothing is
+     * changed or deleted. GET /api/admin/settings/url-audit
+     */
+    @GetMapping("/api/admin/settings/url-audit")
+    public ResponseEntity<ApiResponse<List<UrlSafetyAudit.Finding>>> urlAudit() {
+        return ResponseEntity.ok(ApiResponse.ok("OK", urlSafetyAudit.scan()));
+    }
+
     @PutMapping("/api/admin/settings/{key}")
     public ResponseEntity<ApiResponse<AppSetting>> update(
             @PathVariable String key,
@@ -147,6 +159,10 @@ public class SettingsController {
     private String validateValue(String key, String value) {
         if (value == null) {
             return "Wert für '" + key + "' fehlt";
+        }
+        String urlError = UrlSafety.firstError(key, UrlSafety.inSetting(key, value));
+        if (urlError != null) {
+            return urlError;
         }
         if (key.endsWith("colorMode")) {
             return COLOR_MODE_VALUES.contains(value) ? null : "Ungültiger Wert für '" + key + "': erwartet light|dark|auto";
@@ -221,6 +237,10 @@ public class SettingsController {
         if (!body.containsKey("value")) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Feld 'value' fehlt im Request-Body"));
         }
+        String urlError = UrlSafety.firstError(key, UrlSafety.inSetting(key, body.get("value")));
+        if (urlError != null) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(urlError));
+        }
         AppSetting draft = legacyWriteLock.write(key, () -> settingsService.saveDraft(key, body.get("value")));
         auditLogService.log("SETTING_DRAFT_SAVE", "SETTING", key, "Draft gespeichert");
         return ResponseEntity.ok(ApiResponse.ok("Draft gespeichert", draft));
@@ -238,6 +258,11 @@ public class SettingsController {
             return legacyWriteLock.refusal();
         }
         guardCutover(key, settingsService.getDraft(key));
+        // A draft can have been saved before the URL check existed: publishing is the step that puts it on the site.
+        String urlError = UrlSafety.firstError(key, UrlSafety.inSetting(key, settingsService.getDraft(key)));
+        if (urlError != null) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(urlError));
+        }
         try {
             AppSetting published = legacyWriteLock.write(key, () -> settingsService.publishDraft(key));
             auditLogService.log("SETTING_PUBLISH", "SETTING", key, "Draft veröffentlicht");
