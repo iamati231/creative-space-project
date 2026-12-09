@@ -200,7 +200,9 @@ renderer knows, `anchor` and `loading`. ⚑ The rest is my call and stands unles
   its test until it has a line), a test that the pages carry a translated text and the site shows it, and the comparison itself, marked
   `test.fail()` while the language is `open`: when the renderer closes the gap the test passes, Playwright fails the run ("expected to fail"), and
   whoever closed it makes the comparison real and the language `proven`. Before the cutover every language needs the element parity above **and**
-  the pixel parity.
+  the pixel parity. The backend holds the cutover on the same ground: since #33 (33c) the cutover gate always refuses with
+  `TRANSLATION_PARITY_NOT_READY` (409), and only the cutover ticket (24.3.1) lifts it, in the same change that proves the parity. The
+  `test.fail()` guards document the gap; they are not evidence of parity.
 - `usePage`: the one mutant that survives its mutation test (`'page' in state` instead of `state.status === 'ready'`) is equivalent, since only
   the `ready` state has a `page`; no test can tell them apart and none was added for it.
 

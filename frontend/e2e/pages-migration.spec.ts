@@ -237,6 +237,7 @@ test.describe('Settings-to-Pages migration (#33)', () => {
     //  - 'open': the guard below documents the gap. When the renderer closes it the guard passes, Playwright fails the run ("expected
     //    to fail"), and whoever did it turns the guard into the real comparison by deleting the test.fail() line and marking 'proven'.
     //  - a language that is not in the table (one was added in the admin) fails the first test: it has no proof at all.
+    // The backend refuses the cutover meanwhile (TRANSLATION_PARITY_NOT_READY, 33c): these guards document the gap and are no evidence of parity.
     const LANGUAGES: Record<string, 'proven' | 'open'> = { de: 'proven', en: 'open' };
     const MARKED_KEY = 'content.hero.title';
 
