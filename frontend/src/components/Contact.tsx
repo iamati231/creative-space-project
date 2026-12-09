@@ -1,9 +1,9 @@
 import React, { useState, useRef, useCallback } from 'react';
 import api from '../services/api';
-import { useContent } from '../context/ContentContext';
 import { useSettings } from '../context/SettingsContext';
 import { socialLabel } from '../utils/socialLabel';
 import { safeHref } from '../utils/safeUrl';
+import type { SectionProps } from '../sections/types';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -13,12 +13,10 @@ function fieldProps(id: string, error?: string) {
   return { id, 'aria-invalid': Boolean(error), 'aria-describedby': error ? `${id}-error` : undefined };
 }
 
-type ContactProps = { uploadsEnabled?: boolean };
-
-const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
-  const content = useContent() as any;
-  const { getContactNumber, getUiSetting } = useSettings();
-  const { sectionTitle, heading, subtext, info, socials = [], form } = content.contact || {};
+const Contact: React.FC<SectionProps<'contact'>> = ({ content, anchor = 'contact' }) => {
+  const { getContactNumber, getUiSetting, getFeatureEnabled } = useSettings();
+  const uploadsEnabled = getFeatureEnabled('feature.contact.upload.enabled', true);
+  const { sectionTitle, heading, subtext, info = {}, socials = [], form = {} } = content;
 
   const maxFiles = getContactNumber('contact.max.files', 5);
   const maxFileSizeMb = getContactNumber('contact.max.file.size.mb', 10);
@@ -132,7 +130,7 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
   const uploadHint = buildUploadHint(form.dropzoneHint, allowedTypes, maxFileSizeMb, maxFiles);
 
   return (
-    <section id="contact" className="contact">
+    <section id={anchor} className="contact">
       <div className="container">
         <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>
 

@@ -23,4 +23,8 @@ describe('the section registry', () => {
     const registered = [...sectionRegistry[type as keyof typeof sectionRegistry].allowedVariants].sort();
     expect(registered).toEqual([...schemaVariants[type]].sort());
   });
+
+  it.each(Object.keys(sectionRegistry))('has a component for %s', (type) => {
+    expect(typeof sectionRegistry[type as keyof typeof sectionRegistry].component).toBe('function');
+  });
 });

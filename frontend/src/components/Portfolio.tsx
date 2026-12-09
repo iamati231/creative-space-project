@@ -1,12 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { useContent } from '../context/ContentContext';
 import SectionStatus from './SectionStatus';
 import { safeCssUrl } from '../utils/safeUrl';
+import type { SectionProps } from '../sections/types';
 
-const Portfolio: React.FC = () => {
-  const content = useContent() as any;
-  const { sectionTitle, slides = [] } = content.portfolio || {};
-  const { isLoading } = content;
+const Portfolio: React.FC<SectionProps<'portfolio'>> = ({ content, loading: isLoading, anchor = 'portfolio' }) => {
+  const { sectionTitle, slides = [] } = content;
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isAutoPlay, setIsAutoPlay] = useState(true);
 
@@ -22,7 +20,7 @@ const Portfolio: React.FC = () => {
   const prevSlide = () => setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
 
   return (
-    <section id="portfolio" className="portfolio">
+    <section id={anchor} className="portfolio">
       <div className="container">
         <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>
 

@@ -1,10 +1,20 @@
-import type { Section, SectionType } from './schema';
-
-type VariantOf<T extends SectionType> = Extract<Section, { type: T }>['variant'];
+import type { ComponentType } from 'react';
+import type { SectionType } from './schema';
+import type { SectionProps, VariantOf } from './types';
+import Hero from '../components/Hero';
+import About from '../components/About';
+import Services from '../components/Services';
+import Portfolio from '../components/Portfolio';
+import Blog from '../components/Blog';
+import Contact from '../components/Contact';
+import CustomSection from '../components/CustomSection';
+import BlogPost from '../components/BlogPost';
 
 export interface SectionDefinition<T extends SectionType> {
   /** Every variant the schema accepts for the type; the first one is the layout a new section starts with. */
   allowedVariants: readonly [VariantOf<T>, ...VariantOf<T>[]];
+  /** Renders a section of the type. It gets the section's content and its variant, nothing of the page around it. */
+  component: ComponentType<SectionProps<T>>;
 }
 
 /**
@@ -13,12 +23,12 @@ export interface SectionDefinition<T extends SectionType> {
  * not compile either, and registry.test.ts checks the other direction: that no variant of the schema is missing.
  */
 export const sectionRegistry: { [T in SectionType]: SectionDefinition<T> } = {
-  hero: { allowedVariants: ['default'] },
-  about: { allowedVariants: ['default'] },
-  services: { allowedVariants: ['default'] },
-  portfolio: { allowedVariants: ['default'] },
-  blog: { allowedVariants: ['default'] },
-  contact: { allowedVariants: ['default'] },
-  custom: { allowedVariants: ['text', 'cards'] },
-  'blog-post': { allowedVariants: ['default'] },
+  hero: { allowedVariants: ['default'], component: Hero },
+  about: { allowedVariants: ['default'], component: About },
+  services: { allowedVariants: ['default'], component: Services },
+  portfolio: { allowedVariants: ['default'], component: Portfolio },
+  blog: { allowedVariants: ['default'], component: Blog },
+  contact: { allowedVariants: ['default'], component: Contact },
+  custom: { allowedVariants: ['text', 'cards'], component: CustomSection },
+  'blog-post': { allowedVariants: ['default'], component: BlogPost },
 };

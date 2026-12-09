@@ -9,14 +9,8 @@ import AOS from 'aos';
 import 'aos/dist/aos.css';
 import { getAosConfig } from './utils/aosConfig';
 import Header from './components/Header';
-import Hero from './components/Hero';
-import About from './components/About';
-import Services from './components/Services';
-import Portfolio from './components/Portfolio';
-import Blog from './components/Blog';
-import Contact from './components/Contact';
 import Footer from './components/Footer';
-import CustomSection from './components/CustomSection';
+import { SectionRenderer } from './sections/SectionRenderer';
 import { useSettings } from './context/SettingsContext';
 import AdminLogin from './components/admin/AdminLogin';
 import AdminDashboard from './components/admin/AdminDashboard';
@@ -49,7 +43,6 @@ const DEFAULT_BLOCK_ORDER = [
 function MainSite() {
   const { getFeatureEnabled } = useSettings();
   const content = useContent();
-  const uploadEnabled = getFeatureEnabled('feature.contact.upload.enabled', true);
   const portfolioFeatureOn = getFeatureEnabled('feature.portfolio.enabled', true);
   const blogFeatureOn = getFeatureEnabled('feature.blog.enabled', true);
 
@@ -57,19 +50,24 @@ function MainSite() {
     ? content.blockOrder
     : DEFAULT_BLOCK_ORDER;
 
+  const loading = Boolean(content.isLoading);
   const sectionMap = {
-    hero: <Hero />,
-    about: <About />,
-    services: <Services />,
-    portfolio: portfolioFeatureOn ? <Portfolio /> : null,
-    blog: blogFeatureOn ? <Blog /> : null,
-    contact: <Contact uploadsEnabled={uploadEnabled} />,
+    hero: <SectionRenderer type="hero" variant="default" anchor="hero" content={content.hero} />,
+    about: <SectionRenderer type="about" variant="default" anchor="about" content={content.about} />,
+    services: <SectionRenderer type="services" variant="default" anchor="services" content={content.services} loading={loading} />,
+    portfolio: portfolioFeatureOn
+      ? <SectionRenderer type="portfolio" variant="default" anchor="portfolio" content={content.portfolio} loading={loading} />
+      : null,
+    blog: blogFeatureOn ? <SectionRenderer type="blog" variant="default" anchor="blog" content={content.blog} /> : null,
+    contact: <SectionRenderer type="contact" variant="default" anchor="contact" content={content.contact} />,
   };
 
   const customSections = Array.isArray(content.customSections) ? content.customSections : [];
   const customSectionMap = customSections.reduce((acc, section) => {
     if (!section?.id) return acc;
-    acc[section.id] = <CustomSection section={section} />;
+    acc[section.id] = (
+      <SectionRenderer type="custom" variant={section.template === 'cards' ? 'cards' : 'text'} anchor={section.id} content={section} />
+    );
     return acc;
   }, {});
 

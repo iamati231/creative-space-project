@@ -5,17 +5,10 @@
  */
 import React from 'react';
 import { render } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import Hero from '../components/Hero';
-import About from '../components/About';
-import Services from '../components/Services';
-import Portfolio from '../components/Portfolio';
-import Blog from '../components/Blog';
-import Contact from '../components/Contact';
-import CustomSection from '../components/CustomSection';
-import BlogDetailPage from '../components/BlogDetailPage';
+import { MemoryRouter } from 'react-router-dom';
+import { SectionRenderer, SectionRendererProps } from './SectionRenderer';
 
-// `undefined` lets the component see the context's own default: the content the provider builds from empty Settings.
+// `undefined` lets the blog section's data hook see the context's own default: no posts.
 let mockContent: any;
 jest.mock('../context/ContentContext', () => {
   const actual = jest.requireActual('../context/ContentContext');
@@ -146,7 +139,7 @@ const FILLED: Record<string, { variant: string; anchor: string; content: Record<
 const CASES: Case[] = Object.entries(FILLED).flatMap(([type, filled]) => [
   ...filled.map((f) => ({ type, ...f, label: 'filled' as const })),
   // The empty content of every variant: what the components show when a page carries no content at all.
-  ...[...new Set(filled.map((f) => f.variant))].map((variant) => ({
+  ...Array.from(new Set(filled.map((f) => f.variant))).map((variant) => ({
     type,
     variant,
     label: 'empty' as const,
@@ -155,32 +148,13 @@ const CASES: Case[] = Object.entries(FILLED).flatMap(([type, filled]) => [
   })),
 ]);
 
-// The "before" way of putting a content in front of a component: through the context.
+// The content reaches a component only through the section's own props. The ContentContext stays empty, so a component
+// that still read it would render the empty state and fail its snapshot; only the posts of the blog are the data hook's.
 function renderSection({ type, variant, label, anchor, content }: Case) {
-  const filled = label === 'filled';
-  mockContent = undefined;
-  switch (type) {
-    case 'custom':
-      return render(<CustomSection section={{ id: anchor, template: variant, title: '', ...content } as any} />).container;
-    case 'blog':
-      mockContent = filled ? { blog: { ...content, posts: POSTS } } : undefined;
-      return render(<MemoryRouter><Blog /></MemoryRouter>).container;
-    case 'blog-post': {
-      mockContent = { blog: { posts: [content] } };
-      const slug = content.title ? 'erster-post' : 'post-0';
-      const { container } = render(
-        <MemoryRouter initialEntries={[`/blog/${slug}`]}>
-          <Routes><Route path="/blog/:slug" element={<BlogDetailPage />} /></Routes>
-        </MemoryRouter>,
-      );
-      return container.querySelector('article');
-    }
-    default: {
-      mockContent = filled ? { [type]: content } : undefined;
-      const Component = { hero: Hero, about: About, services: Services, portfolio: Portfolio, contact: Contact }[type as 'hero'];
-      return render(<Component />).container;
-    }
-  }
+  mockContent = type === 'blog' && label === 'filled' ? { blog: { posts: POSTS } } : undefined;
+  const props = { type, variant, anchor, content } as SectionRendererProps;
+  const { container } = render(<MemoryRouter><SectionRenderer {...props} /></MemoryRouter>);
+  return type === 'blog-post' ? container.querySelector('article') : container;
 }
 
 test.each(CASES.map((c) => [`${c.type}/${c.variant} ${c.label}`, c] as const))('%s', (_name, c) => {

@@ -1,45 +1,65 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import Contact from './Contact';
 
 jest.mock('../services/api', () => ({
   submitContact: jest.fn(),
 }));
 
-jest.mock('../context/ContentContext', () => ({
-  useContent: () => ({
-    contact: {
-      sectionTitle: 'Kontakt',
-      heading: 'Lass uns reden',
-      subtext: '',
-      info: {},
-      socials: [
-        { icon: 'fab fa-linkedin-in', href: '#' },
-        { icon: 'fab fa-twitter', href: '#', label: 'Unser Blog' },
-      ],
-      form: {
-        namePlaceholder: 'Name',
-        emailPlaceholder: 'E-Mail',
-        subjectPlaceholder: 'Betreff',
-        messagePlaceholder: 'Nachricht',
-        uploadLabel: 'Dateien',
-        submitLabel: 'Senden',
-        sendingLabel: 'Senden …',
-        successMsg: 'Danke!',
-      },
-    },
-  }),
-}));
+const CONTACT = {
+  sectionTitle: 'Kontakt',
+  heading: 'Lass uns reden',
+  subtext: '',
+  info: {},
+  socials: [
+    { icon: 'fab fa-linkedin-in', href: '#' },
+    { icon: 'fab fa-twitter', href: '#', label: 'Unser Blog' },
+  ],
+  form: {
+    namePlaceholder: 'Name',
+    emailPlaceholder: 'E-Mail',
+    subjectPlaceholder: 'Betreff',
+    messagePlaceholder: 'Nachricht',
+    uploadLabel: 'Dateien',
+    submitLabel: 'Senden',
+    sendingLabel: 'Senden …',
+    successMsg: 'Danke!',
+  },
+};
 
+let mockUploadFeature = true;
 jest.mock('../context/SettingsContext', () => ({
   useSettings: () => ({
     getContactNumber: (_key: string, fallback: number) => fallback,
     getUiSetting: (_group: string, _key: string, fallback: string) => fallback,
+    getFeatureEnabled: (key: string, fallback: boolean) => (key === 'feature.contact.upload.enabled' ? mockUploadFeature : fallback),
   }),
 }));
 
+beforeEach(() => {
+  mockUploadFeature = true;
+});
+
+const renderContact = (content: any = CONTACT) => render(<Contact content={content} variant="default" />);
+
+// A page does not have to carry info and form (the schema makes them optional); the legacy provider always filled them in.
+test('a contact content without info and form renders instead of throwing', () => {
+  expect(() => renderContact({})).not.toThrow();
+});
+
+test('the upload feature flag is read here: with feature.contact.upload.enabled off, the upload field is not offered', () => {
+  renderContact();
+  expect(screen.getByRole('button', { name: 'Dateien' })).toBeInTheDocument();
+  cleanup();
+
+  mockUploadFeature = false;
+  renderContact();
+  expect(screen.queryByRole('button', { name: 'Dateien' })).toBeNull();
+  expect(document.getElementById('contact-upload')).toBeNull();
+});
+
 test('every input/textarea label is associated via htmlFor/id', () => {
-  render(<Contact />);
+  renderContact();
   // getByLabelText throws if the label isn't correctly wired to its control.
   expect(screen.getByLabelText('Name')).toBeInTheDocument();
   expect(screen.getByLabelText('E-Mail')).toBeInTheDocument();
@@ -48,7 +68,7 @@ test('every input/textarea label is associated via htmlFor/id', () => {
 });
 
 test('a validation error is wired to its field via aria-describedby', () => {
-  render(<Contact />);
+  renderContact();
   fireEvent.click(screen.getByRole('button', { name: /Senden/ }));
 
   const nameInput = screen.getByLabelText('Name');
@@ -62,7 +82,7 @@ test('a validation error is wired to its field via aria-describedby', () => {
 });
 
 test('the subject field carries the same aria wiring as the validated fields', () => {
-  render(<Contact />);
+  renderContact();
   const subjectInput = screen.getByLabelText('Betreff');
   expect(subjectInput).toHaveAttribute('id', 'contact-subject');
   expect(subjectInput).toHaveAttribute('aria-invalid', 'false');
@@ -70,7 +90,7 @@ test('the subject field carries the same aria wiring as the validated fields', (
 
 test('the upload dropzone is keyboard-operable (the real file input is display:none, so Tab/Enter must land on the dropzone itself)', () => {
   const clickSpy = jest.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
-  render(<Contact />);
+  renderContact();
 
   const dropzone = screen.getByRole('button', { name: 'Dateien' });
   expect(dropzone).toHaveAttribute('tabindex', '0');
@@ -89,14 +109,14 @@ const describedBy = (el: HTMLElement) =>
     .join(' ');
 
 test('the icon-only social links have an accessible name and hide their icon from assistive technology', () => {
-  render(<Contact />);
+  renderContact();
   const linkedin = screen.getByRole('link', { name: 'LinkedIn' });
   expect(linkedin.querySelector('i')).toHaveAttribute('aria-hidden', 'true');
   expect(screen.getByRole('link', { name: 'Unser Blog' })).toBeInTheDocument();
 });
 
 test('the enabled dropzone is not aria-disabled and is described by its instruction and constraints', () => {
-  render(<Contact />);
+  renderContact();
   const dropzone = screen.getByRole('button', { name: 'Dateien' });
   expect(dropzone).toHaveAttribute('aria-disabled', 'false');
   expect(describedBy(dropzone)).toMatch(/max\. 10MB/);
@@ -104,7 +124,7 @@ test('the enabled dropzone is not aria-disabled and is described by its instruct
 
 test('at the file limit the dropzone is exposed as disabled: aria-disabled, out of the tab order, reason announced, inert', () => {
   const clickSpy = jest.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
-  render(<Contact />);
+  renderContact();
   const files = Array.from({ length: 5 }, (_, i) => new File(['x'], `anhang-${i}.pdf`, { type: 'application/pdf' }));
   fireEvent.change(document.getElementById('contact-upload') as HTMLInputElement, { target: { files } });
 
@@ -123,7 +143,7 @@ test('at the file limit the dropzone is exposed as disabled: aria-disabled, out 
 });
 
 test('a file dropped on the enabled dropzone is added; the zone shows its dragging state in between', () => {
-  render(<Contact />);
+  renderContact();
   const dropzone = screen.getByRole('button', { name: 'Dateien' });
   const data = { dataTransfer: { files: [new File(['x'], 'bericht.pdf', { type: 'application/pdf' })] } };
 
@@ -135,7 +155,7 @@ test('a file dropped on the enabled dropzone is added; the zone shows its draggi
 });
 
 test('a file dragged onto the disabled dropzone is swallowed: every drag event is cancelled, the cursor says "not allowed", nothing is added', () => {
-  render(<Contact />);
+  renderContact();
   const first = Array.from({ length: 5 }, (_, i) => new File(['x'], `anhang-${i}.pdf`, { type: 'application/pdf' }));
   fireEvent.change(document.getElementById('contact-upload') as HTMLInputElement, { target: { files: first } });
   const dropzone = screen.getByRole('button', { name: 'Dateien' });

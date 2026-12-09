@@ -1,12 +1,11 @@
 import React from 'react';
 import { FaChevronDown } from 'react-icons/fa';
-import { useContent } from '../context/ContentContext';
 import { prefersReducedMotion } from '../utils/aosConfig';
 import { safeHref } from '../utils/safeUrl';
+import type { SectionProps } from '../sections/types';
 
-const Hero: React.FC = () => {
-  const content = useContent() as any;
-  const { title, subtitle, buttons } = content.hero || {};
+const Hero: React.FC<SectionProps<'hero'>> = ({ content, anchor = 'hero' }) => {
+  const { title, subtitle, buttons } = content;
 
   const handleScrollDown = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
@@ -14,7 +13,7 @@ const Hero: React.FC = () => {
   };
 
   return (
-    <section id="hero" className="hero">
+    <section id={anchor} className="hero">
       <div className="container">
         <div className="hero-content" data-aos="fade-up">
           <h1 className="hero-title">{title}</h1>
