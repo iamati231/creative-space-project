@@ -218,7 +218,7 @@ class LegacyPagesMigrationTest extends AbstractLegacyMigrationTest {
     @Test
     void afterTheCutover_aRebuildIsRefused_evenWhenForced_andNothingChanges() {
         migration.run(false);
-        settings.set(LegacyPagesMigration.CUTOVER_KEY, "true");
+        putTheCutoverFlagInSql("true");
         set("content.blog.posts", postsPlus("{\"title\":\"Vierter Beitrag\"}"));
         Mirror before = mirror();
 

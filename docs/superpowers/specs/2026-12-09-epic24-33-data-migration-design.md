@@ -222,13 +222,23 @@ mapper cannot do that).
   answer **409** with `data` = the list of blockers, nothing is written. Blockers: (1) the write lock is not on; (2) the Settings
   changed since the last run, or it never ran (`sourceHashMatches` false); (3) `verify` has deviations (the mirror is stale or
   damaged); (4) translated text that the pages cannot carry (`TRANSLATION_TEXT_NOT_CARRIED`, §5): no cutover with unmigrated
-  translated content. Not blockers: edited mirror pages (the cutover keeps them), the rest of the report. Switching off, and writing
+  translated content; (5) ⚑ `TRANSLATION_PARITY_NOT_READY`, **always**, whatever the state of the copy (binding decision of
+  2026-12-09): the pages are not yet shown in every supported language the way the site shows them (they already carry the
+  translations; the page renderer of #34 draws the German text), so the cutover is refused until the cutover ticket (24.3.1) has
+  proven DOM and pixel parity for every supported language. It is the last entry of the list (the others keep their places) and the
+  one no operator action removes: a constant of the code (`CutoverGate.TRANSLATION_PARITY_READY`), not a setting, and no parameter
+  (`force`, `discardEdits`) or other way of writing the row opens it. Besides the three controller paths the refusal sits in
+  `SettingsService.set` and `initIfAbsent`, where every write of the settings table ends (controller, seeder, migration, whatever
+  comes), so an activation path nobody has written yet meets it too. The ticket that does the cutover lifts it, in the same change
+  that proves the parity. The `test.fail()` guards of the E2E suite (34c) stay until then and are not evidence of parity. Not
+  blockers: edited mirror pages (the cutover keeps them), the rest of the report. Switching off, and writing
   `true` while it is already `true`, pass: the gate guards the way in, not the way back. `CutoverGate` is an interface in the
   `settings` package, implemented by `LegacyPagesMigration.blockers()` (the same list as `verify.cutoverBlockers`), so `settings`
   does not depend on `pages`. Accepted: the gate check and the write are not one atomic step; between them only header and footer
   keys can still change, and a run in between rebuilds from the same frozen Settings.
 - **Final sync under the lock:** lock → `POST /api/admin/pages/migration/run` (the rebuild above) → `verify` shows no deviations
-  and an empty `cutoverBlockers` → export → `PUT` the cutover through the gate → 24.3.1 switches the frontend.
+  and `cutoverBlockers` with nothing but `TRANSLATION_PARITY_NOT_READY` (empty once 24.3.1 has lifted it) → export → `PUT` the
+  cutover through the gate → 24.3.1 switches the frontend.
 - **Export / import** (`PagesTransfer`, `PagesTransferController`; ⚑ as built):
   - `GET /api/admin/pages/export` returns one JSON document, read from a single `REPEATABLE READ` snapshot, served as a download
     (`pages-export-<date>.json`): `{formatVersion: 1, pages: [{id, legacyRef, version, draftRevisionId, publishedRevisionId,
@@ -273,7 +283,8 @@ mapper cannot do that).
     (a test checks that `editedPages` is the same before and after). After an import into a database without the markers (a restore
     into a fresh one) every imported mirror page counts as edited, so no run can overwrite it without `discardEdits`, and the cutover
     gate cannot pass there (the Settings do not match any run, the lock row is off): the cutover flag of such a database is set
-    by hand, in SQL, as part of the disaster-recovery procedure in the runbook, which has the statements.
+    by hand, in SQL, as part of the disaster-recovery procedure in the runbook, which has the statements. That is for a state that
+    existed; while `TRANSLATION_PARITY_NOT_READY` stands no database has been cut over, and the statement is not a way around the gate.
 - **Rollback after the cutover:** (1) export, (2) deploy the previous version (it reads the frozen Settings), (3) after the fix import
   the export. Content created in the new CMS exists only in the export, so step 1 is mandatory. Switching the write lock off after
   the cutover is allowed (the gate only guards the way in); the content of Settings is then no longer a mirror of anything, and
@@ -314,12 +325,12 @@ independent security PR #78 and goes first (§8).
 |---|---|---|
 | **33a** metadata | V12; `PageDraft`/views/controller carry `page_type`, nav, `seo`; validation (type enum, `nav_order` ≥ 0, SEO keys and lengths, unknown keys rejected, enum ordinals rejected) | extends the #32 suites: round trip, 400s, public view returns type/nav/SEO of the published revision only; Flyway against PostgreSQL |
 | **33b** migration | mapper, service, runner, verify, report; edit protection (mirror state marker, `discardEdits`); `EXCLUSIVE` table lock | fixture with: custom section containing markup, post with null fields, nav label with non-ASCII, SEO override, two languages with partial translations (one whole-JSON row, one stale index, one temp row), a draft post, duplicate/colliding slugs, a section missing from `blockOrder`; **explicit field-by-field expected documents**; second run no-op (hash and documents); changed input → rebuild; mid-run failure (injected) → database unchanged; legacy keys and translation rows byte-identical before/after; drafts before = drafts after and none published; translation equivalence per language and leaf (legacy-effective vs new overlay); post-cutover rebuild refused; concurrent start (two threads) → one wins, other no-op; an edited mirror page is never overwritten without `discardEdits` (every page operation counts as an edit, unknown origin too, a no-op run never refuses, the audit entry names what was discarded); a rebuild meeting an open editor save waits instead of deadlocking |
-| **33c** cutover | write lock and its in-flight guard (V14), cutover gate, export/import, runbook, Playwright smoke | lock → 423 for `content.`/`seo.` and not for others; every guarded path meets the activation in a real concurrent transaction; the gate refuses (409) for each blocker and passes when none is left; export → wipe → import equality; E2E: after startup migration the public home renders all built-in and custom sections, a published post page renders, no draft text in any public response |
+| **33c** cutover | write lock and its in-flight guard (V14), cutover gate, export/import, runbook, Playwright smoke | lock → 423 for `content.`/`seo.` and not for others; every guarded path meets the activation in a real concurrent transaction; the gate refuses (409) for each blocker, `TRANSLATION_PARITY_NOT_READY` on every path (single, bulk, publish, with versions, in every spelling, with `force` and `discardEdits`, and in the settings service itself) with the cutover status unchanged; export → wipe → import equality; E2E: after startup migration the public home renders all built-in and custom sections, a published post page renders, no draft text in any public response |
 
 AC map (#33): idempotent ✓ 33b · legacy keys unchanged ✓ 33b · built-in fields identical ✓ 33b oracle · custom sections ✓ 33b ·
 blog posts and drafts ✓ 33b · SEO/metadata ✓ 33a+33b · draft translations ✓ #78 (old endpoints) + 33b (new data) · site identical ✓ 33c
 smoke · rollback test ✓ 33b · export proof ✓ 33c · cutover strategy and runbook ✓ 33c · BlogManager block ✓ 33c (incl. a write already
-running) · no overwrite of content edited in the new CMS ✓ 33b · no cutover with unmigrated translated text ✓ 33c gate · Flyway on
+running) · no overwrite of content edited in the new CMS ✓ 33b · no cutover with unmigrated translated text ✓ 33c gate · no cutover before translation parity ✓ 33c gate · Flyway on
 PostgreSQL ✓ 33a · a run on a real staging instance: **open acceptance condition** (human step, checklist in the runbook).
 
 ## 10. Assumptions to confirm or correct
@@ -340,3 +351,4 @@ PostgreSQL ✓ 33a · a run on a real staging instance: **open acceptance condit
 14. **Header and footer keys are not locked** (`content.header.*`, `content.footer.*`): no page carries them, they stay Settings and stay editable after the cutover.
 15. **Strict translation rule for the gate**: translated text that the site shows and the pages cannot carry (a whole-row translation with more texts than the German base) blocks the cutover, without an override; the other unmapped rows are an inventory, not a blocker.
 16. **The lock may be switched off after the cutover** (the way back); the gate and the flag write are not atomic (accepted, §7); a restore into a fresh database has no markers, the gate cannot pass there, and its cutover flag is set by hand in SQL (runbook).
+17. **Translation parity blocks the cutover until 24.3.1** (binding, 2026-12-09): `TRANSLATION_PARITY_NOT_READY` is an unconditional entry of the gate, a constant in the code with a floor in the settings service, lifted only by the cutover ticket after DOM and pixel parity for every supported language. The `test.fail()` guards of 34c are not proof of parity and stay until the lift.

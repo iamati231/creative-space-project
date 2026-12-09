@@ -348,6 +348,10 @@ public class LegacyPagesMigration implements CutoverGate {
      * translated text has no place on a page (the site shows it today and the pages would not). Rows the site never
      * shows (orphans, a stale index, the Blog manager's scratch rows, a leaf row next to a whole row) do not count,
      * and neither do pages an editor changed: they are what the cutover keeps.
+     *
+     * <p>The last entry is {@link CutoverGate#TRANSLATION_PARITY_NOT_READY}, whatever the state of the copy: the pages are not
+     * yet shown in every supported language the way the site shows them. It is listed last so that the others keep their places,
+     * and it is the one nothing an operator does removes (see {@link CutoverGate#TRANSLATION_PARITY_READY}).
      */
     private List<String> cutoverBlockers(boolean sourceHashMatches, List<String> deviations, Report report) {
         List<String> blockers = new ArrayList<>();
@@ -367,6 +371,9 @@ public class LegacyPagesMigration implements CutoverGate {
         if (!uncarried.isEmpty()) {
             blockers.add("Übersetzte Texte ohne Platz in den Seiten (die Zeile löschen oder korrigieren, dazu die Schreibsperre "
                     + "kurz aufheben, dann erneut ausführen): " + listed(uncarried) + ".");
+        }
+        if (!CutoverGate.TRANSLATION_PARITY_READY) {
+            blockers.add(CutoverGate.TRANSLATION_PARITY_BLOCKER);
         }
         return List.copyOf(blockers);
     }

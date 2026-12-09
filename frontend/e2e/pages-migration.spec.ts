@@ -9,9 +9,11 @@ import { test, expect, type APIRequestContext } from '@playwright/test';
  *  2. nothing unpublished leaks - the text of a draft post is in none of the public responses (the old endpoints the
  *     site reads and the new /api/pages/*), while the mirror does hold it as a draft (a positive control, so a test
  *     that merely finds nothing cannot pass);
- *  3. the cutover switch is guarded - while the write lock is off the settings API refuses system.pages.cutover = true
- *     with the reasons and changes nothing (the lock is never set here: it would block the content writes of the
- *     specs that run beside this one);
+ *  3. the cutover switch is guarded - the settings API refuses system.pages.cutover = true with the reasons and changes
+ *     nothing (the lock is never set here: it would block the content writes of the specs that run beside this one, so
+ *     the reasons are the missing lock and TRANSLATION_PARITY_NOT_READY, the blocker that no operator action removes
+ *     until the cutover ticket (24.3.1) has proven DOM and pixel parity for every language and lifts it in the code; every
+ *     other path, spelling and parameter, with the lock set, is the backend's CutoverGateTest);
  *  4. the rollback path works through the real proxy - the export of all pages goes back in unchanged (the same text, as
  *     the runbook does it with curl), and afterwards the public pages, the mirror and the export itself are as before.
  *
@@ -189,13 +191,14 @@ test.describe('Settings-to-Pages migration (#33)', () => {
     expect(pages.find((p) => p.draftSlug === DRAFT_SLUG)?.state).toBe('DRAFT');
   });
 
-  test('the cutover switch is refused while the write lock is off: with the reasons, and nothing changes', async () => {
+  test('the cutover switch is refused: with the reasons (no write lock, and the translation parity), and nothing changes', async () => {
     const attempt = await api.put('/api/admin/settings/system.pages.cutover', { headers: auth, data: { value: 'true' } });
     try {
       expect(attempt.status(), 'cutover = true with the write lock off').toBe(409);
       const body = await attempt.json();
       expect(body.success).toBe(false);
       expect(JSON.stringify(body.data), 'the answer names the write lock').toContain('Schreibsperre');
+      expect(body.data[body.data.length - 1], 'and ends with the blocker no operator action removes').toMatch(/^TRANSLATION_PARITY_NOT_READY:/);
     } finally {
       // Only if the gate failed: leave the switch off, whatever the assertions above said.
       if (attempt.ok()) await putSetting('system.pages.cutover', 'false');
@@ -204,6 +207,7 @@ test.describe('Settings-to-Pages migration (#33)', () => {
     const verify = (await (await api.get('/api/admin/pages/migration/verify', { headers: auth })).json()).data;
     expect(verify.cutover).toBe(false);
     expect(verify.cutoverBlockers.join(' ')).toContain('Schreibsperre');
+    expect(verify.cutoverBlockers[verify.cutoverBlockers.length - 1], 'verify shows it before anyone tries').toMatch(/^TRANSLATION_PARITY_NOT_READY:/);
     expect((await rebuildMirror()).outcome, 'a rebuild is still allowed: nothing was switched').toBeTruthy();
   });
 

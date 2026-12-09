@@ -9,7 +9,7 @@ Dieses Runbook beschreibt, wie die Website-Inhalte von den Settings (`content.*`
 | Phase | Wer ist die Wahrheit? | Was passiert mit den Seiten-Tabellen? |
 |---|---|---|
 | **Vor dem Umstieg** | die Settings | Die Seiten sind eine abgeleitete Kopie; beim Start und auf Anforderung wird die Kopie neu aufgebaut. Die Website liest sie nicht. Eine Spiegelseite, die im neuen CMS bearbeitet wurde, wird **nie** ohne ausdrückliche Freigabe (`discardEdits=true`) überschrieben. |
-| **Umstieg** | – | Schreibsperre auf den Settings, letzter Abgleich, Prüfung, dann schaltet 24.3.1 das Frontend um und setzt `system.pages.cutover = true`. Der Schalter lässt sich nur setzen, solange `cutoverBlockers` leer ist (Tor, Abschnitt 2). |
+| **Umstieg** | – | Schreibsperre auf den Settings, letzter Abgleich, Prüfung, dann schaltet 24.3.1 das Frontend um und setzt `system.pages.cutover = true`. Der Schalter lässt sich nur setzen, solange `cutoverBlockers` leer ist (Tor, Abschnitt 2). **Bis das Ticket für den tatsächlichen Umstieg (24.3.1) die Sperre `TRANSLATION_PARITY_NOT_READY` aufhebt, ist die Liste nie leer: der Umstieg ist gesperrt.** |
 | **Nach dem Umstieg** | die Seiten | Die Seiten sind die **einzige** Kopie der Inhalte. Die Migration baut nichts mehr neu auf (409). Inhalte, die im neuen CMS entstehen, gibt es nirgends sonst. |
 
 ## Voraussetzungen
@@ -47,8 +47,9 @@ curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/admin/pages/migration/verif
 
   Der automatische Lauf beim Start verwirft nie etwas: er schreibt eine WARN-Zeile (`Legacy pages migration not run: …`) und lässt
   die Kopie, wie sie ist; der nächste Start fragt erneut.
-- `data.cutoverBlockers` ist die Liste dessen, woran der Umstieg jetzt scheitern würde (Abschnitt 2, Schritt 5). Vor dem Umstieg
-  muss sie **leer** sein.
+- `data.cutoverBlockers` ist die Liste dessen, woran der Umstieg jetzt scheitern würde (Abschnitt 2, Schritt 5). Alles, was ein
+  Operator beheben kann, muss behoben sein; dann steht nur noch `TRANSLATION_PARITY_NOT_READY` darin (die Sperre ohne Ausweg, siehe
+  Abschnitt 2, Schritt 5). Leer ist die Liste erst, wenn 24.3.1 diese Sperre im Code aufgehoben hat.
 - `data.report` ist die Liste dessen, was die Migration nicht exakt abbilden konnte (z. B. Übersetzungen, deren Struktur vom
   deutschen Original abweicht). Sie ist **vor dem Umstieg zu lesen** und zu bewerten; sie wird nicht migriert, nur gemeldet.
   Zwei Arten von Hinweisen haben Folgen:
@@ -97,15 +98,24 @@ Beiträgen verschieben. Nach dem Umstieg ändert sich der Slug einer Seite nie v
    `outcome` ist `REBUILT` (oder `CREATED`); `pages`/`published`/`drafts` müssen zu den Erwartungen passen. `422` heißt: eine Seite
    lässt sich nicht speichern (die Meldung nennt sie, z. B. zu groß); es wurde nichts geändert. `409` heißt: es gibt bearbeitete
    Spiegelseiten (die Meldung nennt sie; Abschnitt 1) oder der Umstieg ist schon erfolgt.
-3. **Prüfen:** `verify` muss `deviations: []`, `sourceHashMatches: true` und `cutoverBlockers: []` zeigen.
+3. **Prüfen:** `verify` muss `deviations: []`, `sourceHashMatches: true` und in `cutoverBlockers` nur noch
+   `TRANSLATION_PARITY_NOT_READY` zeigen (nach der Aufhebung durch 24.3.1: `[]`).
 4. **Export als Sicherung** (Abschnitt 3), bevor das Frontend umgestellt wird.
 5. **Umschalten** (Issue 24.3.1): Frontend liest die Seiten, `system.pages.cutover = true`. Das Setzen
    (`PUT /api/admin/settings/system.pages.cutover`, ebenso `…/bulk` und `…/publish`) läuft durch das **Tor**: solange
    `cutoverBlockers` nicht leer ist, antwortet die API mit **409** und der Liste der Gründe in `data`; es wird nichts geschrieben.
    Gründe: die Schreibsperre ist nicht gesetzt; die Settings haben sich seit dem letzten Lauf geändert (oder er lief nie); die Seiten
-   weichen von den Settings ab; übersetzte Texte haben keinen Platz in den Seiten. Bearbeitete Spiegelseiten sind kein Grund (der
-   Umstieg behält sie). Zurück auf `false` und ein erneutes `true` bei schon gesetztem Schalter gehen immer durch. Ab hier antwortet
-   `POST …/migration/run` mit **409**, auch mit `force` und `discardEdits`.
+   weichen von den Settings ab; übersetzte Texte haben keinen Platz in den Seiten; **`TRANSLATION_PARITY_NOT_READY`** (immer der letzte
+   Eintrag). Bearbeitete Spiegelseiten sind kein Grund (der Umstieg behält sie). Zurück auf `false` und ein erneutes `true` bei schon
+   gesetztem Schalter gehen immer durch. Ab hier antwortet `POST …/migration/run` mit **409**, auch mit `force` und `discardEdits`.
+
+   **`TRANSLATION_PARITY_NOT_READY`:** Die Seiten geben die übersetzten Texte noch nicht in allen unterstützten Sprachen so wieder wie
+   die Website heute (der Renderer zeigt nur Deutsch). Diese Sperre ist **die einzige, die kein Operator aufheben kann**: kein
+   Schalter und kein Parameter (`force`, `discardEdits`) umgeht sie, und kein Schreibweg kommt vorbei (Einzel-, Bulk- und
+   Publish-Update, Seeder, Dienst: der Settings-Dienst selbst verweigert das Einschalten). Sie steht als Konstante im Code
+   (`CutoverGate.TRANSLATION_PARITY_READY`) und wird erst im Ticket für den tatsächlichen Umstieg (24.3.1) aufgehoben, in derselben
+   Änderung, die die vollständige DOM- und Pixel-Parität für **alle** unterstützten Sprachen nachweist. Die `test.fail()`-Wächter der
+   E2E-Suite bleiben bis dahin und sind **kein** Nachweis der Parität. Bis zur Aufhebung gibt es keinen Stand „nach dem Umstieg“.
 
 Zurück **vor** Schritt 5: Sperre wieder auf `false` setzen. Es ist nichts umgestellt, die Settings sind weiter die Wahrheit.
 
@@ -150,7 +160,9 @@ der alte Stand unverändert. Er schreibt einen Audit-Eintrag `PAGES_IMPORT`.
 - Import in eine **frische oder ältere** Datenbank: dort fehlt, was die letzte Migration angelegt hat. Jede importierte Spiegelseite
   gilt als bearbeitet (`editedPages`), kein Lauf überschreibt sie ohne `discardEdits=true`, und das Tor lässt den Umstieg dort nicht
   zu (die Settings passen zu keinem Lauf). Den Stand „nach dem Umstieg“ stellt man deshalb **von Hand in SQL** her (Notfall-Weg,
-  nur für diesen Fall; die beiden Zeilen legt V14 beim Start einer frischen Datenbank an):
+  nur für diesen Fall; die beiden Zeilen legt V14 beim Start einer frischen Datenbank an). Das gilt nur für einen Stand, den es
+  wirklich gab: solange `TRANSLATION_PARITY_NOT_READY` besteht, hat keine Datenbank umgestellt, und diese Anweisung ist **kein Weg am
+  Tor vorbei**:
 
   ```bash
   docker compose exec -T postgres psql -U csuser -d creativespace -v ON_ERROR_STOP=1 -c \
@@ -197,9 +209,14 @@ Die Wiederherstellung ist automatisiert gegen PostgreSQL getestet (Export → L�
       24.3.2 übergeben.
 - [ ] Schutz bearbeiteter Seiten: eine Spiegelseite im Editor ändern, dann liefert `run?force=true` **409** mit dem Seitennamen und
       `verify.editedPages` nennt sie; erst `discardEdits=true` baut neu auf.
-- [ ] Tor: `PUT …/system.pages.cutover` mit `true` **vor** der Schreibsperre liefert **409** mit Begründung und ändert nichts.
+- [ ] Tor: `PUT …/system.pages.cutover` mit `true` **vor** der Schreibsperre liefert **409** mit Begründung (die Schreibsperre fehlt,
+      `TRANSLATION_PARITY_NOT_READY`) und ändert nichts.
 - [ ] Schreibsperre gesetzt: Speichern im Blog-Manager liefert 423 und eine verständliche Meldung.
-- [ ] Letzter Abgleich (`run?force=true`) und erneutes `verify` sauber (`cutoverBlockers: []`).
+- [ ] Letzter Abgleich (`run?force=true`) und erneutes `verify` sauber (`cutoverBlockers` nennt nur noch
+      `TRANSLATION_PARITY_NOT_READY`).
+- [ ] Mit gesetzter Schreibsperre und sauberem `verify`: Einzel-, Bulk- (`…/bulk`) und Publish-Update (`…/publish`) von
+      `system.pages.cutover` liefern weiter **409** `TRANSLATION_PARITY_NOT_READY`, auch mit `?force=true`; der Schalter bleibt `false`
+      (danach die Schreibsperre wieder auf `false`).
 - [ ] Export gezogen, Staging-Seiten-Tabellen mit `mode=REPLACE` aus dem Export wiederhergestellt, `verify` und die öffentliche Seite
       (Startseite, ein Beitrag, die Blog-Übersicht) unverändert.
 - [ ] Rollback einmal durchgespielt (Abschnitt 6) und die Website danach geprüft.
