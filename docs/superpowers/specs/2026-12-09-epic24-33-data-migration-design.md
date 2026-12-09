@@ -221,8 +221,9 @@ mapper cannot do that).
   exists nowhere else), so the settings API refuses to switch it on while the gate has objections: `PUT {key}`, `bulk` and `publish`
   answer **409** with `data` = the list of blockers, nothing is written. Blockers: (1) the write lock is not on; (2) the Settings
   changed since the last run, or it never ran (`sourceHashMatches` false); (3) `verify` has deviations (the mirror is stale or
-  damaged); (4) translated text that the pages cannot carry (`TRANSLATION_TEXT_NOT_CARRIED`, §5): no cutover with unmigrated
-  translated content; (5) ⚑ `TRANSLATION_PARITY_NOT_READY`, **always**, whatever the state of the copy (binding decision of
+  damaged); (4) a stored mirror revision (draft or published) breaks the section schema (`SCHEMA_VIOLATION`, added by #34: the
+  migration copies what the Settings hold and does not fail on it, `verify` reports it); (5) translated text that the pages
+  cannot carry (`TRANSLATION_TEXT_NOT_CARRIED`, §5): no cutover with unmigrated translated content; (6) ⚑ `TRANSLATION_PARITY_NOT_READY`, **always**, whatever the state of the copy (binding decision of
   2026-12-09): the pages are not yet shown in every supported language the way the site shows them (they already carry the
   translations; the page renderer of #34 draws the German text), so the cutover is refused until the cutover ticket (24.3.1) has
   proven DOM and pixel parity for every supported language. It is the last entry of the list (the others keep their places) and the

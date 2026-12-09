@@ -52,12 +52,17 @@ curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/admin/pages/migration/verif
   Abschnitt 2, Schritt 5). Leer ist die Liste erst, wenn 24.3.1 diese Sperre im Code aufgehoben hat.
 - `data.report` ist die Liste dessen, was die Migration nicht exakt abbilden konnte (z. B. Übersetzungen, deren Struktur vom
   deutschen Original abweicht). Sie ist **vor dem Umstieg zu lesen** und zu bewerten; sie wird nicht migriert, nur gemeldet.
-  Zwei Arten von Hinweisen haben Folgen:
+  Drei Arten von Hinweisen haben Folgen:
   - `TRANSLATION_TEXT_NOT_CARRIED`: ein übersetzter Text, den die Website heute zeigt und den die Seiten nicht abbilden können
     (die ganze Übersetzungszeile hat mehr Einträge als das deutsche Original). Er **blockiert den Umstieg**: kein Umstieg mit nicht
     migrierten Übersetzungen. Abhilfe: die Zeile korrigieren oder löschen (die Schreibsperre dazu kurz aufheben), dann erneut
     ausführen. Die übrigen nicht abgebildeten Zeilen (`report.translations.<sprache>.unmapped`) zeigt die Website heute nicht;
     sie sind eine Bestandsliste und blockieren nicht.
+  - `SCHEMA_VIOLATION` (Teil von `report.findings`, nur in `verify`): eine gespeicherte Seitenrevision verletzt das Schema der
+    Abschnitte (#34), z. B. `delay` als Text statt als Zahl. Die Migration kopiert, was in den Einstellungen steht, und bricht deshalb
+    nicht ab; `verify` nennt die Stelle (`home (Entwurf): /2/content/items/0/delay: …`, höchstens drei je Revision). Er **blockiert den
+    Umstieg**: kein Umstieg mit Seiten, die der Editor und der Import nicht annehmen würden. Abhilfe: die Einstellung korrigieren (die
+    Schreibsperre dazu kurz aufheben) und erneut ausführen, oder die Seite im Editor korrigieren.
   - `SLUG_COLLISION` und `SLUG_TRUNCATED`: siehe „Slugs und Weiterleitungen“ unten.
 - `data.cutover` ist `false`, solange nicht umgestellt wurde.
 
