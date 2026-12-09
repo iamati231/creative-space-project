@@ -170,15 +170,39 @@ renderer knows, `anchor` and `loading`. ⚑ The rest is my call and stands unles
   writes all of them. AOS is handled as §6 says: the scoped rule `.page-preview [data-aos]` (with a test) and no `AOS.init()` in the renderer.
 - `MainSite` is `settingsToPage` plus `PageRenderer live`. Its seven snapshots (block orders, flags, loading) were written against the unchanged
   `MainSite` and are byte-identical after the switch.
-- `/_pages/:slug` (`MirrorPage`, `usePage`) draws a published page from the pages API. It is temporary and not linked: the cutover (24.3.1)
-  replaces it by making the pages the source of `/`. A draft and a page that does not exist are both "missing" (the API does not tell them apart).
-- The proof that the mirror is ready is in `pages-migration.spec.ts`: it draws `/` and `/_pages/home` and compares them element by element (tags,
-  attributes, values and text; the attribute order and the classes AOS and the slider's timer set are not part of it). It has controls (every
-  section is there, with its text) and a negative control (a Settings change the mirror has not seen makes the two differ). The acceptance table
-  asks for a pixel delta of at most 1 %. The element comparison is stricter for what can differ between the two sources, and it does not depend
-  on the timer of the portfolio slider; the pixel baselines of the existing visual specs keep covering `/`, which now runs through the renderer.
-- Limit: the mirror route draws the source language. The translation snapshots of a page (`translations` of `PublicPageView`) are applied when
-  the pages become the source of the site, so the comparison runs in German.
+- The mirror entry is `/?mirror=<slug>` (`MirrorEntry`, `MirrorPage`, `usePage`): it draws a published page of the pages API **at the address of
+  the site**, so that header and footer are the ones `/` has (the header looks at the path; at `/_pages/home`, the first address tried, it was drawn
+  differently, which a pixel run showed). It is temporary, not linked, and **off by default**: `HomeRoute`, which `App` mounts at `/`, is `MainSite`
+  itself unless the build sets `REACT_APP_ENABLE_MIRROR_ROUTE=true`, which only `docker-compose.ci.yml` does (the `frontend/Dockerfile` default is
+  `false`). The entry is required inside that build-time condition, so a build that sets the variable to `false`, like every Docker build without
+  the CI file, has neither the entry nor the code of the mirror page in its bundle (checked); a build that leaves it unset (`yarn start`, the
+  Frontend CI job) has the code but nothing reaches it. A draft and a page that does not exist are both "missing" (the API does not tell them
+  apart). The cutover (24.3.1) replaces the entry by making the pages the source of `/`.
+- **Element parity** (`pages-migration.spec.ts`) draws `/` and `/?mirror=home` and compares them element by element (tags, attributes, values and
+  text; the attribute order and the classes AOS and the slider's timer set are not part of it). Controls: every section is there, with its text;
+  a negative control: a Settings change the mirror has not seen makes the two differ.
+- **Pixel parity** (`home-page-pixels.spec.ts`) is the acceptance criterion of §7: a delta of at most 1 % of the pixels, on the desktop and the
+  mobile project. What varies by itself is held still (`e2e/support/stablePage.ts`): requests to other origins are refused (CDN fonts and icons)
+  or answered with a grey stand-in (photos); a fake clock starts at a fixed time and is paused two minutes after the load, with the slider put on
+  its first slide; AOS is in its final state and no transition runs; lazy images are loaded and decoded; the theme is light; and the page is
+  photographed at **one device pixel per CSS pixel**. The last one was found, not chosen: the phone's page is 8229 CSS px tall, which at the phone's
+  2.625 device pixels per CSS pixel is more than the 16384 px Chromium seems to rasterise in one piece, and two photographs of the very same page
+  then differed in up to 1.2 % of the pixels (text anti-aliasing) in about half of ten rounds; at one device pixel per CSS pixel they never did, in
+  ten rounds (the limit as the cause is likely, not proven; the font-rendering flags tried did not help). Controls: two photographs of one page
+  differ in at most 0.01 %, and a negative control: another hero title in the page the API serves shows in the pixels.
+  Three comparisons: the two sources against each other (any platform; measured: identical, 0 %, in the Linux container in ten of ten rounds, and
+  0.0003 % desktop and 0 % mobile on Windows), and `/` and `/?mirror=home` each against **one Linux baseline of the site as it was before 34 (dev
+  `a85cb460`)**, `home-<project>-linux.png`. The existing Linux baselines were run against that same unchanged build first (86 of them, untouched),
+  as the control that the environment renders as CI does. There are no Windows baselines for it.
+- **Translations.** German is the only language of the temporary mirror entry in Phase 2 (accepted). **Binding precondition of the cutover:** complete
+  translation parity for every supported language. The pages already carry the translated texts (`translations` of `PublicPageView`); the renderer
+  does not apply them yet. The guard is in `pages-migration.spec.ts`: a table of the languages the site supports (a language that is added fails
+  its test until it has a line), a test that the pages carry a translated text and the site shows it, and the comparison itself, marked
+  `test.fail()` while the language is `open`: when the renderer closes the gap the test passes, Playwright fails the run ("expected to fail"), and
+  whoever closed it makes the comparison real and the language `proven`. Before the cutover every language needs the element parity above **and**
+  the pixel parity.
+- `usePage`: the one mutant that survives its mutation test (`'page' in state` instead of `state.status === 'ready'`) is equivalent, since only
+  the `ready` state has a `page`; no test can tell them apart and none was added for it.
 
 ## 7. Acceptance criteria and their tests
 
@@ -188,7 +212,7 @@ renderer knows, `anchor` and `loading`. ⚑ The rest is my call and stands unles
 | Unknown `type` or `variant` on write → 400 | Backend: create, saveDraft, restore, import each reject an unknown type, an unknown variant and a wrong content kind |
 | `SectionRenderer` renders all variants without regressions | Jest snapshots per type and variant, taken against the **current** components before the refactor |
 | `type` is a strict union | `schema.typecheck.ts`: `@ts-expect-error` lines that `yarn build` (tsc) fails on when they stop being errors |
-| `live` renders identically to the site | Playwright: pixel delta ≤ 1 % against the current site, from the Settings adapter and from the mirror API |
+| `live` renders identically to the site | Playwright `home-page-pixels.spec.ts`: pixel delta ≤ 1 % against one Linux baseline of the unchanged site, from the Settings adapter and from the mirror API; element parity in `pages-migration.spec.ts`; per supported language before the cutover (see 34c) |
 | `preview` leaks no state | Jest spy test (§6) |
 | One common definition | CI: `schema:check` regenerates and diffs; Jest: registry variants equal the schema; backend: the schema file is the one that is validated against |
 | Unknown fields are never removed | Backend: create, saveDraft, restore and import keep an unknown field at section level and in nested objects (the stored revision still has it); the validator test passes a document with unknown fields |
@@ -206,3 +230,5 @@ Hero variants (24.2.4), the editor UI (24.3.x), the cutover wiring (24.3.1), red
 - Create-react-app's Jest does not type-check; the exhaustiveness and union guarantees come from `yarn build`, which CI runs.
 - The pixel check compares against baselines that exist for the current site; if the refactor changes a pixel on purpose, the baseline
   change needs its own proof, as with the earlier baselines.
+- The home page baselines exist for Linux only. If CI renders them differently from the container they were made in (fonts), the first CI run says
+  so, and the baselines are taken from CI's own output, as for the earlier ones; the 1 % limit is never widened.

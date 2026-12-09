@@ -230,6 +230,63 @@ test.describe('Settings-to-Pages migration (#33)', () => {
       await expect(page.locator('body')).not.toContainText(DRAFT_TEXT);
       await expect(page.locator('body')).not.toContainText(DRAFT_TITLE);
     });
+
+    // Translations. The mirror route draws the source language only (accepted for the temporary route). The pages already carry the
+    // translated texts (`translations` in /api/pages/<slug>), but the renderer does not apply them yet. Before the cutover (24.3.1)
+    // EVERY language the site supports needs the same proof German has above, so this table says where each language stands:
+    //  - 'open': the guard below documents the gap. When the renderer closes it the guard passes, Playwright fails the run ("expected
+    //    to fail"), and whoever did it turns the guard into the real comparison by deleting the test.fail() line and marking 'proven'.
+    //  - a language that is not in the table (one was added in the admin) fails the first test: it has no proof at all.
+    const LANGUAGES: Record<string, 'proven' | 'open'> = { de: 'proven', en: 'open' };
+    const MARKED_KEY = 'content.hero.title';
+
+    test('the translation proof knows every language the site supports', async () => {
+      const response = await api.get('/api/public/languages');
+      expect(response.ok(), `GET /api/public/languages: ${response.status()}`).toBeTruthy();
+      const supported = (await response.json()).data.map((language: { code: string }) => language.code).sort();
+      expect(Object.keys(LANGUAGES).sort(), 'a language was added or removed: give it a line in LANGUAGES, and a proof before the cutover').toEqual(supported);
+    });
+
+    for (const language of Object.keys(LANGUAGES).filter((code) => LANGUAGES[code] === 'open')) {
+      test.describe(`translation parity in ${language} (open until the cutover)`, () => {
+        test.use({ locale: language });
+        const MARKER = `Uebersetzter Titel ${language} ${RUN}`;
+
+        test.beforeAll(async () => {
+          const saved = await api.post('/api/admin/translations', {
+            headers: auth,
+            data: { key: MARKED_KEY, langCode: language, value: MARKER, category: 'content' },
+          });
+          expect(saved.ok(), `POST translation: ${saved.status()}`).toBeTruthy();
+          await rebuildMirror();
+        });
+
+        test.afterAll(async () => {
+          const deleted = await api.delete(`/api/admin/translations/${MARKED_KEY}/${language}`, { headers: auth });
+          expect(deleted.ok(), `DELETE translation: ${deleted.status()}`).toBeTruthy();
+          await rebuildMirror();
+        });
+
+        test(`the pages carry the ${language} text, and the site shows it`, async ({ page }) => {
+          const home = JSON.parse(await publicBody('/api/pages/home')).data;
+          expect(JSON.stringify(home.translations?.[language]), `the pages carry no ${language} text`).toContain(MARKER);
+
+          await page.goto('/');
+          await expect(page.locator('section#hero'), `the site shows no ${language} text`).toContainText(MARKER, { timeout: 30_000 });
+        });
+
+        test(`OPEN (binding before the cutover): the mirror draws the ${language} page as the site does`, async ({ page }) => {
+          test.fail(true, `the mirror route draws the source language: the renderer does not apply the ${language} text the pages carry yet`);
+          const fromSettings = await drawnHome(page, '/');
+          const fromMirror = await drawnHome(page, '/?mirror=home');
+
+          expect(fromSettings.find((s) => s.anchor === 'hero')!.html.join('\n'), 'control: the site draws the translated text').toContain(MARKER);
+          fromSettings.forEach((section, index) => {
+            expect(fromMirror[index].html, `#${section.anchor} drawn from the mirror differs from the one drawn from the Settings, in ${language}`).toEqual(section.html);
+          });
+        });
+      });
+    }
   });
 
   test('a published post keeps its detail page and exists as a page', async ({ page }) => {
