@@ -1,12 +1,18 @@
 package de.creativespace.backend.pages;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import de.creativespace.backend.pages.LegacyContentMapper.Report;
 import de.creativespace.backend.pages.LegacyPagesMigration.MigrationFailedException;
+import de.creativespace.backend.pages.LegacyPagesMigration.MigrationRefusedException;
 import de.creativespace.backend.pages.LegacyPagesMigration.Outcome;
 import de.creativespace.backend.pages.LegacyPagesMigration.RunResult;
 import de.creativespace.backend.settings.SettingsSeeder;
 import de.creativespace.backend.translations.TranslationSeeder;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.annotation.OrderUtils;
 
@@ -15,6 +21,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -52,6 +59,25 @@ class LegacyPagesMigrationRunnerTest {
         when(migration.run(false)).thenThrow(new MigrationFailedException("page cannot be stored", null));
 
         assertDoesNotThrow(() -> runner.run());
+    }
+
+    @Test
+    void aRefusedMigration_isAWarningNotAFailure_andTheAppKeepsStarting() {
+        when(migration.run(false)).thenThrow(new MigrationRefusedException("Die Seiten [home] wurden bearbeitet; discardEdits=true gibt frei."));
+        Logger logger = (Logger) LoggerFactory.getLogger(LegacyPagesMigrationRunner.class);
+        ListAppender<ILoggingEvent> logged = new ListAppender<>();
+        logged.start();
+        logger.addAppender(logged);
+
+        try {
+            assertDoesNotThrow(() -> runner.run());
+        } finally {
+            logger.detachAppender(logged);
+        }
+
+        assertEquals(List.of(Level.WARN), logged.list.stream().map(ILoggingEvent::getLevel).toList(),
+                "the operator has to decide, the next start asks again: not an error, and not silence either");
+        assertTrue(logged.list.getFirst().getFormattedMessage().contains("discardEdits"), logged.list.getFirst().getFormattedMessage());
     }
 
     @Test

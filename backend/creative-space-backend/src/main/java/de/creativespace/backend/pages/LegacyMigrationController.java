@@ -25,10 +25,14 @@ public class LegacyMigrationController {
         this.migration = migration;
     }
 
-    /** {@code force} rebuilds the mirror even when it already matches (for example after a page of it was edited). */
+    /**
+     * {@code force} rebuilds the mirror even when it already matches. A mirror page that was changed in the new CMS is
+     * never overwritten unless {@code discardEdits} approves it: without it the answer is 409 and names the pages.
+     */
     @PostMapping("/run")
-    public ResponseEntity<ApiResponse<RunResult>> run(@RequestParam(defaultValue = "false") boolean force) {
-        return ResponseEntity.ok(ApiResponse.ok("Migration ausgeführt", migration.run(force)));
+    public ResponseEntity<ApiResponse<RunResult>> run(@RequestParam(defaultValue = "false") boolean force,
+                                                      @RequestParam(defaultValue = "false") boolean discardEdits) {
+        return ResponseEntity.ok(ApiResponse.ok("Migration ausgeführt", migration.run(force, discardEdits)));
     }
 
     @GetMapping("/verify")

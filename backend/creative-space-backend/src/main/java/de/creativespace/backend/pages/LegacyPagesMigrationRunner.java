@@ -44,6 +44,9 @@ class LegacyPagesMigrationRunner implements CommandLineRunner {
                 result.report().findings().forEach(finding ->
                         log.warn("Legacy pages migration [{}] {}: {}", finding.code(), finding.subject(), finding.message()));
             }
+        } catch (LegacyPagesMigration.MigrationRefusedException e) {
+            // Not a failure: the operator has to decide (the next start asks again), and the mirror is left as it is.
+            log.warn("Legacy pages migration not run: {}", e.getMessage());
         } catch (RuntimeException e) {
             log.error("Legacy pages migration failed and was rolled back; the site is not affected, the next start retries it.", e);
         }
