@@ -1,6 +1,8 @@
 package de.creativespace.backend.translations;
 
 import de.creativespace.backend.common.ApiResponse;
+import de.creativespace.backend.settings.SettingsService;
+import de.creativespace.backend.settings.UnpublishedPosts;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -11,9 +13,11 @@ import java.util.Map;
 public class TranslationController {
 
     private final TranslationService translationService;
+    private final SettingsService settingsService;
 
-    public TranslationController(TranslationService translationService) {
+    public TranslationController(TranslationService translationService, SettingsService settingsService) {
         this.translationService = translationService;
+        this.settingsService = settingsService;
     }
 
     // ── Public Endpoints ─────────────────────────────────────────────────────
@@ -28,12 +32,14 @@ public class TranslationController {
     }
 
     /**
-     * GET /api/public/translations/{langCode} - Alle Übersetzungen für eine Sprache
+     * GET /api/public/translations/{langCode} - Alle Übersetzungen für eine Sprache,
+     * ohne die Zeilen unveröffentlichter Blog-Beiträge (siehe {@link UnpublishedPosts})
      */
     @GetMapping("/api/public/translations/{langCode}")
     public ResponseEntity<ApiResponse<Map<String, String>>> getTranslations(@PathVariable String langCode) {
         Map<String, String> translations = translationService.getTranslationsAsMap(langCode);
-        return ResponseEntity.ok(ApiResponse.ok("OK", translations));
+        String posts = settingsService.getOrNull(UnpublishedPosts.POSTS_KEY);
+        return ResponseEntity.ok(ApiResponse.ok("OK", UnpublishedPosts.redactTranslations(translations, posts)));
     }
 
     // ── Admin Endpoints ──────────────────────────────────────────────────────
