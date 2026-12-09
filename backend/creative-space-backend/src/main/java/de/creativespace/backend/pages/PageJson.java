@@ -4,6 +4,7 @@ import de.creativespace.backend.pages.PageService.PageValidationException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.cfg.EnumFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -37,13 +38,33 @@ final class PageJson {
             try {
                 value = STRICT.readValue(body, type);
             } catch (JacksonException e) {
-                throw new PageValidationException("Der Request-Body ist kein gültiges JSON-Dokument "
-                        + "(Syntaxfehler, doppelter Objektschlüssel, Inhalt nach dem Dokument oder falsche Struktur).");
+                throw invalid();
             }
         }
         if (value == null) {
             throw new PageValidationException("Request-Body fehlt.");
         }
         return value;
+    }
+
+    /** The body as a tree, parsed as strictly as {@link #read}: for a document that is checked field by field afterwards. */
+    static JsonNode readTree(byte[] body) {
+        JsonNode value = null;
+        if (body != null && body.length > 0) {
+            try {
+                value = STRICT.readTree(body);
+            } catch (JacksonException e) {
+                throw invalid();
+            }
+        }
+        if (value == null || value.isMissingNode()) {
+            throw new PageValidationException("Request-Body fehlt.");
+        }
+        return value;
+    }
+
+    private static PageValidationException invalid() {
+        return new PageValidationException("Der Request-Body ist kein gültiges JSON-Dokument "
+                + "(Syntaxfehler, doppelter Objektschlüssel, Inhalt nach dem Dokument oder falsche Struktur).");
     }
 }
