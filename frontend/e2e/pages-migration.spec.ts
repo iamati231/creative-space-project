@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext } from '@playwright/test';
+import { test, expect, type APIRequestContext, type APIResponse } from '@playwright/test';
 
 /**
  * Epic #24, issue #33: the Settings content is mirrored into the new page tables at startup (and on demand), while
@@ -15,7 +15,9 @@ import { test, expect, type APIRequestContext } from '@playwright/test';
  *     until the cutover ticket (24.3.1) has proven DOM and pixel parity for every language and lifts it in the code; every
  *     other path, spelling and parameter, with the lock set, is the backend's CutoverGateTest);
  *  4. the rollback path works through the real proxy - the export of all pages goes back in unchanged (the same text, as
- *     the runbook does it with curl), and afterwards the public pages, the mirror and the export itself are as before.
+ *     the runbook does it with curl), and afterwards the public pages, the mirror and the export itself are as before;
+ *  5. the section schema (#34) guards the page data - every write path refuses a section it does not accept and names the
+ *     place, and a legacy value it does not accept is reported by the migration and blocks the cutover.
  *
  * It writes a custom section, a published post and a draft post through the admin API, rebuilds the mirror, and puts
  * everything back afterwards: the other specs compare screenshots of the seeded content and must not see this one.
@@ -40,7 +42,7 @@ const PUBLISHED_SLUG = slugOf(PUBLISHED_TITLE);
 const DRAFT_SLUG = slugOf(DRAFT_TITLE);
 
 const BUILT_IN = ['hero', 'about', 'services', 'portfolio', 'blog', 'contact'] as const;
-const TOUCHED_KEYS = ['content.page.blockOrder', 'content.page.customSections', 'content.blog.posts'] as const;
+const TOUCHED_KEYS = ['content.page.blockOrder', 'content.page.customSections', 'content.blog.posts', 'content.about.paragraphs'] as const;
 
 let api: APIRequestContext;
 let auth: Record<string, string>;
@@ -209,6 +211,82 @@ test.describe('Settings-to-Pages migration (#33)', () => {
     expect(verify.cutoverBlockers.join(' ')).toContain('Schreibsperre');
     expect(verify.cutoverBlockers[verify.cutoverBlockers.length - 1], 'verify shows it before anyone tries').toMatch(/^TRANSLATION_PARITY_NOT_READY:/);
     expect((await rebuildMirror()).outcome, 'a rebuild is still allowed: nothing was switched').toBeTruthy();
+  });
+
+  test('every page write refuses a section the schema does not accept, names the place, and changes nothing', async () => {
+    // A section of a type that does not exist: create, save and import are refused alike (restore is covered by the backend tests).
+    const unknownType = [{ id: 'e2e-bad', type: 'carousel', variant: 'default', visible: true, anchor: 'e2e-bad', content: {} }];
+    const listBefore = await (await api.get('/api/admin/pages', { headers: auth })).text();
+    const exportBefore = await (await api.get('/api/admin/pages/export', { headers: auth })).text();
+    const home = (JSON.parse(listBefore).data as Array<{ id: number; version: number; draftSlug: string; activeHome: boolean }>).find((p) => p.activeHome);
+    expect(home, 'the mirror has a home page').toBeTruthy();
+
+    const refused = async (response: APIResponse, status: number, how: string) => {
+      expect(response.status(), `${how}: ${await response.text()}`).toBe(status);
+      const body = await response.json();
+      expect(body.success, how).toBe(false);
+      expect(body.message, `${how} names the schema`).toContain('verletzt das Schema der Abschnitte');
+      expect(body.message, `${how} names the place`).toContain('/0/type');
+    };
+
+    await refused(await api.post('/api/admin/pages', { headers: auth, data: { slug: `e2e-refused-${RUN}`, title: 'E2E', content: unknownType } }), 400, 'create');
+    await refused(
+      await api.put(`/api/admin/pages/${home!.id}/draft`, {
+        headers: auth,
+        data: { expectedVersion: home!.version, slug: home!.draftSlug, title: 'E2E', home: true, content: unknownType },
+      }),
+      400,
+      'save',
+    );
+
+    const document = JSON.parse(exportBefore);
+    const homePage = document.pages.find((p: { id: number }) => p.id === home!.id);
+    const homeDraft = document.revisions.find((r: { id: number }) => r.id === homePage.draftRevisionId);
+    homeDraft.content[0].type = 'carousel';
+    await refused(
+      await api.post('/api/admin/pages/import?mode=REPLACE', { headers: { ...auth, 'Content-Type': 'application/json' }, data: JSON.stringify(document) }),
+      422,
+      'import',
+    );
+
+    expect(await (await api.get('/api/admin/pages', { headers: auth })).text(), 'no page was created, saved or replaced').toBe(listBefore);
+    expect(await (await api.get('/api/admin/pages/export', { headers: auth })).text(), 'the export is what it was').toBe(exportBefore);
+  });
+
+  test('a legacy value the section schema does not accept is carried over, reported by run and verify, and blocks the cutover', async () => {
+    const KEY = 'content.about.paragraphs';
+    type Finding = { code: string; subject: string; message: string };
+    const violations = (report: { findings: Finding[] }) => report.findings.filter((f) => f.code === 'SCHEMA_VIOLATION');
+    const verify = async () => (await (await api.get('/api/admin/pages/migration/verify', { headers: auth })).json()).data;
+    const BLOCKER = 'Abschnitte verletzen das Schema';
+
+    try {
+      // The About section expects a list of paragraphs; the migration copies what the Settings hold, it does not judge it.
+      await putSetting(KEY, '{"a":"b"}');
+      const run = await rebuildMirror();
+      expect(violations(run.report).map((f) => f.subject), 'the run names the page').toEqual(['home']);
+      expect(violations(run.report)[0].message, 'and the place').toMatch(/^\/\d+\/content\/paragraphs: /);
+
+      const found = await verify();
+      expect(violations(found.report), 'verify says what the run said').toEqual(violations(run.report));
+      expect(found.cutoverBlockers.join(' '), 'and lists it as a blocker').toContain(BLOCKER);
+
+      const attempt = await api.put('/api/admin/settings/system.pages.cutover', { headers: auth, data: { value: 'true' } });
+      try {
+        expect(attempt.status(), 'cutover = true with a page the schema refuses').toBe(409);
+        expect(JSON.stringify((await attempt.json()).data), 'the answer names the schema').toContain(BLOCKER);
+      } finally {
+        // Only if the gate failed: leave the switch off, whatever the assertions above said.
+        if (attempt.ok()) await putSetting('system.pages.cutover', 'false');
+      }
+    } finally {
+      await putSetting(KEY, originals[KEY]);
+      await rebuildMirror();
+    }
+
+    const fixed = await verify();
+    expect(violations(fixed.report), 'with the Settings put back no violation is left').toEqual([]);
+    expect(fixed.cutoverBlockers.join(' ')).not.toContain(BLOCKER);
   });
 
   test('export and re-import of the page tables through the proxy change nothing: pages, mirror and the export itself', async () => {
