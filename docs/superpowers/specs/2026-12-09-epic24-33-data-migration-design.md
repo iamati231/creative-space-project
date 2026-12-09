@@ -51,8 +51,8 @@ Pages created (each carries `legacy_ref`):
 
 | `legacy_ref` | slug | type | nav | state |
 |---|---|---|---|---|
-| `home` | `home` (`is_home`) | `STANDARD` | visible, order 0 | published. Title "Startseite" ⚑. `seo` = the 8 `seo.*` keys (`robotsIndex` → boolean, only the string `false` is false). |
-| `blog-index` | `blog` | `BLOG_INDEX` | visible iff the header `navLinks` contain `#blog` or `/blog` (order = its index there) | published iff `feature.blog.enabled` ≠ `false`, otherwise draft ⚑. Fixes the dead `/blog` breadcrumb target. |
+| `home` | `home` (`is_home`) | `STANDARD` | visible, order 0 | published. Title "Startseite" ⚑. `seo` = the `seo.*` keys, blank ones omitted: `metaTitle` → `title`, `metaDescription` → `description`, the others keep their names; `robotsIndex` → boolean (trimmed, case-insensitive `false` is false, any other non-blank text true). A value over its limit is cut and reported (`SEO_TRUNCATED`). |
+| `blog-index` | `blog` | `BLOG_INDEX` | visible iff the header `navLinks` contain `#blog` or `/blog` (order = its index there) | published iff `feature.blog.enabled` is on by the site's own rule (`getFeatureEnabled`: absent, or `true` in any case; `false`, empty, `0`, `yes` are off), otherwise draft ⚑ (`BLOG_FEATURE_OFF`). Fixes the dead `/blog` breadcrumb target. |
 | `blog-post:<i>` | see slugs | `BLOG_POST` | hidden | published iff `published !== false`; a draft post gets **only a draft revision** (`published_revision_id` stays NULL). Never published by the migration. |
 
 **Section object** (element of `content`):
@@ -62,14 +62,17 @@ Pages created (each carries `legacy_ref`):
 ```
 
 - `type` is lower case ⚑: `hero`, `about`, `services`, `portfolio`, `blog`, `contact`, `custom`, plus the new `blog-post`
-  (the body of a post page; #34 must register it). `variant` is `default`; for `custom` it is the legacy `template` (`text`/`cards`).
+  (the body of a post page; #34 must register it). `variant` is `default`; for `custom` it is the legacy `template` (`text`/`cards`;
+  any other value renders like `text` on the site, so it becomes `text` and is reported: `CUSTOM_TEMPLATE_UNKNOWN`).
 - `id` is `UUID.nameUUIDFromBytes("<legacy_ref>/<anchor>")` (version 3): deterministic, so a rebuild with unchanged input yields
   byte-identical documents and stable translation keys. Sections the editor creates later get random UUIDs.
 - `anchor` is the built-in key (`hero`…`contact`) or the custom section's legacy id; it keeps `#services` and `#custom-…` links working.
 - `content` has today's `buildContent` shape with JSON values parsed, minus `blog.posts` (they become pages). Unknown extra keys
   inside JSON values or post objects are carried over untouched. Invalid JSON becomes the fallback the site renders today
   (`[]`/`{}`) plus a report warning; the raw text stays in Settings.
-- Order is `blockOrder` order; a repeated id keeps its first occurrence. Built-ins missing from `blockOrder` and custom sections
+- Order is `blockOrder` order, read like the site reads it: `enabled` by JavaScript truthiness, an empty or non-array `blockOrder` means
+  the six built-ins in default order (`BLOCK_ORDER_FALLBACK`). A repeated id is kept once, at the first entry that would render
+  (else at the first entry; `BLOCK_DUPLICATE`). Built-ins missing from `blockOrder` and custom sections
   not listed in it are **appended with `visible:false`** (today they render nothing; their content is kept); ids that exist nowhere
   are reported and skipped.
 - A post page holds one `blog-post` section: `{title, excerpt, content, image, author, date}` plus unknown extra fields. `date` stays the raw string.
@@ -183,5 +186,5 @@ export proof ✓ 33c · cutover strategy and runbook ✓ 33c · BlogManager bloc
 8. **Header/footer and their nav link lists stay Settings**; pages get `nav_*` only for home, blog index (post pages hidden).
 9. **Write lock** is enforced in the two controllers by a flag; `cutover` and the lock flag are owned by 24.3.1.
 10. **Pre-existing draft leak** is fixed in 33c with tombstones.
-11. **Feature flags** are not copied; blog index is published iff `feature.blog.enabled` ≠ `false`; home title is the constant "Startseite".
+11. **Feature flags** are not copied; blog index is published iff `feature.blog.enabled` is on by the site's `getFeatureEnabled` rule (absent or `true` in any case); home title is the constant "Startseite".
 12. **Staging proof** of export/import is automated against PostgreSQL (Testcontainers); a real staging run stays a human step.
