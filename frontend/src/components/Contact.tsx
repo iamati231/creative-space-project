@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback } from 'react';
 import api from '../services/api';
 import { useContent } from '../context/ContentContext';
 import { useSettings } from '../context/SettingsContext';
+import { socialLabel } from '../utils/socialLabel';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -41,6 +42,13 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
   const handleDragEnter = useCallback((e: React.DragEvent<HTMLDivElement>) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); }, []);
   const handleDragLeave = useCallback((e: React.DragEvent<HTMLDivElement>) => { e.preventDefault(); e.stopPropagation(); setIsDragging(false); }, []);
   const handleDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => { e.preventDefault(); e.stopPropagation(); }, []);
+  // A disabled dropzone must still swallow file drags: left alone, the browser opens the dropped file in this tab and
+  // the visitor loses everything typed into the form. "none" shows the not-allowed cursor and withdraws the drop.
+  const handleBlockedDrag = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+  }, []);
 
   const addFiles = (newFiles: File[]) => {
     if (!uploadsEnabled) {
@@ -140,7 +148,7 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
 
             <div className="social-links">
               {socials.map((s: any, i: number) => (
-                <a key={i} href={s.href} className="social-link"><i className={s.icon}></i></a>
+                <a key={i} href={s.href} className="social-link" aria-label={socialLabel(s)}><i className={s.icon} aria-hidden="true"></i></a>
               ))}
             </div>
           </div>
@@ -182,10 +190,12 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
                     role="button"
                     tabIndex={uploadBlocked ? -1 : 0}
                     aria-labelledby="contact-upload-label"
-                    onDragEnter={uploadBlocked ? undefined : handleDragEnter}
-                    onDragLeave={uploadBlocked ? undefined : handleDragLeave}
-                    onDragOver={uploadBlocked ? undefined : handleDragOver}
-                    onDrop={uploadBlocked ? undefined : handleDrop}
+                    aria-describedby="contact-upload-text contact-upload-hint"
+                    aria-disabled={uploadBlocked}
+                    onDragEnter={uploadBlocked ? handleBlockedDrag : handleDragEnter}
+                    onDragLeave={uploadBlocked ? handleBlockedDrag : handleDragLeave}
+                    onDragOver={uploadBlocked ? handleBlockedDrag : handleDragOver}
+                    onDrop={handleDrop /* when blocked, addFiles rejects it with the reason */}
                     onClick={() => !uploadBlocked && fileInputRef.current?.click()}
                     onKeyDown={(e) => {
                       if (!uploadBlocked && (e.key === 'Enter' || e.key === ' ')) {
@@ -212,8 +222,8 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
                     />
                     <div className="dropzone-content">
                       <i className={`fas ${isDragging ? 'fa-cloud-download-alt' : 'fa-cloud-upload-alt'} dropzone-icon`}></i>
-                      <p className="dropzone-text">{uploadBlocked ? `Maximal ${maxFiles} Dateien erreicht` : (isDragging ? form.dropzoneDragging : form.dropzoneText)}</p>
-                      <span className="dropzone-hint">{uploadHint}</span>
+                      <p className="dropzone-text" id="contact-upload-text">{uploadBlocked ? `Maximal ${maxFiles} Dateien erreicht` : (isDragging ? form.dropzoneDragging : form.dropzoneText)}</p>
+                      <span className="dropzone-hint" id="contact-upload-hint">{uploadHint}</span>
                     </div>
                   </div>
 
