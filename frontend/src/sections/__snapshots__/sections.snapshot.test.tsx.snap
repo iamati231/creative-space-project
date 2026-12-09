@@ -1,0 +1,1273 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`about/default empty 1`] = `
+<div>
+  <section
+    class="about"
+    id="about"
+  >
+    <div
+      class="container"
+    >
+      <div
+        class="about-content"
+      >
+        <div
+          class="about-text"
+          data-aos="fade-right"
+          data-aos-delay="100"
+        >
+          <h2
+            class="section-title"
+          />
+          <h3 />
+          <div
+            class="about-stats"
+          />
+          <a
+            class="btn btn-primary"
+            href="#"
+          >
+            Mehr erfahren
+          </a>
+        </div>
+        <div
+          class="about-image"
+          data-aos="fade-left"
+          data-aos-delay="200"
+        >
+          <img
+            alt=""
+            class="about-image-main"
+            loading="lazy"
+          />
+          <div
+            class="about-badge"
+          />
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`about/default filled 1`] = `
+<div>
+  <section
+    class="about"
+    id="about"
+  >
+    <div
+      class="container"
+    >
+      <div
+        class="about-content"
+      >
+        <div
+          class="about-text"
+          data-aos="fade-right"
+          data-aos-delay="100"
+        >
+          <h2
+            class="section-title"
+          >
+            Über uns
+          </h2>
+          <h3>
+            Wer wir sind
+          </h3>
+          <p>
+            Erster Absatz
+          </p>
+          <p>
+            Zweiter Absatz
+          </p>
+          <div
+            class="about-stats"
+          >
+            <div
+              class="stat-item"
+            >
+              <span
+                class="stat-value"
+              >
+                120+
+              </span>
+              <span
+                class="stat-label"
+              >
+                Projekte
+              </span>
+            </div>
+            <div
+              class="stat-item"
+            >
+              <span
+                class="stat-value"
+              >
+                15
+              </span>
+              <span
+                class="stat-label"
+              >
+                Jahre
+              </span>
+            </div>
+          </div>
+          <a
+            class="btn btn-primary"
+            href="#contact"
+          >
+            Mehr
+          </a>
+        </div>
+        <div
+          class="about-image"
+          data-aos="fade-left"
+          data-aos-delay="200"
+        >
+          <img
+            alt="Das Team"
+            class="about-image-main"
+            loading="lazy"
+            src="/img/about.jpg"
+          />
+          <div
+            class="about-badge"
+          >
+            Seit 2010
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`blog/default empty 1`] = `
+<div>
+  <section
+    class="blog"
+    id="blog"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      />
+      <p
+        class="section-status section-status--empty"
+      >
+        Noch keine Blogbeiträge veröffentlicht.
+      </p>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`blog/default filled 1`] = `
+<div>
+  <section
+    class="blog"
+    id="blog"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      >
+        Blog
+      </h2>
+      <div
+        class="blog-grid"
+      >
+        <div
+          class="blog-card"
+          data-aos="fade-up"
+          data-aos-delay="0"
+        >
+          <img
+            alt="Erster Post"
+            loading="lazy"
+            src="/img/post-1.jpg"
+          />
+          <div
+            class="blog-content"
+          >
+            <div
+              class="blog-meta"
+            >
+              <span
+                class="blog-date"
+              >
+                2026-01-01
+              </span>
+              <span
+                class="blog-separator"
+              >
+                ·
+              </span>
+              <span
+                class="blog-author"
+              >
+                Ada
+              </span>
+            </div>
+            <h3>
+              Erster Post
+            </h3>
+            <p>
+              Ein kurzer Auszug
+            </p>
+            <a
+              class="blog-link"
+              href="/blog/erster-post"
+            >
+              Weiterlesen
+            </a>
+          </div>
+        </div>
+        <div
+          class="blog-card"
+          data-aos="fade-up"
+          data-aos-delay="100"
+        >
+          <img
+            alt="Zweiter Post"
+            loading="lazy"
+          />
+          <div
+            class="blog-content"
+          >
+            <div
+              class="blog-meta"
+            >
+              <span
+                class="blog-date"
+              >
+                2026-02-02
+              </span>
+              <span
+                class="blog-separator"
+              >
+                ·
+              </span>
+              <span
+                class="blog-author"
+              >
+                Bob
+              </span>
+            </div>
+            <h3>
+              Zweiter Post
+            </h3>
+            <p>
+              Noch ein Auszug
+            </p>
+            <a
+              class="blog-link"
+              href="/blog/zweiter-post"
+            >
+              Weiterlesen
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`blog-post/default empty 1`] = `
+<article
+  class="blog-article-card"
+>
+  <div
+    class="blog-article-top"
+  >
+    <button
+      class="btn btn-secondary blog-back-btn"
+      type="button"
+    >
+      ← Zurück
+    </button>
+    <span
+      class="blog-reading-time"
+    >
+      1
+       Min. Lesezeit
+    </span>
+  </div>
+  <h1
+    class="blog-article-title"
+  />
+  <div
+    class="blog-meta"
+  >
+    <span />
+    <span
+      class="blog-separator"
+    >
+      ·
+    </span>
+    <span />
+  </div>
+  <div
+    class="blog-hero-image-wrap"
+  >
+    <img
+      class="blog-hero-image"
+      fetchpriority="high"
+      loading="eager"
+    />
+  </div>
+  <div
+    class="blog-article-content"
+  />
+</article>
+`;
+
+exports[`blog-post/default filled 1`] = `
+<article
+  class="blog-article-card"
+>
+  <div
+    class="blog-article-top"
+  >
+    <button
+      class="btn btn-secondary blog-back-btn"
+      type="button"
+    >
+      ← Zurück
+    </button>
+    <span
+      class="blog-reading-time"
+    >
+      1
+       Min. Lesezeit
+    </span>
+  </div>
+  <h1
+    class="blog-article-title"
+  >
+    Erster Post
+  </h1>
+  <div
+    class="blog-meta"
+  >
+    <span>
+      2026-01-01
+    </span>
+    <span
+      class="blog-separator"
+    >
+      ·
+    </span>
+    <span>
+      Ada
+    </span>
+  </div>
+  <div
+    class="blog-hero-image-wrap"
+  >
+    <img
+      alt="Erster Post"
+      class="blog-hero-image"
+      fetchpriority="high"
+      loading="eager"
+      src="/img/post-1.jpg"
+    />
+  </div>
+  <div
+    class="blog-article-content"
+  >
+    Der ganze Text des ersten Beitrags in einigen Worten
+  </div>
+</article>
+`;
+
+exports[`contact/default empty 1`] = `
+<div>
+  <section
+    class="contact"
+    id="contact"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      />
+      <div
+        class="contact-content"
+      >
+        <div
+          class="contact-info"
+          data-aos="fade-right"
+          data-aos-delay="100"
+        >
+          <h3 />
+          <p />
+          <div
+            class="contact-details"
+          >
+            <div
+              class="contact-item"
+            >
+              <i
+                class="fas fa-map-marker-alt contact-icon"
+              />
+              <strong />
+            </div>
+            <div
+              class="contact-item"
+            >
+              <i
+                class="fas fa-phone contact-icon"
+              />
+              <strong />
+            </div>
+            <div
+              class="contact-item"
+            >
+              <i
+                class="fas fa-envelope contact-icon"
+              />
+              <strong />
+            </div>
+          </div>
+          <div
+            class="social-links"
+          />
+        </div>
+        <div
+          data-aos="fade-left"
+          data-aos-delay="200"
+        >
+          <form
+            class="contact-form"
+            novalidate=""
+          >
+            <div
+              class="form-group"
+            >
+              <label
+                for="contact-name"
+              />
+              <input
+                aria-invalid="false"
+                id="contact-name"
+                name="name"
+                type="text"
+                value=""
+              />
+            </div>
+            <div
+              class="form-group"
+            >
+              <label
+                for="contact-email"
+              />
+              <input
+                aria-invalid="false"
+                id="contact-email"
+                name="email"
+                type="email"
+                value=""
+              />
+            </div>
+            <div
+              class="form-group"
+            >
+              <label
+                for="contact-subject"
+              />
+              <input
+                aria-invalid="false"
+                id="contact-subject"
+                name="subject"
+                type="text"
+                value=""
+              />
+            </div>
+            <div
+              class="form-group"
+            >
+              <label
+                for="contact-message"
+              />
+              <textarea
+                aria-invalid="false"
+                id="contact-message"
+                name="message"
+                rows="4"
+              />
+            </div>
+            <div
+              class="form-group"
+            >
+              <label
+                for="contact-upload"
+                id="contact-upload-label"
+              />
+              <div
+                aria-describedby="contact-upload-text contact-upload-hint"
+                aria-disabled="false"
+                aria-labelledby="contact-upload-label"
+                class="dropzone   "
+                role="button"
+                tabindex="0"
+              >
+                <input
+                  accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.zip"
+                  aria-labelledby="contact-upload-label"
+                  id="contact-upload"
+                  multiple=""
+                  style="display: none;"
+                  tabindex="-1"
+                  type="file"
+                />
+                <div
+                  class="dropzone-content"
+                >
+                  <i
+                    class="fas fa-cloud-upload-alt dropzone-icon"
+                  />
+                  <p
+                    class="dropzone-text"
+                    id="contact-upload-text"
+                  />
+                  <span
+                    class="dropzone-hint"
+                    id="contact-upload-hint"
+                  >
+                    Allowed: pdf, doc, docx, png, jpg, jpeg, zip • max. 10MB • up to 5 files
+                  </span>
+                </div>
+              </div>
+            </div>
+            <button
+              class="btn btn-primary btn-full"
+              type="submit"
+            >
+              <i
+                class="fas fa-paper-plane"
+              />
+               
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`contact/default filled 1`] = `
+<div>
+  <section
+    class="contact"
+    id="contact"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      >
+        Kontakt
+      </h2>
+      <div
+        class="contact-content"
+      >
+        <div
+          class="contact-info"
+          data-aos="fade-right"
+          data-aos-delay="100"
+        >
+          <h3>
+            Lass uns reden
+          </h3>
+          <p>
+            Wir melden uns schnell
+          </p>
+          <div
+            class="contact-details"
+          >
+            <div
+              class="contact-item"
+            >
+              <i
+                class="fas fa-map-marker-alt contact-icon"
+              />
+              <strong>
+                Musterstraße 1
+              </strong>
+            </div>
+            <div
+              class="contact-item"
+            >
+              <i
+                class="fas fa-phone contact-icon"
+              />
+              <strong>
+                +49 123 456
+              </strong>
+            </div>
+            <div
+              class="contact-item"
+            >
+              <i
+                class="fas fa-envelope contact-icon"
+              />
+              <strong>
+                info@example.org
+              </strong>
+            </div>
+          </div>
+          <div
+            class="social-links"
+          >
+            <a
+              aria-label="LinkedIn"
+              class="social-link"
+              href="https://example.org/in"
+            >
+              <i
+                aria-hidden="true"
+                class="fab fa-linkedin-in"
+              />
+            </a>
+            <a
+              aria-label="Unser Blog"
+              class="social-link"
+              href="#"
+            >
+              <i
+                aria-hidden="true"
+                class="fab fa-twitter"
+              />
+            </a>
+          </div>
+        </div>
+        <div
+          data-aos="fade-left"
+          data-aos-delay="200"
+        >
+          <form
+            class="contact-form"
+            novalidate=""
+          >
+            <div
+              class="form-group"
+            >
+              <label
+                for="contact-name"
+              >
+                Name
+              </label>
+              <input
+                aria-invalid="false"
+                id="contact-name"
+                name="name"
+                type="text"
+                value=""
+              />
+            </div>
+            <div
+              class="form-group"
+            >
+              <label
+                for="contact-email"
+              >
+                E-Mail
+              </label>
+              <input
+                aria-invalid="false"
+                id="contact-email"
+                name="email"
+                type="email"
+                value=""
+              />
+            </div>
+            <div
+              class="form-group"
+            >
+              <label
+                for="contact-subject"
+              >
+                Betreff
+              </label>
+              <input
+                aria-invalid="false"
+                id="contact-subject"
+                name="subject"
+                type="text"
+                value=""
+              />
+            </div>
+            <div
+              class="form-group"
+            >
+              <label
+                for="contact-message"
+              >
+                Nachricht
+              </label>
+              <textarea
+                aria-invalid="false"
+                id="contact-message"
+                name="message"
+                rows="4"
+              />
+            </div>
+            <div
+              class="form-group"
+            >
+              <label
+                for="contact-upload"
+                id="contact-upload-label"
+              >
+                Anhänge
+              </label>
+              <div
+                aria-describedby="contact-upload-text contact-upload-hint"
+                aria-disabled="false"
+                aria-labelledby="contact-upload-label"
+                class="dropzone   "
+                role="button"
+                tabindex="0"
+              >
+                <input
+                  accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.zip"
+                  aria-labelledby="contact-upload-label"
+                  id="contact-upload"
+                  multiple=""
+                  style="display: none;"
+                  tabindex="-1"
+                  type="file"
+                />
+                <div
+                  class="dropzone-content"
+                >
+                  <i
+                    class="fas fa-cloud-upload-alt dropzone-icon"
+                  />
+                  <p
+                    class="dropzone-text"
+                    id="contact-upload-text"
+                  >
+                    Dateien hierher ziehen
+                  </p>
+                  <span
+                    class="dropzone-hint"
+                    id="contact-upload-hint"
+                  >
+                    Bis zu 5 Dateien
+                  </span>
+                </div>
+              </div>
+            </div>
+            <button
+              class="btn btn-primary btn-full"
+              type="submit"
+            >
+              <i
+                class="fas fa-paper-plane"
+              />
+               
+              Senden
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`custom/cards empty 1`] = `
+<div>
+  <section
+    class="custom-section"
+    id="meine-karten"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+      />
+      <div
+        class="custom-section-body"
+      >
+        <div
+          class="custom-cards-grid"
+        />
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`custom/cards filled 1`] = `
+<div>
+  <section
+    class="custom-section"
+    id="meine-karten"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+      >
+        Meine Karten
+      </h2>
+      <div
+        class="custom-section-body"
+      >
+        <h3>
+          Karten
+        </h3>
+        <div
+          class="custom-cards-grid"
+        >
+          <div
+            class="custom-card"
+          >
+            <img
+              alt="Eins"
+              class="custom-card-image"
+              src="/img/card.jpg"
+            />
+            <h4>
+              Eins
+            </h4>
+            <p>
+              Erste Karte
+            </p>
+          </div>
+          <div
+            class="custom-card"
+          >
+            <h4>
+              Zwei
+            </h4>
+            <p>
+              Zweite Karte
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`custom/text empty 1`] = `
+<div>
+  <section
+    class="custom-section"
+    id="mein-abschnitt"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+      />
+      <div
+        class="custom-section-body"
+      >
+        <p>
+          Diese Sektion kann im Page Builder bearbeitet werden.
+        </p>
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`custom/text filled 1`] = `
+<div>
+  <section
+    class="custom-section"
+    id="mein-abschnitt"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+      >
+        Mein Abschnitt
+      </h2>
+      <div
+        class="custom-section-body"
+      >
+        <h3>
+          Eine Überschrift
+        </h3>
+        <p>
+          Ein Text
+        </p>
+        <a
+          class="btn btn-primary"
+          href="#contact"
+        >
+          Los
+        </a>
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`hero/default empty 1`] = `
+<div>
+  <section
+    class="hero"
+    id="hero"
+  >
+    <div
+      class="container"
+    >
+      <div
+        class="hero-content"
+        data-aos="fade-up"
+      >
+        <h1
+          class="hero-title"
+        />
+        <p
+          class="hero-subtitle"
+        />
+        <div
+          class="hero-buttons"
+        >
+          <a
+            class="btn btn-primary"
+          >
+            <i
+              class="fas fa-paper-plane"
+            />
+          </a>
+          <a
+            class="btn btn-secondary"
+          >
+            <i
+              class="fas fa-eye"
+            />
+          </a>
+        </div>
+      </div>
+    </div>
+    <a
+      class="scroll-down"
+      href="#about"
+    >
+      <svg
+        fill="currentColor"
+        height="1em"
+        stroke="currentColor"
+        stroke-width="0"
+        viewBox="0 0 448 512"
+        width="1em"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path
+          d="M207.029 381.476L12.686 187.132c-9.373-9.373-9.373-24.569 0-33.941l22.667-22.667c9.357-9.357 24.522-9.375 33.901-.04L224 284.505l154.745-154.021c9.379-9.335 24.544-9.317 33.901.04l22.667 22.667c9.373 9.373 9.373 24.569 0 33.941L240.971 381.476c-9.373 9.372-24.569 9.372-33.942 0z"
+        />
+      </svg>
+    </a>
+  </section>
+</div>
+`;
+
+exports[`hero/default filled 1`] = `
+<div>
+  <section
+    class="hero"
+    id="hero"
+  >
+    <div
+      class="container"
+    >
+      <div
+        class="hero-content"
+        data-aos="fade-up"
+      >
+        <h1
+          class="hero-title"
+        >
+          Hallo Welt
+        </h1>
+        <p
+          class="hero-subtitle"
+        >
+          Wir bauen Webseiten
+        </p>
+        <div
+          class="hero-buttons"
+        >
+          <a
+            class="btn btn-primary"
+            href="#contact"
+          >
+            <i
+              class="fas fa-paper-plane"
+            />
+            Kontakt
+          </a>
+          <a
+            class="btn btn-secondary"
+            href="#portfolio"
+          >
+            <i
+              class="fas fa-eye"
+            />
+            Arbeiten
+          </a>
+        </div>
+      </div>
+    </div>
+    <a
+      class="scroll-down"
+      href="#about"
+    >
+      <svg
+        fill="currentColor"
+        height="1em"
+        stroke="currentColor"
+        stroke-width="0"
+        viewBox="0 0 448 512"
+        width="1em"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path
+          d="M207.029 381.476L12.686 187.132c-9.373-9.373-9.373-24.569 0-33.941l22.667-22.667c9.357-9.357 24.522-9.375 33.901-.04L224 284.505l154.745-154.021c9.379-9.335 24.544-9.317 33.901.04l22.667 22.667c9.373 9.373 9.373 24.569 0 33.941L240.971 381.476c-9.373 9.372-24.569 9.372-33.942 0z"
+        />
+      </svg>
+    </a>
+  </section>
+</div>
+`;
+
+exports[`portfolio/default empty 1`] = `
+<div>
+  <section
+    class="portfolio"
+    id="portfolio"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      />
+      <p
+        class="section-status section-status--empty"
+      >
+        Noch keine Portfolio-Projekte hinterlegt.
+      </p>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`portfolio/default filled 1`] = `
+<div>
+  <section
+    class="portfolio"
+    id="portfolio"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      >
+        Portfolio
+      </h2>
+      <div
+        class="slider-wrapper"
+      >
+        <div
+          class="slider"
+        >
+          <div
+            aria-label="Projekt Alpha"
+            class="slide active"
+            role="img"
+            style="background-image: url(/img/1.jpg);"
+          >
+            <div
+              class="slide-content"
+            >
+              <span
+                class="slide-tag"
+              >
+                Design
+              </span>
+              <h3
+                class="slide-title"
+              >
+                Projekt Alpha
+              </h3>
+              <p
+                class="slide-subtitle"
+              >
+                Webdesign
+              </p>
+            </div>
+          </div>
+          <div
+            aria-label="Mobile App"
+            class="slide "
+            role="img"
+          >
+            <div
+              class="slide-content"
+            >
+              <span
+                class="slide-tag"
+              >
+                Dev
+              </span>
+              <h3
+                class="slide-title"
+              />
+              <p
+                class="slide-subtitle"
+              >
+                Mobile App
+              </p>
+            </div>
+          </div>
+        </div>
+        <div
+          class="slider-progress"
+        >
+          <div
+            class="slider-progress-bar"
+            style="width: 50%;"
+          />
+        </div>
+        <div
+          class="slider-controls"
+        >
+          <button
+            class="slider-btn"
+          >
+            <i
+              class="fas fa-chevron-left"
+            />
+          </button>
+          <div
+            class="slider-dots"
+          >
+            <button
+              class="slider-dot active"
+            />
+            <button
+              class="slider-dot "
+            />
+          </div>
+          <button
+            class="slider-btn"
+          >
+            <i
+              class="fas fa-chevron-right"
+            />
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`services/default empty 1`] = `
+<div>
+  <section
+    class="services"
+    id="services"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      />
+      <p
+        class="section-status section-status--empty"
+      >
+        Noch keine Leistungen hinterlegt.
+      </p>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`services/default filled 1`] = `
+<div>
+  <section
+    class="services"
+    id="services"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      >
+        Leistungen
+      </h2>
+      <div
+        class="services-grid"
+      >
+        <div
+          class="service-card"
+          data-aos="fade-up"
+          data-aos-delay="100"
+        >
+          <i
+            class="fas fa-globe"
+          />
+          <h3>
+            Webdesign
+          </h3>
+          <p>
+            Wir bauen Seiten
+          </p>
+        </div>
+        <div
+          class="service-card"
+          data-aos="fade-up"
+        >
+          <i
+            class="fas fa-code"
+          />
+          <h3>
+            Entwicklung
+          </h3>
+          <p>
+            Wir bauen Software
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+`;
