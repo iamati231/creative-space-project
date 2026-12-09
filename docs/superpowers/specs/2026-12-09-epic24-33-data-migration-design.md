@@ -118,6 +118,14 @@ Header/footer rows (`content.header.*`, `content.footer.*`) and non-`content.` k
    base leaf: out-of-range index, unknown path, `…posts.draft.<i>.*` temp rows, `blockOrder` leaves, and whole rows whose structure
    diverges from the base (the leaf overlay cannot represent a different item count; the overlay part is still emitted).
    Nothing is deleted: the old rows stay and remain readable.
+5. **What the cutover must not lose** ⚑: of the unmapped rows only one kind is text the visitor sees today and the pages cannot carry:
+   a text of a *whole-row* translation for which the German base has no counterpart (more items or paragraphs than the base). The
+   site renders the structure of the translated row, the pages render the base structure plus a text overlay, so that text would
+   disappear on the cutover. It is reported per language and text as `TRANSLATION_TEXT_NOT_CARRIED`, and the cutover gate (§7) refuses
+   while any exists. The other unmapped rows are not shown by the site today (a leaf row without a base leaf, a stale index, the
+   Blog manager's scratch rows, a leaf row next to a whole row that wins, a non-JSON whole row that renders the empty fallback), so
+   they stay in the report as an inventory and do not block. There is no override: the row is corrected or deleted (a guarded
+   write, so only after switching the lock off briefly) and the run repeated.
 
 Draft isolation: a draft post's translations land in the snapshot of its draft revision only.
 
@@ -126,27 +134,46 @@ Draft isolation: a draft post's translations land in the snapshot of its draft r
 **One mechanism for migrate and sync: rebuild the mirror.** Until the cutover the new tables are a derived copy of Settings (nothing
 reads or edits them), so "sync" is "rebuild", which avoids matching posts (no ids) across runs.
 
-- `LegacyPagesMigration.run(force)` in **one transaction**, `REPEATABLE READ` (one consistent view of Settings/translations), whose
-  first statement is `LOCK TABLE pages IN SHARE ROW EXCLUSIVE MODE` (two replicas starting together queue up, the second finds a
-  no-op). ⚑ Not `pg_advisory_xact_lock`: at REPEATABLE READ the snapshot is taken by the first query, so an advisory lock taken
-  as that query is granted only after the other run committed but leaves the waiter reading from before the commit (it then
-  fails on the unique `legacy_ref`; a test demonstrates this). `LOCK TABLE` is the one statement granted before the snapshot.
-  Page reads are not blocked; page writes wait the few milliseconds a run takes.
+- `LegacyPagesMigration.run(force, discardEdits)` in **one transaction**, `REPEATABLE READ` (one consistent view of
+  Settings/translations), whose first statement is `LOCK TABLE pages, page_revisions IN EXCLUSIVE MODE` (two replicas starting
+  together queue up, the second finds a no-op). ⚑ Not `pg_advisory_xact_lock`: at REPEATABLE READ the snapshot is taken by the first
+  query, so an advisory lock taken as that query is granted only after the other run committed but leaves the waiter reading from
+  before the commit (it then fails on the unique `legacy_ref`; a test demonstrates this). `LOCK TABLE` is the one statement granted
+  before the snapshot. ⚑ `EXCLUSIVE`, not `SHARE ROW EXCLUSIVE` (the reason is the one given for the page import in §7): an
+  editor's save locks the page row first (`ROW SHARE`) and writes later, and `SHARE ROW EXCLUSIVE` does not conflict with
+  `ROW SHARE`, so a run holding it would delete the page, wait for the editor's row lock, while the save waits for the table lock
+  at its write: a deadlock (a test makes the run meet an open save). With `EXCLUSIVE` the run waits for the save instead. Page
+  reads (the public site) are not blocked; page writes wait the few milliseconds a run takes.
 - Fingerprint = SHA-256 of **what would be stored** (the mapped pages: ref, state, slug, title, metadata, SEO, content,
   snapshot), not of the inputs. A change that maps to the same pages (a `.draft` key, header translation rows, other settings)
   therefore rebuilds nothing. Markers (Settings, category `MIGRATION`, so no public endpoint serves them):
-  `system.pages.migration.sourceHash` and `system.pages.cutover` (`false` after the first run, flipped by 24.3.1). There is no
-  mapper-version marker: a logic change that changes the output changes the fingerprint, one that does not needs no rebuild.
-- Fingerprint equal **and** as many `legacy_ref` pages as expected → **no-op** (second run). Otherwise (or with `force`) delete the
-  pages with `legacy_ref IS NOT NULL` (revisions first; the pointer FKs are deferred), re-create from the mapper output through
-  `PageService` (so its slug/home/size rules and audit entries apply; a page that cannot be stored aborts the run with
-  `MigrationFailedException` naming it, HTTP 422), then set the hash. A mirror page edited through the page API is not overwritten
-  by a normal run (`verify` reports it); `force` rebuilds.
-- `system.pages.cutover = true` → a rebuild is **refused** (`MigrationRefusedException`, HTTP 409, nothing changes, `force` too):
-  after the cutover the new tables hold content that exists nowhere else. Pages without `legacy_ref` (created in the new CMS) are
-  never touched.
-- Any exception rolls everything back. At startup it is logged at ERROR and the app keeps running (Phase 2: the site does not read
-  the new tables); the marker stays unset, so the next start retries. After the cutover the runner skips with an INFO line. ⚑
+  `system.pages.migration.sourceHash`, `system.pages.migration.mirrorState` (below) and `system.pages.cutover` (`false`, seeded by
+  V14, flipped by 24.3.1 through the gate in §7). There is no mapper-version marker: a logic change that changes the output
+  changes the fingerprint, one that does not needs no rebuild.
+- Fingerprint equal **and** as many `legacy_ref` pages as expected → **no-op** (second run; it never refuses, whatever was edited).
+  Otherwise (or with `force`) delete the pages with `legacy_ref IS NOT NULL` (revisions first; the pointer FKs are deferred),
+  re-create from the mapper output through `PageService` (so its slug/home/size rules and audit entries apply; a page that cannot
+  be stored aborts the run with `MigrationFailedException` naming it, HTTP 422), then set the hash and the mirror state.
+- **No silent overwrite of edited content** ⚑. A rebuild deletes every mirror page, so it must not destroy work done in the new CMS.
+  After each run the migration records, per mirror page, the state it left (version, draft and published revision pointers) in the
+  marker `system.pages.migration.mirrorState`. Every operation of the page API moves the page's `version`, so a page whose state
+  differs from that record was changed since the run; the pointers are the second line (an import from another database or a fix in
+  SQL can leave the same version with other revisions). The page id is not part of it: the composite foreign keys tie each pointer to
+  its own page. A rebuild is **refused** while any mirror page differs
+  (`MigrationRefusedException`, HTTP 409, nothing changes, the message names the pages and the way out: export first) unless the
+  operator passes `discardEdits=true`, which approves losing exactly that work; the audit entry then names the discarded pages.
+  Strict on purpose: a page of unknown origin counts as edited (no marker, a marker that cannot be read, or an import: it carries the
+  pages, not the markers). Pages the run itself created are never "edited"; a missing page is not an edit (nothing to lose).
+  Edited pages are listed in `verify` as `editedPages`. Their *content* is not compared and they are not deviations (they differ from
+  Settings on purpose); whether such a page should exist at all still is: an edited page that the Settings no longer produce stays a
+  deviation, so the operator sees that a rebuild would delete it.
+- `system.pages.cutover = true` → a rebuild is **refused** (`MigrationRefusedException`, HTTP 409, nothing changes, `force` and
+  `discardEdits` too): after the cutover the new tables hold content that exists nowhere else. Pages without `legacy_ref` (created in
+  the new CMS) are never touched, before or after.
+- Any exception rolls everything back. At startup a failure is logged at ERROR and the app keeps running (Phase 2: the site does not
+  read the new tables); the marker stays unset, so the next start retries. A refusal is not a failure: the runner logs it at WARN
+  ("not run", with the reason) and leaves the mirror as it is, the next start asks again; after the cutover it skips with an INFO line.
+  The startup run never discards edits. ⚑
 - Startup runner `LegacyPagesMigrationRunner` after both seeders (`TranslationSeeder` is `@Order(4)`; `SettingsSeeder` had no order
   and gets `@Order(10)`; the runner is `@Order(20)`; a test pins the order), switch `app.pages.legacy-migration.enabled`
   (default `true`; the test profile sets `false`: the page tests start from empty tables and the migration tests call the service).
@@ -154,27 +181,54 @@ reads or edits them), so "sync" is "rebuild", which avoids matching posts (no id
 - The pure mapper (`LegacyContentMapper`: legacy inputs → page drafts + report) has no database access and is unit-tested against
   hand-written expected documents; the service only orchestrates.
 
-**Run** (`POST /api/admin/pages/migration/run?force=false`) returns `{outcome: CREATED|REBUILT|UNCHANGED, sourceHash, pages,
-published, drafts, report}`. **Verify** (`GET /api/admin/pages/migration/verify`): recompute the expected documents from the current
-inputs and diff them field by field against the stored draft revisions (state, slug, title, home, type, nav, SEO, content, snapshot;
-documents compare semantically, because jsonb does not keep key order or number spelling; pages that are missing or no longer
-produced). Result: `deviations[]` (must be empty before the cutover), `report` (findings and per-language translation counts: the
+**Run** (`POST /api/admin/pages/migration/run?force=false&discardEdits=false`) returns `{outcome: CREATED|REBUILT|UNCHANGED,
+sourceHash, pages, published, drafts, report}`. **Verify** (`GET /api/admin/pages/migration/verify`): recompute the expected
+documents from the current inputs and diff them field by field against the stored draft revisions (state, slug, title, home, type,
+nav, SEO, content, snapshot; documents compare semantically, because jsonb does not keep key order or number spelling; pages that
+are missing or no longer produced). Result: `deviations[]` (the mirror is stale or damaged; must be empty before the cutover),
+`editedPages[]` (changed in the new CMS or imported: their content is not compared), `cutoverBlockers[]` (what the gate in §7 would
+refuse the cutover for right now; empty once the cutover is on), `report` (findings and per-language translation counts: the
 "unrepresentable" list an operator reviews), `sourceHashMatches`, `cutover`, `pages`.
 It detects staleness and storage faults; mapper faults are caught by the fixture oracle tests (a verify that only reuses the
 mapper cannot do that).
 
 ## 7. Cutover safety
 
-- **Write lock** (`system.pages.legacyWriteLock = true`, flipped through the existing settings API; the first migration run seeds
-  the row as `false`, category `MIGRATION`, so an operator finds it): `SettingsController` (`PUT {key}`, `bulk`, `draft`, `publish`)
-  and `TranslationController` (`POST`, `DELETE`, `auto-translate`) answer **423** (`LegacyWriteLock`) for keys with the prefix
-  `content.` or `seo.` (case-sensitive, like the keys). A `bulk` with one such key is refused as a whole. This is what makes
+- **Write lock** (`system.pages.legacyWriteLock = true`, flipped through the existing settings API; V14 seeds the row as `false`,
+  category `MIGRATION`, so an operator finds it and so there is a row to lock): `SettingsController` (`PUT {key}`, `bulk`, `draft`,
+  `publish`) and `TranslationController` (`POST`, `DELETE`, `auto-translate`) answer **423** (`LegacyWriteLock`) for keys with the
+  prefix `content.` or `seo.` (case-sensitive, like the keys). A `bulk` with one such key is refused as a whole. This is what makes
   "BlogManager no longer writes legacy settings after the cutover" a server-side fact, not a UI one. Seeders (they use the services)
   and other keys, including the lock row itself (the way back), are unaffected. Translation rows keyed by a leaf path without the
   `content.` prefix are not locked: the site never reads them (only `/api/public/content?lang=` for a non-`de` language does, and
-  the frontend always asks for `de`). 24.3.1 sets the lock together with `cutover`.
-- **Final sync under the lock:** lock → `POST /api/admin/pages/migration/run` (the rebuild above) → `verify` shows 0 deviations →
-  24.3.1 switches the frontend.
+  the frontend always asks for `de`). ⚑ `content.header.*` and `content.footer.*` are **not** guarded either: no page carries them,
+  they stay Settings (24.2.7 / 24.3.5) and stay editable; freezing them would only stop the admin from editing the header for
+  nothing. 24.3.1 sets the lock together with `cutover`.
+- **A write already running cannot slip past the lock** ⚑. Checking the flag before a write starts is not enough: a write that
+  passed the check can commit after the operator switched the lock on, and the final sync would miss it. Protocol: every guarded
+  write (the six paths above, and the save of an auto-translation) runs in one transaction that begins with
+  `SELECT … FROM settings WHERE setting_key = 'system.pages.legacyWriteLock' FOR SHARE` and refuses with 423 when the flag is
+  `true`; the row lock is held until the write commits. Switching the lock on is an `UPDATE` of that row, which conflicts with
+  `FOR SHARE`, so it **waits for every write in flight**; a write that starts afterwards sees the flag. Guarded writes only share
+  the row lock, so they do not wait for each other. (A `LOCK TABLE settings` would serialise all settings writes; reading the flag
+  without `FOR SHARE` guards nothing, which is what the first version, a check before the write, did and what the new tests were
+  red on.) The DeepL call of an auto-translation
+  runs outside every transaction, so no connection is held during the network call; only the save is guarded, and a translation
+  that arrives after the lock was switched on is refused and not saved. V14 exists because a row that does not exist cannot be
+  locked. Proof: `LegacyWriteLockInFlightTest` makes each path meet the activation in a real concurrent transaction (the
+  activation is shown to wait; the late write is refused), plus 20 injected faults in the lock and its callers, all caught.
+- **Cutover gate** ⚑. `system.pages.cutover = true` is a one-way door for content (after it the page tables hold content that
+  exists nowhere else), so the settings API refuses to switch it on while the gate has objections: `PUT {key}`, `bulk` and `publish`
+  answer **409** with `data` = the list of blockers, nothing is written. Blockers: (1) the write lock is not on; (2) the Settings
+  changed since the last run, or it never ran (`sourceHashMatches` false); (3) `verify` has deviations (the mirror is stale or
+  damaged); (4) translated text that the pages cannot carry (`TRANSLATION_TEXT_NOT_CARRIED`, §5): no cutover with unmigrated
+  translated content. Not blockers: edited mirror pages (the cutover keeps them), the rest of the report. Switching off, and writing
+  `true` while it is already `true`, pass: the gate guards the way in, not the way back. `CutoverGate` is an interface in the
+  `settings` package, implemented by `LegacyPagesMigration.blockers()` (the same list as `verify.cutoverBlockers`), so `settings`
+  does not depend on `pages`. Accepted: the gate check and the write are not one atomic step; between them only header and footer
+  keys can still change, and a run in between rebuilds from the same frozen Settings.
+- **Final sync under the lock:** lock → `POST /api/admin/pages/migration/run` (the rebuild above) → `verify` shows no deviations
+  and an empty `cutoverBlockers` → export → `PUT` the cutover through the gate → 24.3.1 switches the frontend.
 - **Export / import** (`PagesTransfer`, `PagesTransferController`; ⚑ as built):
   - `GET /api/admin/pages/export` returns one JSON document, read from a single `REPEATABLE READ` snapshot, served as a download
     (`pages-export-<date>.json`): `{formatVersion: 1, pages: [{id, legacyRef, version, draftRevisionId, publishedRevisionId,
@@ -214,9 +268,16 @@ mapper cannot do that).
   - The runbook adds the `pg_dump --data-only -t pages -t page_revisions` variant (verified: the restore must be one transaction,
     `psql --single-transaction`, because of the deferred pointer FKs; the dump carries the sequence values). A run on a real staging
     instance is a human step ⚑; the runbook has the checklist.
+  - ⚑ **Markers and the import.** The export carries the pages, not the Settings, so not the migration markers. After an import into
+    the same database the markers are still there and the ids and versions are restored, so the recorded mirror state still fits
+    (a test checks that `editedPages` is the same before and after). After an import into a database without the markers (a restore
+    into a fresh one) every imported mirror page counts as edited, so no run can overwrite it without `discardEdits`, and the cutover
+    gate cannot pass there (the Settings do not match any run, the lock row is off): the cutover flag of such a database is set
+    by hand, in SQL, as part of the disaster-recovery procedure in the runbook, which has the statements.
 - **Rollback after the cutover:** (1) export, (2) deploy the previous version (it reads the frozen Settings), (3) after the fix import
-  the export. Content created in the new CMS exists only in the export, so step 1 is mandatory. Documented in
-  `docs/runbook/pages-cutover.md`.
+  the export. Content created in the new CMS exists only in the export, so step 1 is mandatory. Switching the write lock off after
+  the cutover is allowed (the gate only guards the way in); the content of Settings is then no longer a mirror of anything, and
+  the rebuild stays refused while the cutover flag is set. Documented in `docs/runbook/pages-cutover.md`.
 
 ## 8. Draft isolation
 
@@ -226,10 +287,13 @@ mapper cannot do that).
 - **Pre-existing leak, confirmed in code:** `GET /api/public/content` returns `content.blog.posts` raw, so every post with
   `published:false` (title, excerpt, full text) is readable by anyone; the public translation endpoint serves the matching
   `content.blog.posts.<i>.*` rows too. The site only hides them client-side. A migrated draft would still be readable through the old
-  endpoints until 24.4.4, so the AC "draft translations not reachable" cannot hold without closing this. Fix (slice 33c, red test first):
+  endpoints until 24.4.4, so the AC "draft translations not reachable" cannot hold without closing this. ⚑ **Extracted as an
+  independent security fix: PR #78** (`fix/public-draft-leak`, based on `dev`, no dependency on V11–V13, mergeable on its own and
+  ahead of the rest of #33; this stack's own copy of it, commit `c201aac3`, is dropped when #78 is merged). Fix (red test first):
   the two public endpoints replace an unpublished post by a **tombstone** `{"published":false}` (array positions are kept, because the
   translation keys are index based and the client filters on `published !== false`) and drop the translation rows for those indices
-  (including `…posts.draft.*`). ⚑ As built (`UnpublishedPosts`, 54 tests, red first, 16 mutations caught):
+  (including `…posts.draft.*`). As built (`UnpublishedPosts`; `UnpublishedPostsTest` 39 and `PublicDraftLeakTest` 14 tests, 11 of
+  the 14 integration tests red on `dev`; 16 injected faults, all caught):
   - *Hidden* means the German original says the boolean `false` (what the Blog manager writes and what the migration follows), or
     the language's own whole-row translation does; the original decides, a translation cannot publish a draft. Only the boolean
     `false` hides, like the site's filter (`"false"`, `null`, `0` stay visible). ⚑ The one visible change: a language whose whole
@@ -243,17 +307,20 @@ mapper cannot do that).
 
 ## 9. Slices and test plan
 
-Three PRs, each opened after its predecessor is merged; the last one closes #33.
+Three PRs, each opened after its predecessor is merged; the last one closes #33. The draft-leak fix is not one of them: it is the
+independent security PR #78 and goes first (§8).
 
 | Slice | Content | Main tests |
 |---|---|---|
 | **33a** metadata | V12; `PageDraft`/views/controller carry `page_type`, nav, `seo`; validation (type enum, `nav_order` ≥ 0, SEO keys and lengths, unknown keys rejected, enum ordinals rejected) | extends the #32 suites: round trip, 400s, public view returns type/nav/SEO of the published revision only; Flyway against PostgreSQL |
-| **33b** migration | mapper, service, runner, verify, report | fixture with: custom section containing markup, post with null fields, nav label with non-ASCII, SEO override, two languages with partial translations (one whole-JSON row, one stale index, one temp row), a draft post, duplicate/colliding slugs, a section missing from `blockOrder`; **explicit field-by-field expected documents**; second run no-op (hash and documents); changed input → rebuild; mid-run failure (injected) → database unchanged; legacy keys and translation rows byte-identical before/after; drafts before = drafts after and none published; translation equivalence per language and leaf (legacy-effective vs new overlay); post-cutover rebuild refused; concurrent start (two threads) → one wins, other no-op |
-| **33c** cutover | write lock, public-endpoint tombstones, export/import, runbook, Playwright smoke | lock → 423 for `content.`/`seo.` and not for others; draft leak red-first; export → wipe → import equality; E2E: after startup migration the public home renders all built-in and custom sections, a published post page renders, no draft text in any public response |
+| **33b** migration | mapper, service, runner, verify, report; edit protection (mirror state marker, `discardEdits`); `EXCLUSIVE` table lock | fixture with: custom section containing markup, post with null fields, nav label with non-ASCII, SEO override, two languages with partial translations (one whole-JSON row, one stale index, one temp row), a draft post, duplicate/colliding slugs, a section missing from `blockOrder`; **explicit field-by-field expected documents**; second run no-op (hash and documents); changed input → rebuild; mid-run failure (injected) → database unchanged; legacy keys and translation rows byte-identical before/after; drafts before = drafts after and none published; translation equivalence per language and leaf (legacy-effective vs new overlay); post-cutover rebuild refused; concurrent start (two threads) → one wins, other no-op; an edited mirror page is never overwritten without `discardEdits` (every page operation counts as an edit, unknown origin too, a no-op run never refuses, the audit entry names what was discarded); a rebuild meeting an open editor save waits instead of deadlocking |
+| **33c** cutover | write lock and its in-flight guard (V14), cutover gate, export/import, runbook, Playwright smoke | lock → 423 for `content.`/`seo.` and not for others; every guarded path meets the activation in a real concurrent transaction; the gate refuses (409) for each blocker and passes when none is left; export → wipe → import equality; E2E: after startup migration the public home renders all built-in and custom sections, a published post page renders, no draft text in any public response |
 
 AC map (#33): idempotent ✓ 33b · legacy keys unchanged ✓ 33b · built-in fields identical ✓ 33b oracle · custom sections ✓ 33b ·
-blog posts and drafts ✓ 33b · SEO/metadata ✓ 33a+33b · draft translations ✓ 33c · site identical ✓ 33c smoke · rollback test ✓ 33b ·
-export proof ✓ 33c · cutover strategy and runbook ✓ 33c · BlogManager block ✓ 33c · Flyway on PostgreSQL ✓ 33a.
+blog posts and drafts ✓ 33b · SEO/metadata ✓ 33a+33b · draft translations ✓ #78 (old endpoints) + 33b (new data) · site identical ✓ 33c
+smoke · rollback test ✓ 33b · export proof ✓ 33c · cutover strategy and runbook ✓ 33c · BlogManager block ✓ 33c (incl. a write already
+running) · no overwrite of content edited in the new CMS ✓ 33b · no cutover with unmigrated translated text ✓ 33c gate · Flyway on
+PostgreSQL ✓ 33a · a run on a real staging instance: **open acceptance condition** (human step, checklist in the runbook).
 
 ## 10. Assumptions to confirm or correct
 
@@ -265,7 +332,11 @@ export proof ✓ 33c · cutover strategy and runbook ✓ 33c · BlogManager bloc
 6. **Slugs:** `home`/`blog` reserved; collisions get a numeric suffix (a post titled "Blog" changes its URL; to be covered by an alias in 24.3.2).
 7. **Translations:** whole-JSON rows are reduced to their leaf overlay; structural divergence is reported, not migrated.
 8. **Header/footer and their nav link lists stay Settings**; pages get `nav_*` only for home, blog index (post pages hidden).
-9. **Write lock** is enforced in the two controllers by a flag; `cutover` and the lock flag are owned by 24.3.1.
-10. **Pre-existing draft leak** is fixed in 33c with tombstones.
+9. **Write lock** is enforced in the two controllers inside the writing transaction (`FOR SHARE` on the lock row, §7), so a write in flight cannot slip past it; `cutover` and the lock flag are owned by 24.3.1, and the settings API refuses to switch `cutover` on while the gate has objections.
+10. **Pre-existing draft leak** is fixed with tombstones in the independent PR #78, ahead of the slices.
 11. **Feature flags** are not copied; blog index is published iff `feature.blog.enabled` is on by the site's `getFeatureEnabled` rule (absent or `true` in any case); home title is the constant "Startseite".
-12. **Staging proof** of export/import is automated against PostgreSQL (Testcontainers); a real staging run stays a human step.
+12. **Staging proof** of export/import is automated against PostgreSQL (Testcontainers); a real staging run stays a human step and an **open acceptance condition** of #33.
+13. **Edit protection is strict**: any mirror page that differs from what the last run recorded blocks a rebuild until `discardEdits=true`, and a page of unknown origin (an import, no marker, an unreadable marker) counts as edited. The startup run never discards. Edited pages are not deviations and do not block the cutover.
+14. **Header and footer keys are not locked** (`content.header.*`, `content.footer.*`): no page carries them, they stay Settings and stay editable after the cutover.
+15. **Strict translation rule for the gate**: translated text that the site shows and the pages cannot carry (a whole-row translation with more texts than the German base) blocks the cutover, without an override; the other unmapped rows are an inventory, not a blocker.
+16. **The lock may be switched off after the cutover** (the way back); the gate and the flag write are not atomic (accepted, §7); a restore into a fresh database has no markers, the gate cannot pass there, and its cutover flag is set by hand in SQL (runbook).
