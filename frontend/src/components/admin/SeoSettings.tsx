@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
+import { safeMediaSrc } from '../../utils/safeUrl';
 import './SeoSettings.css';
 
 type SeoField = {
@@ -100,8 +101,8 @@ const SeoSettings: React.FC = () => {
 
           <div className="seo-og-preview">
             <div className="sop-header">
-              {settings['seo.ogImage'] ? (
-                <img src={settings['seo.ogImage']} alt="OG" className="sop-image" />
+              {safeMediaSrc(settings['seo.ogImage']) ? (
+                <img src={safeMediaSrc(settings['seo.ogImage'])} alt="OG" className="sop-image" />
               ) : (
                 <div className="sop-image-placeholder"><i className="fas fa-image"></i></div>
               )}

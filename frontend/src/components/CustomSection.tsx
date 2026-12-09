@@ -1,4 +1,5 @@
 import React from 'react';
+import { safeHref, safeMediaSrc } from '../utils/safeUrl';
 
 type CustomSectionData = {
   id: string;
@@ -31,7 +32,7 @@ const CustomSection: React.FC<CustomSectionProps> = ({ section }) => {
               <div className="custom-cards-grid">
                 {(section.cards || []).map((card, idx) => (
                   <div className="custom-card" key={`${section.id}-card-${idx}`}>
-                    {card.image && <img src={card.image} alt={card.title || `Karte ${idx + 1}`} className="custom-card-image" />}
+                    {safeMediaSrc(card.image) && <img src={safeMediaSrc(card.image)} alt={card.title || `Karte ${idx + 1}`} className="custom-card-image" />}
                     <h4>{card.title}</h4>
                     <p>{card.text}</p>
                   </div>
@@ -43,7 +44,7 @@ const CustomSection: React.FC<CustomSectionProps> = ({ section }) => {
               {heading && <h3>{heading}</h3>}
               <p>{section.text || 'Diese Sektion kann im Page Builder bearbeitet werden.'}</p>
               {section.button?.label && (
-                <a href={section.button.href || '#contact'} className="btn btn-primary">
+                <a href={safeHref(section.button.href) ?? '#contact'} className="btn btn-primary">
                   {section.button.label}
                 </a>
               )}

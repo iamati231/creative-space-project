@@ -1,4 +1,5 @@
 import React from 'react';
+import { safeMediaSrc } from '../utils/safeUrl';
 
 // Space must be reserved to prevent layout shift (#31): either intrinsic width+height,
 // or a CSS aspect-ratio when the real dimensions aren't known (user-uploaded assets).
@@ -34,7 +35,7 @@ const ResponsiveImage: React.FC<ResponsiveImageProps> = ({
   aspectRatio,
 }) => (
   <img
-    src={src}
+    src={safeMediaSrc(src)}
     srcSet={srcSet}
     sizes={sizes}
     alt={alt}

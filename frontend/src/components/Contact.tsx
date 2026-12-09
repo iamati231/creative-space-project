@@ -3,6 +3,7 @@ import api from '../services/api';
 import { useContent } from '../context/ContentContext';
 import { useSettings } from '../context/SettingsContext';
 import { socialLabel } from '../utils/socialLabel';
+import { safeHref } from '../utils/safeUrl';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -148,7 +149,7 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
 
             <div className="social-links">
               {socials.map((s: any, i: number) => (
-                <a key={i} href={s.href} className="social-link" aria-label={socialLabel(s)}><i className={s.icon} aria-hidden="true"></i></a>
+                <a key={i} href={safeHref(s.href)} className="social-link" aria-label={socialLabel(s)}><i className={s.icon} aria-hidden="true"></i></a>
               ))}
             </div>
           </div>

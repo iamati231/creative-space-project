@@ -2,6 +2,7 @@ import React from 'react';
 import { FaChevronDown } from 'react-icons/fa';
 import { useContent } from '../context/ContentContext';
 import { prefersReducedMotion } from '../utils/aosConfig';
+import { safeHref } from '../utils/safeUrl';
 
 const Hero: React.FC = () => {
   const content = useContent() as any;
@@ -19,11 +20,11 @@ const Hero: React.FC = () => {
           <h1 className="hero-title">{title}</h1>
           <p className="hero-subtitle">{subtitle}</p>
           <div className="hero-buttons">
-            <a href={buttons?.primary?.href} className="btn btn-primary">
+            <a href={safeHref(buttons?.primary?.href)} className="btn btn-primary">
               <i className="fas fa-paper-plane"></i>
               {buttons?.primary?.label}
             </a>
-            <a href={buttons?.secondary?.href} className="btn btn-secondary">
+            <a href={safeHref(buttons?.secondary?.href)} className="btn btn-secondary">
               <i className="fas fa-eye"></i>
               {buttons?.secondary?.label}
             </a>

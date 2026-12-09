@@ -1,6 +1,7 @@
 import React from 'react';
 import { useContent } from '../context/ContentContext';
 import ResponsiveImage from './ResponsiveImage';
+import { safeHref } from '../utils/safeUrl';
 
 const About: React.FC = () => {
   const content = useContent() as any;
@@ -26,7 +27,7 @@ const About: React.FC = () => {
               ))}
             </div>
 
-            <a href={button?.href || '#'} className="btn btn-primary">
+            <a href={safeHref(button?.href) ?? '#'} className="btn btn-primary">
               {button?.label || 'Mehr erfahren'}
             </a>
           </div>
