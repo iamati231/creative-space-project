@@ -105,11 +105,12 @@ public class LegacyWriteLock {
         return ResponseEntity.status(HttpStatus.LOCKED).body(ApiResponse.error(MESSAGE));
     }
 
-    private boolean isOn() {
+    public boolean isOn() {
         return isTrue(settings.getOrNull(KEY));
     }
 
-    private static boolean isTrue(String flag) {
+    /** How the marker settings (this lock, the cutover) are read: "true", whatever its case or the spaces around it. */
+    public static boolean isTrue(String flag) {
         return flag != null && "true".equalsIgnoreCase(flag.trim());
     }
 
