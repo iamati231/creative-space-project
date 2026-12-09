@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import Portfolio from './Portfolio';
 
 let mockContent: any = {
@@ -59,4 +59,24 @@ test('portfolio slides have role="img"', () => {
   const { container } = render(<Portfolio />);
   const slides = container.querySelectorAll('[role="img"]');
   expect(slides.length).toBe(3);
+});
+
+// #64: a CSS background-image is what triggers the download, so inactive slides must not
+// carry one (today only `.slide { display: none }` keeps the browser from fetching them).
+test('only the active slide has a background image', () => {
+  const { container } = render(<Portfolio />);
+  const slides = container.querySelectorAll<HTMLElement>('.slide');
+  expect(slides[0].style.backgroundImage).toContain('/img1.jpg');
+  expect(slides[1].style.backgroundImage).toBe('');
+  expect(slides[2].style.backgroundImage).toBe('');
+});
+
+test('advancing hands the background image to the newly active slide', () => {
+  const { container } = render(<Portfolio />);
+  const [, next] = Array.from(container.querySelectorAll('.slider-btn'));
+  fireEvent.click(next);
+  const slides = container.querySelectorAll<HTMLElement>('.slide');
+  expect(slides[0].style.backgroundImage).toBe('');
+  expect(slides[1].style.backgroundImage).toContain('/img2.jpg');
+  expect(slides[2].style.backgroundImage).toBe('');
 });

@@ -44,7 +44,7 @@ const Portfolio: React.FC = () => {
                 role="img"
                 aria-label={slide.title || slide.subtitle || `Portfolio item ${index + 1}`}
                 className={`slide ${index === currentSlide ? 'active' : ''}`}
-                style={{ backgroundImage: `url(${slide.bg})` }}
+                style={index === currentSlide ? { backgroundImage: `url(${slide.bg})` } : undefined}
               >
                 <div className="slide-content">
                   <span className="slide-tag">{slide.tag}</span>
