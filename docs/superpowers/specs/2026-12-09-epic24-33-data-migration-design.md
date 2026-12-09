@@ -176,7 +176,17 @@ mapper cannot do that).
   endpoints until 24.4.4, so the AC "draft translations not reachable" cannot hold without closing this. Fix (slice 33c, red test first):
   the two public endpoints replace an unpublished post by a **tombstone** `{"published":false}` (array positions are kept, because the
   translation keys are index based and the client filters on `published !== false`) and drop the translation rows for those indices
-  (including `…posts.draft.*`). ⚑
+  (including `…posts.draft.*`). ⚑ As built (`UnpublishedPosts`, 54 tests, red first, 16 mutations caught):
+  - *Hidden* means the German original says the boolean `false` (what the Blog manager writes and what the migration follows), or
+    the language's own whole-row translation does; the original decides, a translation cannot publish a draft. Only the boolean
+    `false` hides, like the site's filter (`"false"`, `null`, `0` stay visible). ⚑ The one visible change: a language whose whole
+    row calls a draft "published" no longer shows it (before, it showed in that language only; the Blog manager never writes that).
+  - `/api/public/content` redacts the merged `content.blog.posts` (so a translated whole row too); a list with nothing to hide is
+    returned byte for byte. `/api/public/translations/{lang}` drops the leaf rows of hidden posts (`content.blog.posts.<i>.*` and
+    the leaf-path form `blog.posts.<i>.*`), the Blog manager's scratch rows (`…posts.draft.*`, always), and tombstones the hidden
+    posts inside a whole-row translation (`content.blog.posts` and `blog.posts`).
+  - A whole row that is not a post array (invalid JSON, an object, empty) shows no posts on the site, so it is served as `[]`.
+  - Drafts of other settings (`….draft` rows have no category) and the new page endpoints were checked: nothing else leaks.
 
 ## 9. Slices and test plan
 
