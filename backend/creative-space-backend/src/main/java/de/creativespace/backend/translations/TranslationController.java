@@ -76,13 +76,13 @@ public class TranslationController {
             return legacyWriteLock.refusal();
         }
 
-        Translation translation = translationService.createOrUpdateTranslation(
+        Translation translation = legacyWriteLock.write(request.getKey(), () -> translationService.createOrUpdateTranslation(
                 request.getKey(),
                 request.getLangCode(),
                 request.getValue(),
                 request.getCategory()
-        );
-        
+        ));
+
         return ResponseEntity.ok(ApiResponse.ok("Übersetzung gespeichert", translation));
     }
 
@@ -97,7 +97,10 @@ public class TranslationController {
             return legacyWriteLock.refusal();
         }
 
-        translationService.deleteTranslation(key, langCode);
+        legacyWriteLock.write(key, () -> {
+            translationService.deleteTranslation(key, langCode);
+            return null;
+        });
         return ResponseEntity.ok(ApiResponse.ok("Übersetzung gelöscht", null));
     }
 
@@ -111,14 +114,20 @@ public class TranslationController {
             return legacyWriteLock.refusal();
         }
 
-        Translation translation = translationService.autoTranslateAndSave(
-                request.getKey(),
-                request.getSourceLang(),
-                request.getTargetLang(),
-                request.getCategory()
-        );
+        // DeepL can take seconds and runs first, outside any transaction; only the save is guarded, so a lock that
+        // was switched on in the meantime still refuses the result (nothing is written).
+        String translated = translationService.translateStoredText(
+                request.getKey(), request.getSourceLang(), request.getTargetLang());
+        Translation translation = legacyWriteLock.write(request.getKey(), () -> translationService.saveAutoTranslation(
+                request.getKey(), request.getTargetLang(), translated, request.getCategory()));
 
         return ResponseEntity.ok(ApiResponse.ok("Automatische Übersetzung erfolgreich", translation));
+    }
+
+    /** A guarded write that met the lock inside its own transaction (see {@link LegacyWriteLock#write}). */
+    @ExceptionHandler(LegacyWriteLock.Locked.class)
+    public ResponseEntity<ApiResponse<Void>> locked() {
+        return legacyWriteLock.refusal();
     }
 
     // ── Request DTOs ─────────────────────────────────────────────────────────

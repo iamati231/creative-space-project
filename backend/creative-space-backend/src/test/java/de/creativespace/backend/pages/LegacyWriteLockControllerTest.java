@@ -8,13 +8,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -41,7 +46,8 @@ class LegacyWriteLockControllerTest extends AbstractLegacyMigrationTest {
     @Autowired
     private AuthService authService;
 
-    @Autowired
+    /** A spy: DeepL is not configured in the tests, so the auto-translation tests stub its one step. */
+    @MockitoSpyBean
     private TranslationService translationService;
 
     @Autowired
@@ -168,6 +174,70 @@ class LegacyWriteLockControllerTest extends AbstractLegacyMigrationTest {
         assertEquals(0, translationRows("seo.metaTitle", "en"));
         assertEquals(0, translationRows("content.blog.posts.0.title", "fr"));
         assertEquals(0, translationRows("content.blog.posts.draft.0.title", "de"));
+    }
+
+    @Test
+    void theHeaderAndTheFooter_stayWritable_theyAreNotPartOfThePagesAndTheSiteKeepsReadingThem() throws Exception {
+        lock();
+        set("content.hero.title", "Live");
+
+        putSetting("content.footer.tagline", "Neuer Slogan").andExpect(status().isOk());
+        putSetting("content.header.brand", "Neue Marke").andExpect(status().isOk());
+        postSetting("content.footer.copyright/draft", "{\"value\":\"(c) Entwurf\"}").andExpect(status().isOk());
+        postSetting("content.footer.copyright/publish", "{}").andExpect(status().isOk());
+        bulk("{\"content.header.navLinks\":{\"value\":\"[]\"},\"content.footer.navLinks\":{\"value\":\"[]\"}}")
+                .andExpect(status().isOk());
+        postTranslation("", "{\"key\":\"content.footer.tagline\",\"langCode\":\"en\",\"value\":\"New tagline\",\"category\":\"CONTENT\"}")
+                .andExpect(status().isOk());
+        mockMvc.perform(delete(TRANSLATIONS + "/content.footer.tagline/en").header("Authorization", adminToken))
+                .andExpect(status().isOk());
+
+        assertEquals("Neuer Slogan", settings.getOrNull("content.footer.tagline"));
+        assertEquals("Neue Marke", settings.getOrNull("content.header.brand"));
+        assertEquals("(c) Entwurf", settings.getOrNull("content.footer.copyright"));
+        assertEquals("[]", settings.getOrNull("content.footer.navLinks"));
+        assertEquals(0, translationRows("content.footer.tagline", "en"));
+
+        // next to the page content in one bulk write, they are refused with it
+        bulk("{\"content.footer.tagline\":{\"value\":\"Nie\"},\"content.hero.title\":{\"value\":\"x\"}}")
+                .andExpect(status().isLocked());
+        assertEquals("Neuer Slogan", settings.getOrNull("content.footer.tagline"));
+        assertEquals("Live", settings.getOrNull("content.hero.title"));
+    }
+
+    // ── Auto-translation: DeepL first, outside the lock, then the guarded save ──
+
+    @Test
+    void anAutoTranslation_isSavedAsBefore_whileTheLockIsOff_andDeeplRunsOutsideEveryTransaction() throws Exception {
+        translate("content.blog.posts.0.title", "de", "Erster Beitrag");
+        doAnswer(invocation -> {
+            // a transaction held across the DeepL call would hold a pooled connection (and, guarded, the lock row) for seconds
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive(), "DeepL must not run inside a transaction");
+            return "First post";
+        }).when(translationService).translateStoredText("content.blog.posts.0.title", "de", "en");
+
+        postTranslation("/auto-translate", "{\"key\":\"content.blog.posts.0.title\",\"sourceLang\":\"de\",\"targetLang\":\"en\",\"category\":\"CONTENT\"}")
+                .andExpect(status().isOk());
+
+        var saved = translationService.getTranslation("content.blog.posts.0.title", "en").orElseThrow();
+        assertEquals("First post", saved.getValue());
+        assertTrue(saved.getAutoTranslated());
+    }
+
+    @Test
+    void anAutoTranslation_whoseDeeplCallEndsAfterTheLockWasSwitchedOn_isRefused_andNothingIsSaved() throws Exception {
+        translate("content.blog.posts.0.title", "de", "Erster Beitrag");
+        // the lock is off when the request looks, and on when DeepL answers (seconds later in real life)
+        doAnswer(invocation -> {
+            lock();
+            return "First post";
+        }).when(translationService).translateStoredText("content.blog.posts.0.title", "de", "en");
+
+        postTranslation("/auto-translate", "{\"key\":\"content.blog.posts.0.title\",\"sourceLang\":\"de\",\"targetLang\":\"en\",\"category\":\"CONTENT\"}")
+                .andExpect(status().isLocked())
+                .andExpect(jsonPath("$.message").value(LegacyWriteLock.MESSAGE));
+
+        assertEquals(0, translationRows("content.blog.posts.0.title", "en"));
     }
 
     @Test
