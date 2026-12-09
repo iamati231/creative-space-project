@@ -1,6 +1,7 @@
 package de.creativespace.backend.pages;
 
 import de.creativespace.backend.audit.AuditLogService;
+import de.creativespace.backend.pages.LegacyContentMapper.Finding;
 import de.creativespace.backend.pages.LegacyContentMapper.Input;
 import de.creativespace.backend.pages.LegacyContentMapper.MappedPage;
 import de.creativespace.backend.pages.LegacyContentMapper.Report;
@@ -11,6 +12,7 @@ import de.creativespace.backend.pages.PageService.PageDraft;
 import de.creativespace.backend.pages.PageService.PageValidationException;
 import de.creativespace.backend.pages.PageService.PageView;
 import de.creativespace.backend.settings.AppSetting;
+import de.creativespace.backend.settings.CutoverGate;
 import de.creativespace.backend.settings.LegacyWriteLock;
 import de.creativespace.backend.settings.SettingsService;
 import de.creativespace.backend.translations.TranslationRepository;
@@ -54,10 +56,10 @@ import java.util.Objects;
  * are its own markers (category {@code MIGRATION}, which no public endpoint serves).
  */
 @Service
-public class LegacyPagesMigration {
+public class LegacyPagesMigration implements CutoverGate {
 
     /** "true" once the site reads the page tables; from then on the mirror is the only copy and is never rebuilt. */
-    public static final String CUTOVER_KEY = "system.pages.cutover";
+    public static final String CUTOVER_KEY = CutoverGate.KEY;
     /** Fingerprint of what the last run stored; see {@link #fingerprint}. */
     static final String HASH_KEY = "system.pages.migration.sourceHash";
     /** What the last run left in the page tables, page by page: the reference point for telling an edit from the mirror. */
@@ -80,11 +82,12 @@ public class LegacyPagesMigration {
     /**
      * What {@link #verify()} found. {@code deviations} must be empty before the cutover: the mirror is stale or
      * damaged. {@code editedPages} are the mirror pages that were changed in the new CMS (or imported); they
-     * differ from the Settings on purpose, so they are not deviations. {@code report} lists what the mapper could
-     * not represent exactly; {@code sourceHashMatches} is false when the Settings changed since the last run.
+     * differ from the Settings on purpose, so they are not deviations, and the cutover keeps them. {@code report}
+     * lists what the mapper could not represent exactly; {@code sourceHashMatches} is false when the Settings
+     * changed since the last run; {@code cutoverBlockers} is what the settings API would refuse the cutover for.
      */
     public record VerifyResult(boolean sourceHashMatches, boolean cutover, int pages, List<String> deviations,
-                               List<String> editedPages, Report report) {}
+                               List<String> editedPages, List<String> cutoverBlockers, Report report) {}
 
     /** 409: a rebuild would destroy content that exists only in the page tables (after the cutover, or edits of mirror pages). */
     public static class MigrationRefusedException extends RuntimeException {
@@ -107,10 +110,12 @@ public class LegacyPagesMigration {
     private final TranslationRepository translations;
     private final AuditLogService auditLogService;
     private final EntityManager entityManager;
+    private final LegacyWriteLock legacyWriteLock;
 
     public LegacyPagesMigration(PageService pageService, PageRepository pages, PageRevisionRepository revisions,
                                 SettingsService settings, TranslationRepository translations,
-                                AuditLogService auditLogService, EntityManager entityManager) {
+                                AuditLogService auditLogService, EntityManager entityManager,
+                                LegacyWriteLock legacyWriteLock) {
         this.pageService = pageService;
         this.pages = pages;
         this.revisions = revisions;
@@ -118,10 +123,18 @@ public class LegacyPagesMigration {
         this.translations = translations;
         this.auditLogService = auditLogService;
         this.entityManager = entityManager;
+        this.legacyWriteLock = legacyWriteLock;
+    }
+
+    /** What stands in the way of the cutover (see {@link CutoverGate}); the same list {@link #verify()} shows. */
+    @Override
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<String> blockers() {
+        return verify().cutoverBlockers();
     }
 
     public boolean isCutOver() {
-        return "true".equalsIgnoreCase(settings.getOrNull(CUTOVER_KEY));
+        return LegacyWriteLock.isTrue(settings.getOrNull(CUTOVER_KEY));
     }
 
     /** {@link #run(boolean, boolean)} without the approval to discard edits: what the startup run does. */
@@ -217,7 +230,9 @@ public class LegacyPagesMigration {
         stored.keySet().forEach(ref -> deviations.add(ref + ": Seite wird aus den Einstellungen nicht mehr erzeugt"));
 
         boolean hashMatches = fingerprint(expected.pages()).equals(settings.getOrNull(HASH_KEY));
-        return new VerifyResult(hashMatches, isCutOver(), expected.pages().size(), List.copyOf(deviations), edited, expected.report());
+        boolean cutover = isCutOver();
+        return new VerifyResult(hashMatches, cutover, expected.pages().size(), List.copyOf(deviations), edited,
+                cutover ? List.of() : cutoverBlockers(hashMatches, deviations, expected.report()), expected.report());
     }
 
     // ── Run ───────────────────────────────────────────────────────────────────
@@ -321,6 +336,46 @@ public class LegacyPagesMigration {
             }
         }
         return state;
+    }
+
+    // ── Cutover gate ──────────────────────────────────────────────────────────
+
+    private static final int MAX_LISTED = 10;
+
+    /**
+     * Why the settings API refuses {@code system.pages.cutover = true} right now. One entry per reason, each naming
+     * what to look at: the Settings are not frozen, changed since the last run, the pages deviate from them, or a
+     * translated text has no place on a page (the site shows it today and the pages would not). Rows the site never
+     * shows (orphans, a stale index, the Blog manager's scratch rows, a leaf row next to a whole row) do not count,
+     * and neither do pages an editor changed: they are what the cutover keeps.
+     */
+    private List<String> cutoverBlockers(boolean sourceHashMatches, List<String> deviations, Report report) {
+        List<String> blockers = new ArrayList<>();
+        if (!legacyWriteLock.isOn()) {
+            blockers.add("Die Schreibsperre ist nicht gesetzt (" + LegacyWriteLock.KEY + " = true): die Inhalte in den "
+                    + "Einstellungen können sich noch ändern.");
+        }
+        if (!sourceHashMatches) {
+            blockers.add("Die Einstellungen haben sich seit dem letzten Lauf der Migration geändert, oder sie lief noch nie: "
+                    + "erst POST /api/admin/pages/migration/run.");
+        }
+        if (!deviations.isEmpty()) {
+            blockers.add("Die Seiten weichen von den Einstellungen ab: " + listed(deviations) + ".");
+        }
+        List<String> uncarried = report.findings().stream()
+                .filter(finding -> finding.code().equals(LegacyContentMapper.TEXT_NOT_CARRIED)).map(Finding::subject).toList();
+        if (!uncarried.isEmpty()) {
+            blockers.add("Übersetzte Texte ohne Platz in den Seiten (die Zeile löschen oder korrigieren, dazu die Schreibsperre "
+                    + "kurz aufheben, dann erneut ausführen): " + listed(uncarried) + ".");
+        }
+        return List.copyOf(blockers);
+    }
+
+    private static String listed(List<String> items) {
+        if (items.size() <= MAX_LISTED) {
+            return String.join("; ", items);
+        }
+        return String.join("; ", items.subList(0, MAX_LISTED)) + "; … und " + (items.size() - MAX_LISTED) + " weitere";
     }
 
     // ── Verify ────────────────────────────────────────────────────────────────
