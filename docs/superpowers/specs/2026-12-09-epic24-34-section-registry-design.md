@@ -1,6 +1,8 @@
 # 24.2.3 (#34) — Section registry and PageRenderer: design
 
-Status: **architecture agreed in principle (2026-12-09), nothing is implemented** · builds on #32 (PR #76) and on the section
+Status: **architecture agreed in principle (2026-12-09)** · 34a implemented on its branch: the frontend half (schema, generator, drift
+check, registry data) and the backend half (validation on every writer, migration findings and cutover blocker, contract tests); its PR
+waits for #32 (PR #76) and #33, whose code the backend half sits on · 34b and 34c are not started · builds on #32 and on the section
 shapes #33 writes · feeds 24.2.4 (hero variants), 24.3.x (page editor), 24.3.1 (cutover).
 
 Agreed on 2026-12-09 (binding for 34a to 34c):
@@ -9,7 +11,8 @@ Agreed on 2026-12-09 (binding for 34a to 34c):
 - The backend JSON Schema is **generated** from them, and CI fails on any drift between the two.
 - The section envelope is **strict**; content validation is **compatible with the legacy content** (decisions 2 and 5).
 - Unknown content fields are **never removed silently**: not on save, restore, import or rebuild, and not by the renderer (§4).
-- The slicing stays: 34a, 34b, 34c, one PR each. Implementation starts with 34a once #33 is complete.
+- The slicing stays: 34a, 34b, 34c, one PR each. 34a starts with its frontend half (it needs neither #32 nor #33); the backend half
+  and the PR follow once #76 and #33 are merged.
 
 The epic plan (`2026-12-04-epic24-github-tickets-plan.md`, 24.2.3) already fixes the direction: a TypeScript type is the
 single source of truth, a generated JSON Schema is checked in, the backend validates against it on write, `SectionRenderer`
@@ -21,7 +24,7 @@ the schema can be agreed **before** anything is built. Everything marked ⚑ is 
 
 | # | Decision (my call ⚑) | Alternative | Why |
 |---|---|---|---|
-| 1 | `frontend/src/sections/schema.ts` is the source. `ts-json-schema-generator` (dev dependency) writes `backend/.../resources/sections/section-schema.json`; the file is committed. A `schema:check` script in the Frontend CI job regenerates it into a temporary file and fails on any difference to the committed one. The backend validates with `com.networknt:json-schema-validator` 3.x (Jackson 3, Java 17+, draft 2020-12). | JSON Schema as the source and `json-schema-to-typescript` for the types; or a hand-written Java validator. | The plan names the TS type as the source. A library validator avoids a second hand-written definition. Each Docker build context is its own app directory (`backend/creative-space-backend`, `frontend`), so neither image build can read the other's files: the schema has to be committed inside the backend module, generated from the frontend source. |
+| 1 | `frontend/src/sections/schema.ts` is the source. `ts-json-schema-generator` (dev dependency) writes `backend/.../resources/sections/section-schema.json`; the file is committed. A `schema:check` script in the Frontend CI job regenerates it in memory and fails on any difference to the committed one (the line ends of a Windows checkout do not count). The backend validates with `com.networknt:json-schema-validator` 3.x (Jackson 3, Java 17+, draft 2020-12). | JSON Schema as the source and `json-schema-to-typescript` for the types; or a hand-written Java validator. | The plan names the TS type as the source. A library validator avoids a second hand-written definition. Each Docker build context is its own app directory (`backend/creative-space-backend`, `frontend`), so neither image build can read the other's files: the schema has to be committed inside the backend module, generated from the frontend source. |
 | 2 | Section envelope = exactly what #33 writes: `id`, `type`, `variant`, `visible`, `anchor`, `content`; no other keys (typos fail). | — | Nothing to migrate. |
 | 3 | Type names are lower case: `hero, about, services, portfolio, blog, contact, custom, blog-post`. The plan and the issue say `CUSTOM`; the issue text gets corrected. | Upper case. | #33 already writes lower case into every mirror revision; a rename is a data migration for no gain. `blog-post` is new (the body of a post page) and must be registered. |
 | 4 | Variants in v1: built-ins and `blog-post` have only `default`; `custom` has `text` and `cards` (the legacy `template`). 24.2.4 adds `split`, `editorial`, `bento` **next to** `default`, which stays the centered layout. | Rename `default` to `centered`. | `default` is already stored by #33; adding variants needs no data migration. |
@@ -33,86 +36,44 @@ the schema can be agreed **before** anything is built. Everything marked ⚑ is 
 | 10 | Feature flags stay `feature.*` Settings. The registry entry of a type may name a flag (`portfolio`, `blog`); `PageRenderer` live honours it exactly as `MainSite` does today. | Copy flags into the page. | Design of #33 (flags are not copied). |
 | 11 | Three PRs, each after its predecessor merged: **34a** schema, generator, drift check, backend validation, registry data; **34b** `SectionRenderer`, props refactor, Jest snapshots; **34c** `PageRenderer` (`live`, `preview`), `MainSite` switch, Playwright. | One PR. | The three have different risk: 34a is data and security, 34b is a refactor with snapshots, 34c is visible behaviour with a pixel check. |
 
-## 2. The schema, v1 (draft of `schema.ts`)
+## 2. The schema, v1
 
-The types are derived from what the components read today and what #33 writes (`LegacyContentMapper.FIELDS`, the
-`SettingsSeeder` values). `@translatable` becomes the schema keyword `x-translatable`; it marks the strings that
-go through `translations_snapshot` (the editor and DeepL need to know them).
+[`frontend/src/sections/schema.ts`](../../../frontend/src/sections/schema.ts) **is** the schema; this document does not repeat it (a copy
+would be a second source). Its types are derived from what the components read today and what #33 writes
+(`LegacyContentMapper.FIELDS`, the `SettingsSeeder` values). What the implementation settles:
 
-```ts
-export type SectionType =
-  'hero' | 'about' | 'services' | 'portfolio' | 'blog' | 'contact' | 'custom' | 'blog-post';
-
-/** Every object type in `content` (nested ones too) is open: unknown fields are allowed and kept. The envelope below is the only closed type. */
-interface Open { [extra: string]: unknown }
-
-interface Link extends Open { /** @translatable */ label?: string; href?: string }
-
-interface HeroContent extends Open {
-  /** @translatable */ title?: string;
-  /** @translatable */ subtitle?: string;
-  buttons?: { primary?: Link; secondary?: Link };
-}
-interface AboutContent extends Open {   // the other content types extend Open in the same way; nested element types are written out in 34a
-  /** @translatable */ sectionTitle?: string; /** @translatable */ heading?: string; /** @translatable */ badge?: string;
-  /** @translatable */ paragraphs?: string[];
-  stats?: { value?: string; /** @translatable */ label?: string }[];
-  button?: Link; image?: { src?: string; /** @translatable */ alt?: string };
-}
-interface ServicesContent {
-  /** @translatable */ sectionTitle?: string;
-  items?: { icon?: string; /** @translatable */ title?: string; /** @translatable */ text?: string; delay?: number }[];
-}
-interface PortfolioContent {
-  /** @translatable */ sectionTitle?: string;
-  slides?: { bg?: string; /** @translatable */ title?: string; /** @translatable */ subtitle?: string; /** @translatable */ tag?: string }[];
-}
-interface BlogContent { /** @translatable */ sectionTitle?: string; /** @translatable */ readMoreLabel?: string }
-interface ContactContent {
-  /** @translatable */ sectionTitle?: string; /** @translatable */ heading?: string; /** @translatable */ subtext?: string;
-  info?: { address?: string; phone?: string; email?: string };
-  socials?: { icon?: string; href?: string }[];
-  form?: Record<string, string>;                      // labels and messages of the form, all translatable
-}
-interface CustomContent {                              // the legacy custom section minus id and template
-  /** @translatable */ title?: string; /** @translatable */ heading?: string; /** @translatable */ text?: string;
-  cards?: { /** @translatable */ title?: string; /** @translatable */ text?: string; image?: string }[];
-  button?: Link;
-}
-interface BlogPostContent {                            // a post minus its "published" flag
-  /** @translatable */ title?: string; /** @translatable */ excerpt?: string; /** @translatable */ content?: string;
-  image?: string; date?: string; author?: string;
-}
-
-interface Envelope<T extends SectionType, V extends string, C> {
-  id: string; type: T; variant: V; visible: boolean; anchor: string; content: C;
-}
-export type Section =
-  | Envelope<'hero', 'default', HeroContent>
-  | Envelope<'about', 'default', AboutContent>
-  | Envelope<'services', 'default', ServicesContent>
-  | Envelope<'portfolio', 'default', PortfolioContent>
-  | Envelope<'blog', 'default', BlogContent>
-  | Envelope<'contact', 'default', ContactContent>
-  | Envelope<'custom', 'text' | 'cards', CustomContent>
-  | Envelope<'blog-post', 'default', BlogPostContent>;
-```
-
-`Section` is a discriminated union, so `type` is a strict union with no `string` escape hatch (acceptance criterion).
-The generated schema is a `oneOf` over `type`/`variant`; an unknown pair is rejected with the allowed values in the message. The generator's
-default is a closed object, so the open content types get their `additionalProperties` from the index signature of `Open`; how exactly it is emitted is
-checked in 34a with a test that a document with an unknown field passes.
+- `Section` is a discriminated union over `Envelope<Type, Variant, Content>`: one alternative per type (`custom` has the variants
+  `text` and `cards`), `type` is a strict union without a `string` escape hatch. `schema.typecheck.ts` pins that at compile time
+  (`yarn build` type-checks it): a plain string, an unknown type, a variant of another type and a typo in an envelope key do not compile.
+- The envelope is closed (the generator's default). Every content type **and every nested element type** extends `Open`
+  (`{ [extra: string]: unknown }`), so the generator emits no `additionalProperties: false` below `content`: an unknown field is
+  allowed and kept (§4). `schema.test.ts` walks the generated schema and fails on a closed object at any depth, which covers all types
+  at once instead of one fixture per type.
+- `@x-translatable true` on a string (or a string array) becomes the keyword `x-translatable`; it marks text a visitor reads. It is a
+  hint for the editor and DeepL, not a gate: the legacy translations apply to **every** string leaf (`collectStringLeaves`) and #33
+  carries every leaf whose translation differs. Whether the two agree is the contract test of §5.2.
+- `contact.form` lists the keys the component reads (all translatable) and stays open; the draft's `Record<string, string>` would have
+  lost both the keys and the marks. `Social.label` (the accessible name of an icon link) and `Image.alt` are translatable too.
+- The generated file has **no `$ref`s** (every type is inlined) and an `anyOf` of eight alternatives. ⚑ The alternatives exclude each
+  other through the `type` constant, so `anyOf` and `oneOf` accept the same documents; but a plain validation of a wrong content kind inside
+  a `hero` would answer with the errors of all eight alternatives. The backend therefore picks the alternative by `type` and `variant`
+  itself and validates the section against that one (§4). An unknown `type` or `variant` is refused with the allowed values in the message.
+- The 1,000,000 character document limit of #32 stays the only size limit. `anchor` is 1 to 100 characters, `id` at least 1; the
+  uniqueness of `id` within a page cannot be expressed in a schema, so the backend checks it next to the validation (§4).
 
 ## 3. Registry (frontend)
 
 ```ts
 export const sectionRegistry: { [T in SectionType]: SectionDefinition<T> } = { /* … */ };
-// SectionDefinition<T> = { allowedVariants, defaultVariant, defaultContent(variant), component, feature?, dynamic? }
+// 34a: SectionDefinition<T> = { allowedVariants }   34b adds component, 34c adds feature? and dynamic?
 ```
 
-The mapped type is exhaustive: a type added to the union without a registry entry does not compile (`yarn build` type-checks).
-`allowedVariants` is checked against the generated schema by a Jest test, so the two cannot drift apart. `contentSchema` of the plan
-is the generated JSON Schema node of the type; the editor of 24.3.x reads it from there.
+The mapped type is exhaustive: a type added to the union without a registry entry, or an entry for a type that does not exist, does not
+compile (`yarn build` type-checks). A variant that is not in the schema does not compile either. `registry.test.ts` checks the other
+direction against the generated schema: no type and no variant of the schema may be missing, so the two cannot drift apart. ⚑ Each
+field is added by the slice that reads it (`component` in 34b, `feature` and `dynamic` in 34c; `defaultVariant` would only repeat the
+first of `allowedVariants`, `defaultContent` belongs to the editor of 24.3.x). `contentSchema` of the plan is the generated JSON Schema
+node of the type; the editor of 24.3.x reads it from there.
 
 ## 4. Backend validation
 
@@ -120,19 +81,31 @@ is the generated JSON Schema node of the type; the editor of 24.3.x reads it fro
   node (no typed DTO in between, which would drop unknown fields without a word). What is stored is what was sent, apart from the normalisation of
   `jsonb` described in V11. The renderer ignores unknown fields and the editor of 24.3.x edits known fields in place, so a save keeps the rest.
 - `SectionSchemaValidator` (package `pages`) loads `sections/section-schema.json` at startup and **fails the start** when it is missing or
-  not a valid schema. `PageService.validated(...)` calls it for every writer in decision 6 and throws the existing
-  `PageValidationException` (HTTP 400). The message gives at most 10 violations as JSON pointers
-  (`/2/content/items/0/delay: must be a number`).
-- `LegacyPagesMigration.verify()` validates every mirror revision the same way. A violation becomes a `SCHEMA_VIOLATION` finding and a
-  cutover blocker (listed by the gate of #33 like the others).
+  not a valid schema. It validates each section against the one alternative its `type` and `variant` select (§2) and refuses an unknown
+  type or variant with the allowed values. It also refuses a duplicate `id` within a page (decision 7), which a schema cannot say.
+  `PageService.validated(...)` calls it for `createPage`, `saveDraft` and the import (which validates each revision through it);
+  `restore` checks the content of the revision it brings back. All throw the existing `PageValidationException` (HTTP 400). The message
+  gives at most 10 violations as JSON pointers (`/2/content/items/0/delay: …`). The library's messages are fixed to German, the language
+  of the service's own messages, instead of following the default locale of the JVM.
+- The migration's own `createPage(draft, legacyRef)` skips the check. `run` and `verify` validate every stored mirror revision instead: the
+  draft and, when it is another row (an editor saved since), the published one. A violation becomes one `SCHEMA_VIOLATION` finding per
+  revision (the first three pointers) in both reports, and a cutover blocker that the gate of #33 lists like the others. An editor's
+  fix counts once it is published, because the published revision is what the site serves.
 - The 34a PR has to change the fixtures of #32 and #33 tests that save placeholder sections (`{"type":"x"}`): they must use valid sections.
 
 ## 5. Contract with #33
 
-1. **Mapper output validates.** A test runs the mapper over the seeded Settings and over every edge-case fixture of
-   `LegacyContentMapperTest` and validates all sections. This is what proves that v1 accepts what the system itself writes.
-2. **Translatable fields agree.** A test checks that every string the mapper routes into `translations_snapshot` lies on a path the schema
-   marks `x-translatable`, and that no other string is routed.
+1. **Mapper output validates.** Every page of a complete site passes the schema (`everyPageOfACompleteSite_passesTheSectionSchema`), the
+   mapper's drafts pass the service's own validation (`everyMappedDraft_passesTheServicesOwnValidation`), and the Settings the application
+   seeds survive the page import of the round-trip tests. This is what proves that v1 accepts what the system itself writes. Fixtures
+   with a value of the wrong kind are carried as they are on purpose and do violate the schema: the migration tests pin that they are
+   reported and block the cutover, not rejected.
+2. **Translatable fields agree.** `x-translatable` is a hint, not a gate (§2): the legacy site applies a translation row to every string
+   leaf, so the mapper carries every leaf, display text or not (`href`, `src`, `icon`), and "every routed string is marked" would fail by
+   design. The test makes the check that can break silently: a complete legacy site (every marked text exists in it) gets an English row
+   for each of its texts, and every text the schema marks must come out of the mapper as an entry of a snapshot. A mark on a path the
+   legacy content has no text for, or one the mapper cannot route, fails it with the type and the path
+   (`everyTextTheSchemaMarksAsTranslatable_isOneThatALegacyTranslationReaches`).
 3. The blog section carries no posts (they are the post pages); the schema has no `posts` field on `blog`.
 
 ## 6. PageRenderer
@@ -160,7 +133,7 @@ is the generated JSON Schema node of the type; the editor of 24.3.x reads it fro
 | Every existing type is in the registry | Jest: registry keys equal the union (type-level and runtime) |
 | Unknown `type` or `variant` on write → 400 | Backend: create, saveDraft, restore, import each reject an unknown type, an unknown variant and a wrong content kind |
 | `SectionRenderer` renders all variants without regressions | Jest snapshots per type and variant, taken against the **current** components before the refactor |
-| `type` is a strict union | `tsc` (a type test that `string` is not assignable) |
+| `type` is a strict union | `schema.typecheck.ts`: `@ts-expect-error` lines that `yarn build` (tsc) fails on when they stop being errors |
 | `live` renders identically to the site | Playwright: pixel delta ≤ 1 % against the current site, from the Settings adapter and from the mirror API |
 | `preview` leaks no state | Jest spy test (§6) |
 | One common definition | CI: `schema:check` regenerates and diffs; Jest: registry variants equal the schema; backend: the schema file is the one that is validated against |
