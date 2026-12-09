@@ -9,6 +9,7 @@ import AOS from 'aos';
 import 'aos/dist/aos.css';
 import { getAosConfig } from './utils/aosConfig';
 import MainSite from './components/MainSite';
+import MirrorPage from './components/MirrorPage';
 import AdminLogin from './components/admin/AdminLogin';
 import AdminDashboard from './components/admin/AdminDashboard';
 import BrandingSettings from './components/admin/BrandingSettings';
@@ -44,6 +45,8 @@ function App() {
                   <Routes>
                     {/* Public Routes */}
                     <Route path="/" element={<MainSite />} />
+                    {/* Until the cutover (24.3.1): the pages API drawn next to the site, for the E2E parity check. Not linked. */}
+                    <Route path="/_pages/:slug" element={<MirrorPage />} />
                     <Route path="/blog/:slug" element={<BlogDetailPage />} />
 
                     {/* Admin Routes */}

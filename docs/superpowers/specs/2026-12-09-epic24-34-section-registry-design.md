@@ -3,8 +3,8 @@
 Status: **architecture agreed in principle (2026-12-09)** · 34a implemented on its branch: the frontend half (schema, generator, drift
 check, registry data) and the backend half (validation on every writer, migration findings and cutover blocker, contract tests); its PR
 waits for #33, whose code the backend half sits on · 34b (props refactor, `SectionRenderer`, snapshots) is implemented on its branch and
-waits for 34a · 34c is not started · builds on #32 and on the section
-shapes #33 writes · feeds 24.2.4 (hero variants), 24.3.x (page editor), 24.3.1 (cutover).
+waits for 34a · 34c (`PageRenderer`, the `MainSite` switch, the mirror route and its parity test) is implemented on its branch and waits for 34b ·
+builds on #32 and on the section shapes #33 writes · feeds 24.2.4 (hero variants), 24.3.x (page editor), 24.3.1 (cutover).
 
 Agreed on 2026-12-09 (binding for 34a to 34c):
 
@@ -152,6 +152,33 @@ renderer knows, `anchor` and `loading`. ⚑ The rest is my call and stands unles
 - **Known pitfall:** the sections carry `data-aos` attributes and `aos.css` hides them until `AOS.init()` ran, which only the live site does. The
   preview root therefore gets a scoped rule that shows `[data-aos]` elements, and `PageRenderer` never calls `AOS.init()`.
 - `BlogDetailPage` keeps reading the Settings before the cutover but renders its body through `SectionRenderer type="blog-post"`.
+
+**As built in 34c.** `PageRenderer({ page, mode, loading })` is `MainSite` without its data. ⚑ The rest is my call and stands unless corrected:
+
+- The page it draws is a `PageModel` (`slug`, `title`, `type`, `sections`): what the pages API serves (`PublicPageView`) reduced to what is
+  drawn. `settingsToPage` builds the same model from the Settings, `usePage` from the API, so the renderer cannot tell the two sources apart.
+  `settingsToPage` follows the rules #33's mapper writes into the mirror (a block is a section, a built-in id wins over a custom section of the
+  same id, the `template` of a custom section is its variant, an empty block order means the default order, a block without a section is dropped).
+- The alternating background is what it was: the hero is bare and does not count, every other visible section is wrapped in
+  `div[data-section-parity]` and counts, **a section whose feature flag is off included** (it renders nothing but keeps its place, as `MainSite`
+  always did; a snapshot of the unchanged `MainSite` shows it). A section of an unknown type is skipped, logged, and takes no place.
+- A feature flag is the `feature` of a registry entry (`portfolio`, `blog`). `live` honours it; `preview` shows the section whatever the flags of
+  the site say, because the editor works on a section the site may currently hide.
+- A section that throws is skipped and logged by `SectionBoundary`, and tried again when its content changes (the editor's next edit).
+- `preview` writes nothing global. `PageRenderer.preview.test.tsx` watches the storage, the cookie, the title and the attributes of the root
+  element while a page with every section type renders and its timers run, and it has a control: the same watch records a component that
+  writes all of them. AOS is handled as §6 says: the scoped rule `.page-preview [data-aos]` (with a test) and no `AOS.init()` in the renderer.
+- `MainSite` is `settingsToPage` plus `PageRenderer live`. Its seven snapshots (block orders, flags, loading) were written against the unchanged
+  `MainSite` and are byte-identical after the switch.
+- `/_pages/:slug` (`MirrorPage`, `usePage`) draws a published page from the pages API. It is temporary and not linked: the cutover (24.3.1)
+  replaces it by making the pages the source of `/`. A draft and a page that does not exist are both "missing" (the API does not tell them apart).
+- The proof that the mirror is ready is in `pages-migration.spec.ts`: it draws `/` and `/_pages/home` and compares them element by element (tags,
+  attributes, values and text; the attribute order and the classes AOS and the slider's timer set are not part of it). It has controls (every
+  section is there, with its text) and a negative control (a Settings change the mirror has not seen makes the two differ). The acceptance table
+  asks for a pixel delta of at most 1 %. The element comparison is stricter for what can differ between the two sources, and it does not depend
+  on the timer of the portfolio slider; the pixel baselines of the existing visual specs keep covering `/`, which now runs through the renderer.
+- Limit: the mirror route draws the source language. The translation snapshots of a page (`translations` of `PublicPageView`) are applied when
+  the pages become the source of the site, so the comparison runs in German.
 
 ## 7. Acceptance criteria and their tests
 

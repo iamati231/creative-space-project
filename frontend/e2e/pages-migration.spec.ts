@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext, type APIResponse } from '@playwright/test';
+import { test, expect, type APIRequestContext, type APIResponse, type Page } from '@playwright/test';
 
 /**
  * Epic #24, issue #33: the Settings content is mirrored into the new page tables at startup (and on demand), while
@@ -17,7 +17,9 @@ import { test, expect, type APIRequestContext, type APIResponse } from '@playwri
  *  4. the rollback path works through the real proxy - the export of all pages goes back in unchanged (the same text, as
  *     the runbook does it with curl), and afterwards the public pages, the mirror and the export itself are as before;
  *  5. the section schema (#34) guards the page data - every write path refuses a section it does not accept and names the
- *     place, and a legacy value it does not accept is reported by the migration and blocks the cutover.
+ *     place, and a legacy value it does not accept is reported by the migration and blocks the cutover;
+ *  6. the mirror is ready to take the site over - the home page drawn from the pages API (route /_pages/home) is, section
+ *     by section and element by element, the home page the site draws from the Settings.
  *
  * It writes a custom section, a published post and a draft post through the admin API, rebuilds the mirror, and puts
  * everything back afterwards: the other specs compare screenshots of the seeded content and must not see this one.
@@ -64,6 +66,48 @@ async function rebuildIfChanged() {
   const response = await api.post('/api/admin/pages/migration/run', { headers: auth });
   expect(response.ok(), `migration run: ${response.status()} ${await response.text()}`).toBeTruthy();
   return (await response.json()).data;
+}
+
+/**
+ * What a page draws between header and footer: the hero and the alternating wrappers around the other sections, one line per
+ * start tag, end tag and text, with the attributes sorted. The order in which React set the attributes of an element depends on
+ * its update history (a link that first rendered without its `href`, then got it, lists `class` first), so it is not compared;
+ * nor are the classes AOS and the slider's timer set while a page is open. Everything else is: tags, attributes, values, text.
+ */
+async function drawnHome(page: Page, path: string): Promise<Array<{ anchor: string; html: string[] }>> {
+  await page.goto(path);
+  await expect(page.locator(`section#${CUSTOM_ID}`), `${path} draws the custom section`).toBeAttached({ timeout: 30_000 });
+  await expect(page.locator('section#blog'), `${path} draws the published post`).toContainText(PUBLISHED_TITLE, { timeout: 30_000 });
+  return page.evaluate(() => {
+    const lines = (node: Node, depth: number, into: string[]) => {
+      const indent = '  '.repeat(depth);
+      if (node.nodeType === Node.TEXT_NODE) {
+        into.push(`${indent}"${node.textContent}"`);
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        const element = node as Element;
+        const classes = Array.from(element.classList).filter(
+          (name) => name !== 'aos-init' && name !== 'aos-animate' && !(name === 'active' && element.matches('.slide, .slider-dot')),
+        );
+        const attributes = Array.from(element.attributes)
+          .filter((attribute) => attribute.name !== 'class')
+          .map((attribute) => `${attribute.name}="${attribute.value}"`);
+        if (classes.length > 0) attributes.push(`class="${classes.join(' ')}"`);
+        into.push(`${indent}<${element.localName}${attributes.sort().map((a) => ` ${a}`).join('')}>`);
+        node.childNodes.forEach((child) => lines(child, depth + 1, into));
+        into.push(`${indent}</${element.localName}>`);
+      }
+    };
+    const container = document.querySelector('section#hero')!.parentElement!;
+    return Array.from(container.children)
+      .filter((block) => block.matches('section, [data-section-parity]'))
+      .map((block) => {
+        const copy = block.cloneNode(true) as HTMLElement;
+        copy.normalize(); // adjacent text nodes are one text: how React split it is not what the page is
+        const html: string[] = [];
+        lines(copy, 0, html);
+        return { anchor: (copy.matches('section') ? copy : copy.querySelector('section')!).id, html };
+      });
+  });
 }
 
 async function publicBody(path: string): Promise<string> {
@@ -143,6 +187,49 @@ test.describe('Settings-to-Pages migration (#33)', () => {
     await expect(custom).toContainText(CUSTOM_TITLE);
     await expect(custom).toContainText(CUSTOM_TEXT);
     await expect(page.locator('section#blog')).toContainText(PUBLISHED_TITLE);
+  });
+
+  test.describe('the mirror is ready to take the site over', () => {
+    // The mirror holds the source language, the site applies the translation overlay of the visitor's language: German is the source.
+    test.use({ locale: 'de-DE' });
+
+    test('the home page drawn from the pages API is the one the site draws from the Settings', async ({ page }) => {
+      const fromSettings = await drawnHome(page, '/');
+      const fromMirror = await drawnHome(page, '/_pages/home');
+
+      // The controls: both draw every section of the seeded site, with its text, so "equal" cannot mean "both empty".
+      expect(fromSettings.map((s) => s.anchor)).toEqual([...BUILT_IN, CUSTOM_ID]);
+      expect(fromMirror.map((s) => s.anchor)).toEqual(fromSettings.map((s) => s.anchor));
+      for (const drawn of [fromSettings, fromMirror]) {
+        expect(drawn.find((s) => s.anchor === CUSTOM_ID)!.html.join('\n')).toContain(CUSTOM_TEXT);
+        expect(drawn.every((s) => s.html.length > 5)).toBe(true);
+      }
+      fromSettings.forEach((section, index) => {
+        expect(fromMirror[index].html, `#${section.anchor} drawn from the mirror differs from the one drawn from the Settings`).toEqual(section.html);
+      });
+    });
+
+    test('the comparison can fail: a Settings change the mirror has not seen makes the two pages differ', async ({ page }) => {
+      const marker = `Kontrollabsatz ${RUN}`;
+      const aboutOf = (drawn: Awaited<ReturnType<typeof drawnHome>>) => drawn.find((s) => s.anchor === 'about')!.html.join('\n');
+      try {
+        await putSetting('content.about.paragraphs', JSON.stringify([marker]));
+        const fromSettings = await drawnHome(page, '/');
+        const fromMirror = await drawnHome(page, '/_pages/home');
+
+        expect(aboutOf(fromSettings)).toContain(marker);
+        expect(aboutOf(fromMirror)).not.toContain(marker);
+      } finally {
+        await putSetting('content.about.paragraphs', originals['content.about.paragraphs']);
+      }
+    });
+
+    test('a page that does not exist, and a draft, are told apart from a failure', async ({ page }) => {
+      await page.goto(`/_pages/${DRAFT_SLUG}`);
+      await expect(page.getByTestId('mirror-page-missing')).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator('body')).not.toContainText(DRAFT_TEXT);
+      await expect(page.locator('body')).not.toContainText(DRAFT_TITLE);
+    });
   });
 
   test('a published post keeps its detail page and exists as a page', async ({ page }) => {
