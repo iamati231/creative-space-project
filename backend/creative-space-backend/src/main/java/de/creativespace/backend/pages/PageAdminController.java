@@ -32,13 +32,17 @@ public class PageAdminController {
 
     /**
      * Body for creating a page or saving a draft; {@code expectedVersion} only applies to saves.
-     * {@code content} (a JSON array of sections) and {@code translationsSnapshot} (a JSON object) are
-     * nested JSON in the body, not JSON inside a string.
+     * {@code content} (a JSON array of sections), {@code translationsSnapshot} and {@code seo} (JSON objects)
+     * are nested JSON in the body, not JSON inside a string. A save replaces the whole draft, so a field
+     * left out takes its default: {@code type} STANDARD, {@code navVisible} true, {@code navOrder} 0, no SEO.
      */
-    public record PageRequest(Long expectedVersion, String slug, String title, Boolean home, JsonNode content,
+    public record PageRequest(Long expectedVersion, String slug, String title, Boolean home, PageType type,
+                              Boolean navVisible, Integer navOrder, JsonNode seo, JsonNode content,
                               JsonNode translationsSnapshot) {
         PageDraft toDraft() {
-            return new PageDraft(slug, title, Boolean.TRUE.equals(home), content, translationsSnapshot);
+            return new PageDraft(slug, title, Boolean.TRUE.equals(home), type == null ? PageType.STANDARD : type,
+                    navVisible == null || navVisible, navOrder == null ? 0 : navOrder, seo, content,
+                    translationsSnapshot);
         }
     }
 
