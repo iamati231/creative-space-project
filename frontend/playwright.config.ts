@@ -31,6 +31,8 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    // pages-migration checks data and API responses, not a viewport: running it on both projects would only repeat
+    // its writes to the shared stack (and double its entries in the totals).
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /pages-migration\.spec\.ts/ },
   ],
 });
