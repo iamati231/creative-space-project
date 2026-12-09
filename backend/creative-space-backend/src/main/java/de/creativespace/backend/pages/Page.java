@@ -38,6 +38,13 @@ public class Page {
     @Column(name = "active_is_home", nullable = false)
     private boolean activeIsHome;
 
+    /**
+     * What a page created by the Settings migration (#33) stands for: {@code home}, {@code blog-index} or
+     * {@code blog-post:<index>}. NULL for every page an editor created; the migration never touches those.
+     */
+    @Column(name = "legacy_ref", columnDefinition = "TEXT", updatable = false)
+    private String legacyRef;
+
     /** Optimistic locking: also what a client's {@code expectedVersion} is compared against. */
     @Version
     private Long version;

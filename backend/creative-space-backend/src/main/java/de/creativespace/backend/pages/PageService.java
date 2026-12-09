@@ -129,8 +129,16 @@ public class PageService {
 
     @Transactional
     public PageView createPage(PageDraft draft) {
+        return createPage(draft, null);
+    }
+
+    /** {@code legacyRef} marks a page the Settings migration owns (#33); it is null for every page an editor creates. */
+    @Transactional
+    PageView createPage(PageDraft draft, String legacyRef) {
         PageDraft valid = validated(draft);
-        Page page = pages.save(new Page());
+        Page created = new Page();
+        created.setLegacyRef(legacyRef);
+        Page page = pages.save(created);
         PageRevision revision = revisions.save(newRevision(page.getId(), valid));
         page.setDraftRevisionId(revision.getId());
         persist(page);
