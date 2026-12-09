@@ -35,7 +35,7 @@ import java.util.regex.Pattern;
  * exactly, the mapper keeps the nearest thing and says so in the {@link Report}. It never throws on legacy data
  * and never changes a legacy value: a text the database cannot store is repaired in the output only.
  */
-final class LegacyContentMapper {
+public final class LegacyContentMapper {
 
     /** One row of the {@code translations} table. {@code value} may be null (the column is nullable). */
     record TranslationRow(String key, String lang, String value) {}
@@ -47,13 +47,13 @@ final class LegacyContentMapper {
     record MappedPage(String legacyRef, boolean published, PageDraft draft) {}
 
     /** Something an operator should know. {@code code} is stable (tests and the verify endpoint use it), {@code message} is German text. */
-    record Finding(String code, String subject, String message) {}
+    public record Finding(String code, String subject, String message) {}
 
     /** Per language: rows carried into snapshots, rows equal to the base text, rows that could not be carried (by key). */
-    record LanguageStats(int mapped, int identical, List<String> unmapped) {}
+    public record LanguageStats(int mapped, int identical, List<String> unmapped) {}
 
     /** {@code baseLanguageRows}: the {@code de} rows, which the site never applies (German is the base language). */
-    record Report(List<Finding> findings, Map<String, LanguageStats> translations, int baseLanguageRows) {}
+    public record Report(List<Finding> findings, Map<String, LanguageStats> translations, int baseLanguageRows) {}
 
     record Result(List<MappedPage> pages, Report report) {}
 

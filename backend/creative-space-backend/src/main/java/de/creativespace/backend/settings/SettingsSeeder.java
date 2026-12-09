@@ -2,6 +2,7 @@ package de.creativespace.backend.settings;
 
 import de.creativespace.backend.config.AppProperties;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
@@ -15,6 +16,8 @@ import java.util.function.Function;
  * Bestehende Werte werden NICHT überschrieben.
  */
 @Component
+// After TranslationSeeder (4), before the Settings-to-Pages migration (20), which reads what this seeds.
+@Order(10)
 public class SettingsSeeder implements CommandLineRunner {
 
     private final SettingsService settingsService;
