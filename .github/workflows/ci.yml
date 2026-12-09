@@ -52,6 +52,12 @@ jobs:
       - name: Install dependencies
         run: yarn install --frozen-lockfile
 
+      # The backend validates every written page against this schema. It is generated from
+      # frontend/src/sections/schema.ts, the only source; a stale committed copy fails here.
+      # Fix: run `yarn schema:generate` in frontend/ and commit the result.
+      - name: Section schema is up to date
+        run: yarn schema:check
+
       - name: Run tests
         run: yarn test --watchAll=false
         env:

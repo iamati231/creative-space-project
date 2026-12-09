@@ -94,21 +94,21 @@ class PagesTransferTest extends AbstractLegacyMigrationTest {
 
         PageView kontakt = pages.createPage(new PageDraft("kontakt", "Kontakt", false, PageType.STANDARD, true, 3,
                 json("{\"title\":\"Kontakt\",\"description\":\"So erreichen Sie uns\",\"robotsIndex\":true}"),
-                json("[{\"id\":\"c1\",\"type\":\"text\",\"content\":{\"body\":\"Schöne Grüße 日本語 🎉\",\"n\":1e2,\"list\":[1,2,{\"x\":null}]}}]"),
+                json("[" + PageTestJson.section("c1", "{\"body\":\"Schöne Grüße 日本語 🎉\",\"n\":1e2,\"list\":[1,2,{\"x\":null}]}") + "]"),
                 json("{\"en\":{\"title\":\"Contact\"}}")));
         kontakt = pages.publish(kontakt.id(), kontakt.version());
         pages.saveDraft(kontakt.id(), kontakt.version(), new PageDraft("kontakt", "Kontakt neu", false, PageType.STANDARD,
-                false, 4, null, json("[{\"id\":\"c1\",\"type\":\"text\",\"content\":{\"body\":\"Neuer Text\"}}]"), null));
+                false, 4, null, json("[" + PageTestJson.section("c1", "{\"body\":\"Neuer Text\"}") + "]"), null));
 
         PageView alt = pages.createPage(new PageDraft("alt", "Alt", false, json("[]"), null));
         alt = pages.publish(alt.id(), alt.version());
         pages.unpublish(alt.id(), alt.version());
 
-        pages.createPage(new PageDraft("entwurf", "Entwurf", false, json("[{\"id\":\"e1\",\"type\":\"text\",\"content\":{}}]"), null));
+        pages.createPage(new PageDraft("entwurf", "Entwurf", false, json("[" + PageTestJson.section("e1") + "]"), null));
 
-        PageView agb = pages.createPage(new PageDraft("agb", "AGB", false, json("[{\"id\":\"a1\",\"type\":\"text\",\"content\":{\"v\":1}}]"), null));
+        PageView agb = pages.createPage(new PageDraft("agb", "AGB", false, json("[" + PageTestJson.section("a1", "{\"v\":1}") + "]"), null));
         agb = pages.publish(agb.id(), agb.version());
-        agb = pages.saveDraft(agb.id(), agb.version(), new PageDraft("agb", "AGB 2", false, json("[{\"id\":\"a1\",\"type\":\"text\",\"content\":{\"v\":2}}]"), null));
+        agb = pages.saveDraft(agb.id(), agb.version(), new PageDraft("agb", "AGB 2", false, json("[" + PageTestJson.section("a1", "{\"v\":2}") + "]"), null));
         pages.restore(agb.id(), agb.publishedRevisionId(), agb.version());
     }
 
@@ -174,6 +174,22 @@ class PagesTransferTest extends AbstractLegacyMigrationTest {
         assertEquals(before.get("revisions").size(), result.revisions());
         assertEquals(before, transfer.export());
         assertEquals(observedBefore, observe());
+    }
+
+    @Test
+    void import_keepsUnknownContentFields_atEveryDepth_inEveryRevision() {
+        JsonNode withExtras = json("[" + PageTestJson.section("h", "{\"title\":\"T\",\"mystery\":{\"deep\":[1,{\"x\":null}]},\"rel\":\"nofollow\"}") + "]");
+        PageView page = pages.createPage(new PageDraft("extras", "Extras", false, withExtras, null));
+        page = pages.publish(page.id(), page.version());
+        JsonNode document = transfer.export();
+        assertTrue(document.toString().contains("mystery"), "the unknown field is in the exported document");
+        wipePages();
+
+        transfer.importDocument(document, false);
+
+        PageTestJson.assertJsonEquals(withExtras, pages.get(page.id()).published().content());
+        PageTestJson.assertJsonEquals(withExtras, pages.getPublicPage("extras").content());
+        assertEquals(document, transfer.export());
     }
 
     @Test
@@ -439,6 +455,15 @@ class PagesTransferTest extends AbstractLegacyMigrationTest {
                 arguments("an seo text that is too long", "zu lang", (Consumer<ObjectNode>) d -> revision(d, page(d, "home").get("draftRevisionId").longValue()).set("seo", json("{\"title\":\"" + "x".repeat(256) + "\"}"))),
                 arguments("a translation snapshot that is an array", "muss ein JSON-Objekt sein", (Consumer<ObjectNode>) d -> revision(d, page(d, "home").get("draftRevisionId").longValue()).set("translationsSnapshot", json("[]"))),
                 arguments("a NUL character in the content", "nicht gespeichert", (Consumer<ObjectNode>) d -> ((ObjectNode) revision(d, page(d, "home").get("draftRevisionId").longValue()).get("content").get(0)).put("id", "a\u0000b")),
+                // the section schema (#34): the import is a write like any other
+                arguments("a section of an unknown type", "verletzt das Schema der Abschnitte", (Consumer<ObjectNode>) d ->
+                        ((ObjectNode) revision(d, page(d, "home").get("draftRevisionId").longValue()).get("content").get(0)).put("type", "carousel")),
+                arguments("a section that is no object", "muss ein JSON-Objekt sein", (Consumer<ObjectNode>) d ->
+                        ((ArrayNode) revision(d, page(d, "home").get("draftRevisionId").longValue()).get("content")).add("text")),
+                arguments("a section id used twice", "kommt schon in", (Consumer<ObjectNode>) d -> {
+                    ArrayNode content = (ArrayNode) revision(d, page(d, "home").get("draftRevisionId").longValue()).get("content");
+                    content.add(content.get(0).deepCopy());
+                }),
                 arguments("a missing seo field", "fehlt", (Consumer<ObjectNode>) d -> revision(d, page(d, "home").get("draftRevisionId").longValue()).remove("seo")),
                 arguments("an unknown revision field", "unbekanntes Feld", (Consumer<ObjectNode>) d -> revision(d, page(d, "home").get("draftRevisionId").longValue()).put("colour", "red")));
     }

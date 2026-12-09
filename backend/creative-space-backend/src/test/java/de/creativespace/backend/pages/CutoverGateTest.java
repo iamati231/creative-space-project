@@ -175,6 +175,38 @@ class CutoverGateTest extends AbstractLegacyMigrationTest {
     }
 
     @Test
+    void whenAMirrorPageBreaksTheSectionSchema_theCutoverIsRefused_andTheMessageNamesWhere() throws Exception {
+        // the site tolerates it, a section does not: the copy keeps it as it was, so the gate has to stop it (#34)
+        set("content.about.paragraphs", "{\"a\":\"b\"}");
+        readyToSwitch();
+
+        putCutover("true").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.data[0]").value(containsString("Schema")))
+                .andExpect(jsonPath("$.data[0]").value(containsString("home: /")))
+                .andExpect(jsonPath("$.data[0]").value(containsString("/content/paragraphs")));
+
+        assertNotSwitched();
+    }
+
+    @Test
+    void aViolationTheEditorHasFixedAndPublished_doesNotStandInTheWay() throws Exception {
+        set("content.about.paragraphs", "{\"a\":\"b\"}");
+        readyToSwitch();
+        PageView home = pageService.get(idOf("home"));
+        RevisionView draft = home.draft();
+        PageView fixed = pageService.saveDraft(home.id(), home.version(), new PageDraft(draft.slug(), draft.title(), draft.home(),
+                draft.type(), draft.navVisible(), draft.navOrder(), draft.seo(), PageTestJson.sections("fixed"), draft.translationsSnapshot()));
+        assertTrue(migration.verify().cutoverBlockers().get(0).contains("Schema"), "the published revision is still the broken copy");
+
+        pageService.publish(fixed.id(), fixed.version());
+
+        assertOnlyTheTranslationParityBlocks();    // the violation is gone; what is left is the blocker no operator action removes
+        putCutover("true").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.data[0]").value(startsWith(PARITY + ":")));
+        assertNotSwitched();
+    }
+
+    @Test
     void rowsTheSiteNeverShows_doNotStandInTheWay_eventhoughTheReportListsThem() throws Exception {
         translate("content.mystery.key", "tr", "Bir");                       // belongs to nothing
         translate("content.blog.posts.draft.0.title", "en", "scratch");     // the Blog manager's temporary row

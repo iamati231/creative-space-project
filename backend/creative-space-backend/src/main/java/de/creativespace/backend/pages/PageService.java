@@ -114,6 +114,8 @@ public class PageService {
     static final Map<String, Integer> SEO_TEXT_LIMITS = Map.of("title", 255, "ogTitle", 255,
             "description", 1000, "ogDescription", 1000, "keywords", 500, "ogImage", 2048, "canonicalUrl", 2048);
     private static final String SEO_ROBOTS_INDEX = "robotsIndex";
+    /** What a section must look like (#34). Loaded with the class: a missing or broken schema stops the application from starting. */
+    private static final SectionSchemaValidator SECTIONS = SectionSchemaValidator.shared();
 
     private final PageRepository pages;
     private final PageRevisionRepository revisions;
@@ -132,10 +134,14 @@ public class PageService {
         return createPage(draft, null);
     }
 
-    /** {@code legacyRef} marks a page the Settings migration owns (#33); it is null for every page an editor creates. */
+    /**
+     * {@code legacyRef} marks a page the Settings migration owns (#33); it is null for every page an editor creates. The
+     * migration copies what the Settings hold and does not fail on content that breaks the section schema: the pages keep
+     * every other rule, and {@code verify} reports the violations and holds the cutover back (#34).
+     */
     @Transactional
     PageView createPage(PageDraft draft, String legacyRef) {
-        PageDraft valid = validated(draft);
+        PageDraft valid = validated(draft, legacyRef == null);
         Page created = new Page();
         created.setLegacyRef(legacyRef);
         Page page = pages.save(created);
@@ -156,14 +162,37 @@ public class PageService {
         return view(page);
     }
 
+    /**
+     * Publishing is a write like any other: the draft is checked against the section schema (#34) first, so a draft that
+     * predates the schema, or was written when it was looser, is refused with the reason (400) and the page stays as it
+     * was. Only the Settings migration publishes without the check, see {@link #publishMigratedCopy}.
+     */
     @Transactional
     public PageView publish(Long pageId, long expectedVersion) {
+        return publish(pageId, expectedVersion, true);
+    }
+
+    /**
+     * The Settings migration's own publish of the copy it has just made (#33). The copy carries what the Settings hold,
+     * whatever the section schema thinks of it (see {@link #createPage(PageDraft, String)}): {@code verify} reports it and
+     * the cutover gate holds back until it is fixed. Nothing else calls this; an editor's publish always checks, and a
+     * {@code legacy_ref} on the page is no exemption.
+     */
+    @Transactional
+    PageView publishMigratedCopy(Long pageId, long expectedVersion) {
+        return publish(pageId, expectedVersion, false);
+    }
+
+    private PageView publish(Long pageId, long expectedVersion, boolean checkSchema) {
         Page page = load(pageId, expectedVersion);
         Long draftId = page.getDraftRevisionId();
         if (draftId == null || draftId.equals(page.getPublishedRevisionId())) {
             throw conflict("Es gibt keinen unveröffentlichten Entwurf, der veröffentlicht werden könnte.", page);
         }
         PageRevision draft = revisionOf(page, draftId);
+        if (checkSchema) {
+            SECTIONS.check(draft.getContent());
+        }
         if (pages.existsOtherWithActiveSlug(draft.getSlug(), page.getId())) {
             throw conflict("Der Slug '" + draft.getSlug() + "' wird bereits von einer anderen veröffentlichten Seite verwendet.", page);
         }
@@ -223,6 +252,8 @@ public class PageService {
         Page page = load(pageId, expectedVersion);
         PageRevision source = revisions.findByIdAndPageId(revisionId, pageId)
                 .orElseThrow(() -> new PageNotFoundException("Revision " + revisionId + " gehört nicht zu Seite " + pageId));
+        // A restore is a write: an old revision that the schema no longer accepts is refused with the reason, not brought back.
+        SECTIONS.check(source.getContent());
         // Copies of the trees, so the draft and the (possibly published) source never share a node.
         writeDraft(page, new PageDraft(source.getSlug(), source.getTitle(), source.isHome(), source.getPageType(),
                 source.isNavVisible(), source.getNavOrder(), copy(source.getSeo()), source.getContent().deepCopy(),
@@ -417,6 +448,10 @@ public class PageService {
     }
 
     static PageDraft validated(PageDraft draft) {
+        return validated(draft, true);
+    }
+
+    private static PageDraft validated(PageDraft draft, boolean againstSectionSchema) {
         if (draft == null) {
             throw new PageValidationException("Seitendaten fehlen.");
         }
@@ -440,21 +475,26 @@ public class PageService {
             throw new PageValidationException("'navOrder' darf nicht negativ sein.");
         }
         return new PageDraft(slug, title, draft.home(), draft.type(), draft.navVisible(), draft.navOrder(),
-                seo(draft.seo()), content(draft.content()), translations(draft.translationsSnapshot()));
+                seo(draft.seo()), content(draft.content(), againstSectionSchema), translations(draft.translationsSnapshot()));
     }
 
-    // Only the shape is checked here (array / object, size, storability). What a section must look
-    // like is the section schema's business (#34).
-
-    /** The ordered list of sections: a JSON array; absent or null means no sections yet. */
-    private static JsonNode content(JsonNode raw) {
+    /**
+     * The ordered list of sections: a JSON array; absent or null means no sections yet. Checked for the shape (array, size,
+     * storability) first and then, unless the migration is the writer, against the section schema (#34). The check only
+     * accepts or refuses: the node that comes back is the node that went in.
+     */
+    private static JsonNode content(JsonNode raw, boolean againstSectionSchema) {
         if (raw == null || raw.isNull()) {
             return JsonNodeFactory.instance.arrayNode();
         }
         if (!raw.isArray()) {
             throw new PageValidationException("'content' muss ein JSON-Array (die Liste der Abschnitte) sein.");
         }
-        return storable(raw, "content");
+        JsonNode content = storable(raw, "content");
+        if (againstSectionSchema) {
+            SECTIONS.check(content);
+        }
+        return content;
     }
 
     /**

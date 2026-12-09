@@ -20,7 +20,9 @@
     "build": "react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "schema:generate": "node scripts/section-schema.js",
+    "schema:check": "node scripts/section-schema.js --check"
   },
   "eslintConfig": {
     "extends": [
@@ -56,6 +58,7 @@
     "@types/react": "^18.3.25",
     "@types/react-dom": "^18.3.7",
     "react-scripts": "5.0.1",
+    "ts-json-schema-generator": "2.4.0",
     "typescript": "^5.9.3"
   }
 }
