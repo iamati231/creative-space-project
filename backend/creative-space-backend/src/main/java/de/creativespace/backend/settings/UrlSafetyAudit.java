@@ -63,8 +63,10 @@ public class UrlSafetyAudit {
             }
             log.warn("{} gespeicherte Werte mit nicht erlaubter URL: die Website lässt sie aus, sie sind unverändert. "
                     + "Liste: GET /api/admin/settings/url-audit", findings.size());
-            findings.stream().limit(LOGGED).forEach(f -> log.warn("  {} {}{} {}: {} [{}]", f.source(), f.key(),
-                    f.langCode() == null ? "" : " (" + f.langCode() + ")", f.pointer(), f.reason(), f.value()));
+            // The key, the language and the pointer come from stored data too: shown as an excerpt, so none of them can forge a line.
+            findings.stream().limit(LOGGED).forEach(f -> log.warn("  {} {}{} {}: {} [{}]", f.source(), UrlSafety.excerpt(f.key()),
+                    f.langCode() == null ? "" : " (" + UrlSafety.excerpt(f.langCode()) + ")", UrlSafety.excerpt(f.pointer()),
+                    f.reason(), f.value()));
         } catch (RuntimeException e) {
             log.warn("Die Prüfung der gespeicherten URLs konnte nicht laufen", e);
         }

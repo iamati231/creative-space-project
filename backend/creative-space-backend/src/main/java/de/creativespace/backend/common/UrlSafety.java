@@ -201,7 +201,10 @@ public final class UrlSafety {
     }
 
     /** A printable excerpt: controls and invisible characters shown as \\uXXXX, so a value cannot forge a log line. */
-    private static String excerpt(String value) {
+    public static String excerpt(String value) {
+        if (value == null) {
+            return "";
+        }
         StringBuilder out = new StringBuilder();
         value.codePoints().limit(EXCERPT_LENGTH).forEach(cp -> {
             if (cp < 0x20 || (cp >= 0x7f && cp <= 0x9f) || Character.getType(cp) == Character.FORMAT || Character.isWhitespace(cp) && cp != ' ') {
