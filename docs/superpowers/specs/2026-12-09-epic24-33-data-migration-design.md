@@ -83,6 +83,25 @@ computes it today; for drafts the index in the full list). A taken slug gets `-2
 characters are cut at a hyphen. Published posts therefore keep the URL they have today whenever it was unique. Post title: trimmed
 `title`, else "Beitrag <n>", cut to 255 (warning).
 
+**Slug collisions and URL redirects** (documented here; the redirects themselves are routing, owned by 24.3.2). The public site has
+two routes, `/` and `/blog/:slug`. A post's URL is computed at render time, from the title *as the visitor's language shows it*
+(`ContentContext` has already dropped unpublished posts, so `post-<n>` counts among the visible ones), and `BlogDetailPage` opens the
+**first** visible post whose slug matches. A page has one slug. What that means for the URLs of a run:
+
+| Case | URL today | Slug of the page | Redirect needed |
+|---|---|---|---|
+| Unique title, slug ≤ 100 | `/blog/<slugify(German title)>` | the same | none |
+| Title already used by an earlier post (published posts first, in array order, then drafts) | both links open the *first* post | `<slug>-2`, `-3`, … (`SLUG_COLLISION`) | none: the first keeps the URL; the later ones never had a URL of their own |
+| Title slugifies to `home` or `blog` (reserved) | `/blog/home`, `/blog/blog` work today | `home-2`, `blog-2` (`SLUG_COLLISION`) | **yes**, one per such post: `/blog/blog` → `/blog/blog-2` |
+| Slug over 100 characters | `/blog/<full slug>` | cut at a hyphen (`SLUG_TRUNCATED`) | **yes**: full slug → cut slug |
+| No title, or one without a letter or digit | `/blog/post-<n>`, `n` = place among the visible posts | `post-<n>` (a draft: its index in the full list) | none; a real title that slugifies to the same text gets `-2` |
+| A visitor in another language | `/blog/<slugify(translated title)>`: one URL per language | one slug, from the German title | **yes** where such links exist (bookmarks, shared links): one per post and language, derivable from the titles in `translationsSnapshot` |
+| Title edited after the migration | the URL follows the title | the slug stays (set once) | none needed by the migration; the old-title URL stops working in both models |
+
+`run` and `verify` list every `SLUG_COLLISION` and `SLUG_TRUNCATED` with both slugs, so the redirect list of a concrete site is a
+by-product of the review that precedes the cutover. Until the cutover the slugs are re-derived by every rebuild: reordering posts or
+editing a title can move a `-2` between two posts; after it a page's slug never changes by itself.
+
 ## 5. Translation rewrite
 
 Input: all rows whose key starts with `content.` (any category); language `de` is the base (the site never applies `de` rows) and only counted.
@@ -156,11 +175,45 @@ mapper cannot do that).
   the frontend always asks for `de`). 24.3.1 sets the lock together with `cutover`.
 - **Final sync under the lock:** lock → `POST /api/admin/pages/migration/run` (the rebuild above) → `verify` shows 0 deviations →
   24.3.1 switches the frontend.
-- **Export / import:** `GET /api/admin/pages/export` returns one JSON document (`formatVersion`, all pages with ids, pointers,
-  `legacy_ref`, all revisions). `POST /api/admin/pages/import?mode=REPLACE` restores it in one transaction (explicit ids, sequences
-  re-seeded, refuses on non-empty tables without `mode=REPLACE`). Proof: an integration test against PostgreSQL exports, wipes,
-  imports and exports again (documents equal, pointers and states equal). The runbook adds the `pg_dump -t pages -t page_revisions`
-  variant. A run on a real staging instance is a human step ⚑; the runbook has the checklist.
+- **Export / import** (`PagesTransfer`, `PagesTransferController`; ⚑ as built):
+  - `GET /api/admin/pages/export` returns one JSON document, read from a single `REPEATABLE READ` snapshot, served as a download
+    (`pages-export-<date>.json`): `{formatVersion: 1, pages: [{id, legacyRef, version, draftRevisionId, publishedRevisionId,
+    publishedAt, activeSlug, activeIsHome, createdAt, updatedAt}], revisions: [{id, pageId, slug, title, home, pageType, navVisible,
+    navOrder, seo, content, translationsSnapshot, createdAt}]}`. Every field is written (JSON `null` is a value), nothing is
+    time-dependent, so two exports of one state are equal. Not part of it: Settings (including the `system.pages.*` markers),
+    translations, media.
+  - `POST /api/admin/pages/import[?mode=REPLACE]` takes that document (`application/json`, parsed as strictly as the page API:
+    duplicate keys and trailing content are 400). **Checked completely before the first write** (422 naming the place, e.g.
+    `pages[3].activeSlug`; nothing changed): `formatVersion`, only known fields, every revision through the rules of a page write
+    (`PageService.validated`: slug, title, type, `navOrder`, SEO keys and lengths, array/object shapes, size, storable text), and the
+    invariants the tables keep: ids unique and below `Long.MAX_VALUE` (the sequences continue behind the highest one), `legacyRef`
+    unique, a pointer targets a revision *of its own page*, a published page has a draft pointer, `activeSlug` is set exactly for
+    published pages and equals the published revision's slug, `activeIsHome` equals its `home`, one page per active slug, one
+    published home page. What is stored is the validated value (a slug or title is trimmed like on any write).
+  - Then **one transaction** whose first statement is `LOCK TABLE pages, page_revisions IN EXCLUSIVE MODE`: readers (the public site)
+    are not blocked, every writer waits. ⚑ Not `SHARE ROW EXCLUSIVE`: an editor's save locks the page row first (`ROW SHARE`, which
+    that mode does not conflict with) and writes later; an importer holding `SHARE ROW EXCLUSIVE` and waiting for that row lock
+    deadlocks with the save's table write. A test makes the importer meet an open save and shows it waits instead. Non-empty tables
+    without `mode=REPLACE` → 409 (nothing changed); with it the revisions, then the pages, are deleted. Pages are inserted before
+    revisions (a revision's `page_id` FK is immediate, the pointer FKs are deferred) with explicit ids by JDBC, both id sequences are
+    set behind the highest id, and an audit entry `PAGES_IMPORT` records the counts. Any failure rolls everything back (test: the
+    audit insert refused by a trigger leaves the tables as they were). `REPLACE` is the only mode: merging two sets of ids is a
+    different feature.
+  - Proof (against PostgreSQL): a rich state (the migrated mirror plus editor pages in every state: published, published with a newer
+    draft, unpublished, draft only, a restored revision; Unicode, nested arrays, a number jsonb rewrites, SEO, navigation, snapshots)
+    is exported, wiped, imported and exported again: the two documents, every admin view and revision list, and every public page are
+    equal; ids continue behind the highest one (`createPage` works, imported pages are editable with their exported `version`; both id
+    sequences are checked with ids far *above* them (a restore into a fresh database) and with an empty import, which starts them
+    again at 1: ⚑ ids of pages that a `REPLACE` discards can be handed out again); the migration's `verify` is still clean; 48 damaged
+    documents, and each of the 22 fields of a page and a revision left out in turn, are rejected with a message that names the place
+    and change nothing; an export is one snapshot even when a save commits between its two reads (the test interleaves them
+    deterministically with a table lock); the HTTP layer is admin-only (401/403) and answers 409/422/400/415 as above. **Mutation
+    check: 60 injected faults in the service, controller, JSON parser and exception handler, all caught.** The first run missed five
+    (a single existing page without `mode`, a revision sequence that is only wrong when ids lie above it, `2.0`/`1e2` as a `navOrder`,
+    a missing `translationsSnapshot`, an export read statement by statement); each got its own regression test and was re-run.
+  - The runbook adds the `pg_dump --data-only -t pages -t page_revisions` variant (verified: the restore must be one transaction,
+    `psql --single-transaction`, because of the deferred pointer FKs; the dump carries the sequence values). A run on a real staging
+    instance is a human step ⚑; the runbook has the checklist.
 - **Rollback after the cutover:** (1) export, (2) deploy the previous version (it reads the frozen Settings), (3) after the fix import
   the export. Content created in the new CMS exists only in the export, so step 1 is mandatory. Documented in
   `docs/runbook/pages-cutover.md`.

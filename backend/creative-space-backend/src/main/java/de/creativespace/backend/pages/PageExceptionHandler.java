@@ -58,6 +58,16 @@ class PageExceptionHandler {
         return ResponseEntity.unprocessableEntity().body(ApiResponse.error(e.getMessage()));
     }
 
+    @ExceptionHandler(PagesTransfer.ImportRefusedException.class)
+    ResponseEntity<ApiResponse<Void>> importRefused(PagesTransfer.ImportRefusedException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(e.getMessage()));
+    }
+
+    @ExceptionHandler(PagesTransfer.ImportRejectedException.class)
+    ResponseEntity<ApiResponse<Void>> importRejected(PagesTransfer.ImportRejectedException e) {
+        return ResponseEntity.unprocessableEntity().body(ApiResponse.error(e.getMessage()));
+    }
+
     /** {@code data} carries the page's current state so the client can reconcile without a second request. */
     @ExceptionHandler(PageConflictException.class)
     ResponseEntity<ApiResponse<PageView>> conflict(PageConflictException e) {
