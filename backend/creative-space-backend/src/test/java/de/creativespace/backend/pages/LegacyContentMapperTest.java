@@ -9,12 +9,19 @@ import de.creativespace.backend.pages.LegacyContentMapper.TranslationRow;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static de.creativespace.backend.pages.PageTestJson.assertJsonEquals;
 import static de.creativespace.backend.pages.PageTestJson.json;
@@ -746,6 +753,119 @@ class LegacyContentMapperTest {
         });
     }
 
+    // ── The section schema (#34) ──────────────────────────────────────────────
+
+    /**
+     * A site in which every text the section schema marks as translatable exists: both hero buttons, every key of the contact
+     * form, a label on a social link, posts, a cards section and a text section.
+     */
+    private static Map<String, String> completeSite() {
+        Map<String, String> s = site();
+        s.put("content.hero.buttons", "{\"primary\":{\"label\":\"Talk\",\"href\":\"#contact\"},\"secondary\":{\"label\":\"More\",\"href\":\"#about\"}}");
+        s.put("content.contact.socials", "[{\"icon\":\"fab fa-x\",\"href\":\"#\",\"label\":\"X\"}]");
+        s.put("content.contact.form", "{\"namePlaceholder\":\"Name *\",\"emailPlaceholder\":\"Mail *\",\"subjectPlaceholder\":\"Subject\","
+                + "\"messagePlaceholder\":\"Message *\",\"dropzoneText\":\"Drop files\",\"dropzoneDragging\":\"Drop now\","
+                + "\"dropzoneHint\":\"Max 5 MB\",\"uploadLabel\":\"Attach\",\"submitLabel\":\"Send\",\"sendingLabel\":\"Sending\","
+                + "\"successMsg\":\"Thanks\"}");
+        s.put("content.blog.posts", POSTS);
+        s.put("content.page.customSections", "[" + TEAM + "," + NOTE + "]");
+        s.put("content.page.blockOrder", blocks("hero", "about", "custom-team-1234", "services", "portfolio", "blog",
+                "custom-note-5678", "contact"));
+        return s;
+    }
+
+    @Test
+    void everyPageOfACompleteSite_passesTheSectionSchema() {
+        Result result = map(completeSite());
+
+        assertTrue(result.pages().size() > 8, "the home page, the blog index and the posts: " + legacyRefs(result));
+        for (MappedPage page : result.pages()) {
+            assertEquals(List.of(), SectionSchemaValidator.shared().violations(page.draft().content(), 10), page.legacyRef());
+        }
+    }
+
+    /** The paths of every text the schema marks {@code x-translatable}, by section type, array positions as {@code *}. */
+    private static Map<String, Set<String>> translatableBySchema() throws IOException {
+        JsonNode schema;
+        try (InputStream in = SectionSchemaValidator.class.getClassLoader().getResourceAsStream(SectionSchemaValidator.RESOURCE)) {
+            schema = json(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        }
+        Map<String, Set<String>> byType = new TreeMap<>();
+        for (JsonNode alternative : schema.get("anyOf").values()) {
+            markedPaths(alternative.at("/properties/content"), "", byType.computeIfAbsent(
+                    alternative.at("/properties/type/const").stringValue(), type -> new TreeSet<>()));
+        }
+        return byType;
+    }
+
+    private static void markedPaths(JsonNode schema, String path, Set<String> into) {
+        if (schema.has("x-translatable")) {
+            into.add(path);
+        }
+        schema.path("properties").properties().forEach(property ->
+                markedPaths(property.getValue(), path.isEmpty() ? property.getKey() : path + "." + property.getKey(), into));
+        if (schema.path("items").isObject()) {
+            markedPaths(schema.get("items"), path.isEmpty() ? "*" : path + ".*", into);
+        }
+    }
+
+    /** {@code items.0.title} as {@code items.*.title}: the way the schema names a text inside a list. */
+    private static String pattern(String path) {
+        return Arrays.stream(path.split("\\.")).map(part -> part.chars().allMatch(Character::isDigit) ? "*" : part)
+                .collect(Collectors.joining("."));
+    }
+
+    /** A mark on a list ({@code paragraphs}) covers its items ({@code paragraphs.*}); any other mark covers exactly its own path. */
+    private static boolean covers(String mark, String path) {
+        return path.equals(mark) || path.startsWith(mark + ".");
+    }
+
+    /**
+     * What the schema calls a translatable text and what the mapper can carry have to agree, or a legacy translation of a text
+     * the editor offers for translation would silently stay behind. Every text of a complete site gets an English row; whatever
+     * the schema marks must then have come out of the mapper as an entry of a snapshot.
+     */
+    @Test
+    void everyTextTheSchemaMarksAsTranslatable_isOneThatALegacyTranslationReaches() throws IOException {
+        Map<String, String> settings = completeSite();
+        Map<String, Set<String>> exercised = new TreeMap<>();
+        List<TranslationRow> rows = new ArrayList<>();
+        for (MappedPage page : map(settings).pages()) {
+            for (JsonNode section : page.draft().content()) {
+                List<String[]> texts = new ArrayList<>();
+                collect(section.get("content"), "", texts);
+                for (String[] text : texts) {
+                    rows.add(row(legacyKey(settings, page, section, text[0]), "en", text[1] + " EN"));
+                    exercised.computeIfAbsent(section.get("type").stringValue(), type -> new TreeSet<>()).add(pattern(text[0]));
+                }
+            }
+        }
+
+        Map<String, Set<String>> routed = new TreeMap<>();
+        for (MappedPage page : LegacyContentMapper.map(new Input(Map.copyOf(settings), rows)).pages()) {
+            JsonNode english = page.draft().translationsSnapshot() == null ? null : page.draft().translationsSnapshot().get("en");
+            for (JsonNode section : page.draft().content()) {
+                String prefix = "section." + section.get("id").stringValue() + ".";
+                if (english != null) {
+                    english.propertyNames().stream().filter(key -> key.startsWith(prefix)).forEach(key ->
+                            routed.computeIfAbsent(section.get("type").stringValue(), type -> new TreeSet<>()).add(pattern(key.substring(prefix.length()))));
+                }
+            }
+        }
+
+        Map<String, Set<String>> marked = translatableBySchema();
+        assertEquals(Set.of("hero", "about", "services", "portfolio", "blog", "contact", "custom", "blog-post"), marked.keySet());
+        List<String> problems = new ArrayList<>();
+        marked.forEach((type, marks) -> marks.forEach(mark -> {
+            if (exercised.getOrDefault(type, Set.of()).stream().noneMatch(path -> covers(mark, path))) {
+                problems.add(type + "." + mark + ": the complete site has no such text (complete the fixture)");
+            } else if (routed.getOrDefault(type, Set.of()).stream().noneMatch(path -> covers(mark, path))) {
+                problems.add(type + "." + mark + ": a legacy translation of it reaches no snapshot");
+            }
+        }));
+        assertEquals(List.of(), problems);
+    }
+
     // ── Translations ──────────────────────────────────────────────────────────
 
     private static JsonNode snapshot(Result result, String legacyRef) {
@@ -1048,17 +1168,18 @@ class LegacyContentMapperTest {
     /** What the site shows for a text: the row for the legacy Settings key and path, else the base text. */
     private static String shownToday(Map<String, String> settings, MappedPage page, JsonNode section, String path,
                                      String base, Map<String, String> rows) {
+        return rows.getOrDefault(legacyKey(settings, page, section, path), base);
+    }
+
+    /** The Settings key a translation row of a text in a section has: the inverse of where the mapper puts the text. */
+    private static String legacyKey(Map<String, String> settings, MappedPage page, JsonNode section, String path) {
         String type = section.get("type").stringValue();
-        String legacyKey;
         if (type.equals("custom")) {
-            int index = customIndex(settings, section.get("anchor").stringValue());
-            legacyKey = "content.page.customSections." + index + "." + path;
+            return "content.page.customSections." + customIndex(settings, section.get("anchor").stringValue()) + "." + path;
         } else if (type.equals("blog-post")) {
-            legacyKey = "content.blog.posts." + page.legacyRef().substring("blog-post:".length()) + "." + path;
-        } else {
-            legacyKey = "content." + type + "." + path;
+            return "content.blog.posts." + page.legacyRef().substring("blog-post:".length()) + "." + path;
         }
-        return rows.getOrDefault(legacyKey, base);
+        return "content." + type + "." + path;
     }
 
     private static int customIndex(Map<String, String> settings, String id) {
