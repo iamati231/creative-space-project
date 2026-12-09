@@ -39,7 +39,7 @@ Public read paths today: `GET /api/public/content` (every `CONTENT` setting, raw
 |---|---|---|
 | `sections_snapshot` | `page_revisions.content`, a JSONB array | Sections live in `content`. |
 | `page_sections` rows (ID registry) | not created | ⚑ No table. A section's id is `content[*].id`; uniqueness comes from deterministic UUIDs (§4). |
-| `BLOG_POST`/`BLOG_INDEX` page types, `nav_visible`/`nav_order`, SEO columns | not in V11 | ⚑ **V12** adds to `page_revisions`: `page_type` (`STANDARD`/`BLOG_POST`/`BLOG_INDEX`, CHECK), `nav_visible`, `nav_order`, `seo` (JSONB object); and to `pages`: `legacy_ref` (nullable, unique). SEO is one JSONB object, not eight nullable columns: it is only ever read as a whole. |
+| `BLOG_POST`/`BLOG_INDEX` page types, `nav_visible`/`nav_order`, SEO columns | not in V11 | ⚑ **V12** (slice 33a) adds to `page_revisions`: `page_type` (`STANDARD`/`BLOG_POST`/`BLOG_INDEX`, CHECK), `nav_visible`, `nav_order` (≥ 0), `seo` (JSONB object). **V13** (slice 33b) adds `pages.legacy_ref` (nullable, unique). SEO is one JSONB object, not eight nullable columns: it is only ever read as a whole. |
 | `content.*.visible` | does not exist | `blockOrder[].enabled` → `visible`. |
 | "Migration writes old Settings AND new tables" | — | The migration only **reads** Settings and translation rows and never writes them (AC: legacy keys unchanged). The "dual-write" phase is realised by the re-runnable sync in §6. |
 | Feature flags "copied" | — | ⚑ Not copied. They stay `feature.*` settings; the migration verifies them untouched. The renderer (#34) must keep honouring them. |
@@ -163,7 +163,7 @@ Three PRs, each opened after its predecessor is merged; the last one closes #33.
 
 | Slice | Content | Main tests |
 |---|---|---|
-| **33a** metadata | V12; `PageDraft`/views/controller carry `page_type`, nav, `seo`; validation (type enum, `nav_order` ≥ 0, SEO keys/lengths); `legacy_ref` | extends the #32 suites: round trip, 400s, public view returns type/nav/SEO of the published revision only; Flyway against PostgreSQL |
+| **33a** metadata | V12; `PageDraft`/views/controller carry `page_type`, nav, `seo`; validation (type enum, `nav_order` ≥ 0, SEO keys and lengths, unknown keys rejected, enum ordinals rejected) | extends the #32 suites: round trip, 400s, public view returns type/nav/SEO of the published revision only; Flyway against PostgreSQL |
 | **33b** migration | mapper, service, runner, verify, report | fixture with: custom section containing markup, post with null fields, nav label with non-ASCII, SEO override, two languages with partial translations (one whole-JSON row, one stale index, one temp row), a draft post, duplicate/colliding slugs, a section missing from `blockOrder`; **explicit field-by-field expected documents**; second run no-op (hash and documents); changed input → rebuild; mid-run failure (injected) → database unchanged; legacy keys and translation rows byte-identical before/after; drafts before = drafts after and none published; translation equivalence per language and leaf (legacy-effective vs new overlay); post-cutover rebuild refused; concurrent start (two threads) → one wins, other no-op |
 | **33c** cutover | write lock, public-endpoint tombstones, export/import, runbook, Playwright smoke | lock → 423 for `content.`/`seo.` and not for others; draft leak red-first; export → wipe → import equality; E2E: after startup migration the public home renders all built-in and custom sections, a published post page renders, no draft text in any public response |
 
@@ -174,7 +174,7 @@ export proof ✓ 33c · cutover strategy and runbook ✓ 33c · BlogManager bloc
 ## 10. Assumptions to confirm or correct
 
 1. **No `page_sections` table**; section ids live in `content[*].id` (deterministic UUIDs).
-2. **V12 shape:** typed `page_type`, `nav_visible`, `nav_order`; SEO as one JSONB object; `pages.legacy_ref`.
+2. **V12 shape (33a):** typed `page_type`, `nav_visible`, `nav_order`; SEO as one JSONB object with the keys title, description, keywords, ogTitle, ogDescription, ogImage, canonicalUrl, robotsIndex (unknown keys rejected, text length limits); `pages.legacy_ref` follows as V13 in 33b.
 3. **Section type names** are lower case; `blog-post` is a new type for post pages (needs a registry entry in #34); custom variants stay `text`/`cards`.
 4. **Rebuild-the-mirror** with deterministic ids, refused once `system.pages.cutover` is set.
 5. **Startup auto-run**, failure is non-fatal, switch `app.pages.legacy-migration.enabled`.

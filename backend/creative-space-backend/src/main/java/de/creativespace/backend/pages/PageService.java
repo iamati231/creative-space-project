@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -39,11 +40,21 @@ public class PageService {
     /**
      * Everything a revision holds; both the write input and what {@link #restore} copies.
      * {@code content} is the ordered list of sections (a JSON array), {@code translationsSnapshot} a JSON
-     * object keyed by language; both are structured documents, not JSON text.
+     * object keyed by language and {@code seo} a JSON object with a fixed set of keys (title, description,
+     * keywords, ogTitle, ogDescription, ogImage, canonicalUrl, robotsIndex); all three are structured
+     * documents, not JSON text. {@code navOrder} is not negative.
      */
-    public record PageDraft(String slug, String title, boolean home, JsonNode content, JsonNode translationsSnapshot) {}
+    public record PageDraft(String slug, String title, boolean home, PageType type, boolean navVisible, int navOrder,
+                            JsonNode seo, JsonNode content, JsonNode translationsSnapshot) {
 
-    public record RevisionView(Long id, Long pageId, String slug, String title, boolean home, JsonNode content,
+        /** An ordinary page that is shown in the navigation at position 0 and has no SEO fields of its own. */
+        public PageDraft(String slug, String title, boolean home, JsonNode content, JsonNode translationsSnapshot) {
+            this(slug, title, home, PageType.STANDARD, true, 0, null, content, translationsSnapshot);
+        }
+    }
+
+    public record RevisionView(Long id, Long pageId, String slug, String title, boolean home, PageType type,
+                               boolean navVisible, int navOrder, JsonNode seo, JsonNode content,
                                JsonNode translationsSnapshot, LocalDateTime createdAt) {}
 
     /** The complete current state of a page: returned by every admin operation and by a 409. */
@@ -58,7 +69,8 @@ public class PageService {
                               LocalDateTime publishedAt, LocalDateTime updatedAt) {}
 
     /** What an anonymous visitor may see: published revision data only, never the draft. */
-    public record PublicPageView(String slug, String title, boolean home, JsonNode content, JsonNode translations,
+    public record PublicPageView(String slug, String title, boolean home, PageType type, boolean navVisible,
+                                 int navOrder, JsonNode seo, JsonNode content, JsonNode translations,
                                  LocalDateTime publishedAt) {}
 
     public static class PageNotFoundException extends RuntimeException {
@@ -98,6 +110,10 @@ public class PageService {
     static final int MAX_TITLE_LENGTH = 255;
     /** Per document, measured on its compact JSON text. */
     static final int MAX_JSON_LENGTH = 1_000_000;
+    /** The SEO text fields and their maximum length in characters; {@code robotsIndex} (a boolean) is the only other key. */
+    private static final Map<String, Integer> SEO_TEXT_LIMITS = Map.of("title", 255, "ogTitle", 255,
+            "description", 1000, "ogDescription", 1000, "keywords", 500, "ogImage", 2048, "canonicalUrl", 2048);
+    private static final String SEO_ROBOTS_INDEX = "robotsIndex";
 
     private final PageRepository pages;
     private final PageRevisionRepository revisions;
@@ -200,9 +216,9 @@ public class PageService {
         PageRevision source = revisions.findByIdAndPageId(revisionId, pageId)
                 .orElseThrow(() -> new PageNotFoundException("Revision " + revisionId + " gehört nicht zu Seite " + pageId));
         // Copies of the trees, so the draft and the (possibly published) source never share a node.
-        writeDraft(page, new PageDraft(source.getSlug(), source.getTitle(), source.isHome(),
-                source.getContent().deepCopy(),
-                source.getTranslationsSnapshot() == null ? null : source.getTranslationsSnapshot().deepCopy()));
+        writeDraft(page, new PageDraft(source.getSlug(), source.getTitle(), source.isHome(), source.getPageType(),
+                source.isNavVisible(), source.getNavOrder(), copy(source.getSeo()), source.getContent().deepCopy(),
+                copy(source.getTranslationsSnapshot())));
         persist(page);
         audit("PAGE_RESTORE", page, "Revision " + revisionId + " als Entwurf wiederhergestellt: " + source.getSlug());
         return view(page);
@@ -247,6 +263,7 @@ public class PageService {
                 .orElseThrow(() -> new PageNotFoundException("Seite nicht gefunden"));
         PageRevision published = revisionOf(page, page.getPublishedRevisionId());
         return new PublicPageView(page.getActiveSlug(), published.getTitle(), page.isActiveIsHome(),
+                published.getPageType(), published.isNavVisible(), published.getNavOrder(), published.getSeo(),
                 published.getContent(), published.getTranslationsSnapshot(), page.getPublishedAt());
     }
 
@@ -364,7 +381,12 @@ public class PageService {
             return null;
         }
         return new RevisionView(revision.getId(), revision.getPageId(), revision.getSlug(), revision.getTitle(),
-                revision.isHome(), revision.getContent(), revision.getTranslationsSnapshot(), revision.getCreatedAt());
+                revision.isHome(), revision.getPageType(), revision.isNavVisible(), revision.getNavOrder(),
+                revision.getSeo(), revision.getContent(), revision.getTranslationsSnapshot(), revision.getCreatedAt());
+    }
+
+    private static JsonNode copy(JsonNode document) {
+        return document == null ? null : document.deepCopy();
     }
 
     private static PageRevision newRevision(Long pageId, PageDraft draft) {
@@ -378,6 +400,10 @@ public class PageService {
         revision.setSlug(draft.slug());
         revision.setTitle(draft.title());
         revision.setHome(draft.home());
+        revision.setPageType(draft.type());
+        revision.setNavVisible(draft.navVisible());
+        revision.setNavOrder(draft.navOrder());
+        revision.setSeo(draft.seo());
         revision.setContent(draft.content());
         revision.setTranslationsSnapshot(draft.translationsSnapshot());
     }
@@ -399,8 +425,14 @@ public class PageService {
             throw new PageValidationException("Der Titel enthält ein Zeichen, das nicht gespeichert werden kann "
                     + "(U+0000 oder ein unvollständiges Unicode-Zeichen).");
         }
-        return new PageDraft(slug, title, draft.home(),
-                content(draft.content()), translations(draft.translationsSnapshot()));
+        if (draft.type() == null) {
+            throw new PageValidationException("Der Seitentyp fehlt.");
+        }
+        if (draft.navOrder() < 0) {
+            throw new PageValidationException("'navOrder' darf nicht negativ sein.");
+        }
+        return new PageDraft(slug, title, draft.home(), draft.type(), draft.navVisible(), draft.navOrder(),
+                seo(draft.seo()), content(draft.content()), translations(draft.translationsSnapshot()));
     }
 
     // Only the shape is checked here (array / object, size, storability). What a section must look
@@ -415,6 +447,43 @@ public class PageService {
             throw new PageValidationException("'content' muss ein JSON-Array (die Liste der Abschnitte) sein.");
         }
         return storable(raw, "content");
+    }
+
+    /**
+     * The SEO fields: a JSON object with a fixed set of keys, absent or null meaning none. Text fields are
+     * limited in length (a page title in a search result is cut at far less); {@code robotsIndex} is a boolean.
+     * An unknown key is an error rather than stored: a misspelt field would silently do nothing.
+     */
+    private static JsonNode seo(JsonNode raw) {
+        if (raw == null || raw.isNull()) {
+            return null;
+        }
+        if (!raw.isObject()) {
+            throw new PageValidationException("'seo' muss ein JSON-Objekt sein.");
+        }
+        for (Map.Entry<String, JsonNode> field : raw.properties()) {
+            String key = field.getKey();
+            JsonNode value = field.getValue();
+            Integer limit = SEO_TEXT_LIMITS.get(key);
+            if (limit != null) {
+                if (!value.isString()) {
+                    throw new PageValidationException("'seo." + key + "' muss ein Text sein.");
+                }
+                if (value.stringValue().length() > limit) {
+                    throw new PageValidationException("'seo." + key + "' ist zu lang (max. " + limit + " Zeichen).");
+                }
+            } else if (SEO_ROBOTS_INDEX.equals(key)) {
+                if (!value.isBoolean()) {
+                    throw new PageValidationException("'seo." + key + "' muss true oder false sein.");
+                }
+            } else {
+                String shown = key.length() > 40 ? key.substring(0, 40) + "…" : key;
+                throw new PageValidationException("'seo' enthält den unbekannten Schlüssel '" + shown + "' (erlaubt: "
+                        + Stream.concat(new TreeSet<>(SEO_TEXT_LIMITS.keySet()).stream(), Stream.of(SEO_ROBOTS_INDEX))
+                                .collect(Collectors.joining(", ")) + ").");
+            }
+        }
+        return storable(raw, "seo");
     }
 
     /** The translations at the time of the revision: a JSON object keyed by language; absent or null means none. */

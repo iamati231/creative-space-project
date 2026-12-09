@@ -36,6 +36,20 @@ public class PageRevision {
     @Column(name = "is_home", nullable = false)
     private boolean home;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "page_type", nullable = false)
+    private PageType pageType = PageType.STANDARD;
+
+    @Column(name = "nav_visible", nullable = false)
+    private boolean navVisible = true;
+
+    @Column(name = "nav_order", nullable = false)
+    private int navOrder;
+
+    /** The page's SEO fields: a JSON object with a fixed set of keys, or NULL for none (CHECK page_revisions_seo_is_object). */
+    @JdbcTypeCode(SqlTypes.JSON)
+    private JsonNode seo;
+
     /** The page's ordered list of sections: always a JSON array (CHECK page_revisions_content_is_array). */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false)

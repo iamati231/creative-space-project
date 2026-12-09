@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -537,6 +538,89 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
                 entries.stream().map(AuditLog::getAction).sorted().toList());
         assertTrue(entries.stream().allMatch(a -> "admin".equals(a.getPerformedBy())),
                 "entries must name the acting admin");
+    }
+
+    // ── Page metadata: type, navigation, SEO (#33) ────────────────────────────
+
+    @Test
+    void metadata_isAcceptedOnCreate_andReturnedByTheAdminAndThePublicRead() throws Exception {
+        Map<String, Object> body = new HashMap<>(pageBody("first-post", "First post", false, "[]"));
+        body.put("type", "BLOG_POST");
+        body.put("navVisible", false);
+        body.put("navOrder", 4);
+        body.put("seo", objectMapper.readTree("{\"title\":\"SEO title\",\"robotsIndex\":false}"));
+
+        JsonNode created = send(admin(post(ADMIN_PAGES), body), 201).path("data");
+
+        JsonNode draft = created.path("draft");
+        assertEquals("BLOG_POST", draft.path("type").asText());
+        assertFalse(draft.path("navVisible").asBoolean(true));
+        assertEquals(4, draft.path("navOrder").asInt());
+        assertEquals(objectMapper.readTree("{\"title\":\"SEO title\",\"robotsIndex\":false}"), draft.path("seo"));
+
+        adminPost(created, "publish", 200);
+        JsonNode visible = send(get("/api/pages/first-post"), 200).path("data");
+        assertEquals("BLOG_POST", visible.path("type").asText());
+        assertFalse(visible.path("navVisible").asBoolean(true));
+        assertEquals(4, visible.path("navOrder").asInt());
+        assertEquals("SEO title", visible.path("seo").path("title").asText());
+        assertFalse(visible.path("seo").path("robotsIndex").asBoolean(true));
+    }
+
+    @Test
+    void omittedMetadata_fallsBackToTheDefaults() throws Exception {
+        JsonNode draft = create("about", "About", "[]").path("draft");
+
+        assertEquals("STANDARD", draft.path("type").asText());
+        assertTrue(draft.path("navVisible").asBoolean());
+        assertEquals(0, draft.path("navOrder").asInt());
+        assertTrue(draft.path("seo").isNull(), "no SEO fields: JSON null, not a missing or empty object");
+    }
+
+    @Test
+    void aDraftSaveReplacesTheMetadata_andThePublicReadKeepsShowingThePublishedOnes() throws Exception {
+        Map<String, Object> live = new HashMap<>(pageBody("news", "News", false, "[]"));
+        live.put("type", "BLOG_INDEX");
+        live.put("navOrder", 5);
+        live.put("seo", objectMapper.readTree("{\"title\":\"Live SEO\"}"));
+        JsonNode published = adminPost(send(admin(post(ADMIN_PAGES), live), 201).path("data"), "publish", 200).path("data");
+
+        Map<String, Object> next = new HashMap<>(draftBody(published, "news", "News", "[]"));
+        next.put("type", "STANDARD");
+        next.put("navVisible", false);
+        next.put("navOrder", 9);
+        next.put("seo", objectMapper.readTree("{\"title\":\"Secret draft SEO\"}"));
+        JsonNode withDraft = send(admin(put(ADMIN_PAGES + "/" + id(published) + "/draft"), next), 200).path("data");
+
+        assertEquals("STANDARD", withDraft.path("draft").path("type").asText());
+        assertEquals("BLOG_INDEX", withDraft.path("published").path("type").asText());
+        String publicView = send(get("/api/pages/news"), 200).toString();
+        assertTrue(publicView.contains("Live SEO"), publicView);
+        assertFalse(publicView.contains("Secret draft SEO"), "the public view must not contain draft metadata: " + publicView);
+        assertEquals("BLOG_INDEX", objectMapper.readTree(publicView).path("data").path("type").asText());
+    }
+
+    @Test
+    void invalidMetadata_isA400_withoutWritingAnything() throws Exception {
+        int before = pageCount();
+        for (Map<String, Object> extra : List.of(
+                Map.<String, Object>of("type", "WIKI"),
+                Map.<String, Object>of("type", ""),
+                Map.<String, Object>of("type", 1), // an ordinal would silently select BLOG_POST
+                Map.<String, Object>of("navOrder", -1),
+                Map.<String, Object>of("navOrder", "first"),
+                Map.<String, Object>of("navVisible", "yes"),
+                Map.<String, Object>of("seo", List.of("title")),
+                Map.<String, Object>of("seo", Map.of("robots", true)),
+                Map.<String, Object>of("seo", Map.of("title", 1)))) {
+            Map<String, Object> body = new HashMap<>(pageBody("bad-meta", "T", false, "[]"));
+            body.putAll(extra);
+
+            String response = send(admin(post(ADMIN_PAGES), body), 400).toString();
+
+            assertNoInternals(response, extra.toString());
+        }
+        assertEquals(before, pageCount());
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
