@@ -1,6 +1,7 @@
 package de.creativespace.backend.translations;
 
 import de.creativespace.backend.common.ApiResponse;
+import de.creativespace.backend.settings.LegacyWriteLock;
 import de.creativespace.backend.settings.SettingsService;
 import de.creativespace.backend.settings.UnpublishedPosts;
 import org.springframework.http.ResponseEntity;
@@ -14,10 +15,13 @@ public class TranslationController {
 
     private final TranslationService translationService;
     private final SettingsService settingsService;
+    private final LegacyWriteLock legacyWriteLock;
 
-    public TranslationController(TranslationService translationService, SettingsService settingsService) {
+    public TranslationController(TranslationService translationService, SettingsService settingsService,
+                                 LegacyWriteLock legacyWriteLock) {
         this.translationService = translationService;
         this.settingsService = settingsService;
+        this.legacyWriteLock = legacyWriteLock;
     }
 
     // ── Public Endpoints ─────────────────────────────────────────────────────
@@ -68,14 +72,17 @@ public class TranslationController {
     @PostMapping("/api/admin/translations")
     public ResponseEntity<ApiResponse<Translation>> createOrUpdateTranslation(
             @RequestBody TranslationRequest request) {
-        
-        Translation translation = translationService.createOrUpdateTranslation(
+        if (legacyWriteLock.blocks(request.getKey())) {
+            return legacyWriteLock.refusal();
+        }
+
+        Translation translation = legacyWriteLock.write(request.getKey(), () -> translationService.createOrUpdateTranslation(
                 request.getKey(),
                 request.getLangCode(),
                 request.getValue(),
                 request.getCategory()
-        );
-        
+        ));
+
         return ResponseEntity.ok(ApiResponse.ok("Übersetzung gespeichert", translation));
     }
 
@@ -86,8 +93,14 @@ public class TranslationController {
     public ResponseEntity<ApiResponse<Void>> deleteTranslation(
             @PathVariable String key,
             @PathVariable String langCode) {
-        
-        translationService.deleteTranslation(key, langCode);
+        if (legacyWriteLock.blocks(key)) {
+            return legacyWriteLock.refusal();
+        }
+
+        legacyWriteLock.write(key, () -> {
+            translationService.deleteTranslation(key, langCode);
+            return null;
+        });
         return ResponseEntity.ok(ApiResponse.ok("Übersetzung gelöscht", null));
     }
 
@@ -97,15 +110,24 @@ public class TranslationController {
     @PostMapping("/api/admin/translations/auto-translate")
     public ResponseEntity<ApiResponse<Translation>> autoTranslate(
             @RequestBody AutoTranslateRequest request) {
+        if (legacyWriteLock.blocks(request.getKey())) {
+            return legacyWriteLock.refusal();
+        }
 
-        Translation translation = translationService.autoTranslateAndSave(
-                request.getKey(),
-                request.getSourceLang(),
-                request.getTargetLang(),
-                request.getCategory()
-        );
+        // DeepL can take seconds and runs first, outside any transaction; only the save is guarded, so a lock that
+        // was switched on in the meantime still refuses the result (nothing is written).
+        String translated = translationService.translateStoredText(
+                request.getKey(), request.getSourceLang(), request.getTargetLang());
+        Translation translation = legacyWriteLock.write(request.getKey(), () -> translationService.saveAutoTranslation(
+                request.getKey(), request.getTargetLang(), translated, request.getCategory()));
 
         return ResponseEntity.ok(ApiResponse.ok("Automatische Übersetzung erfolgreich", translation));
+    }
+
+    /** A guarded write that met the lock inside its own transaction (see {@link LegacyWriteLock#write}). */
+    @ExceptionHandler(LegacyWriteLock.Locked.class)
+    public ResponseEntity<ApiResponse<Void>> locked() {
+        return legacyWriteLock.refusal();
     }
 
     // ── Request DTOs ─────────────────────────────────────────────────────────

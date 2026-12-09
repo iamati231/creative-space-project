@@ -60,6 +60,8 @@ public final class LegacyContentMapper {
     static final String HOME = "home";
     static final String BLOG_INDEX = "blog-index";
     static final String POST_PREFIX = "blog-post:";
+    /** The finding for a translated text that the site shows and the pages cannot carry (the cutover gate blocks on it). */
+    static final String TEXT_NOT_CARRIED = "TRANSLATION_TEXT_NOT_CARRIED";
 
     private static final String HOME_TITLE = "Startseite";
     private static final String BLOG_SLUG = "blog";
@@ -627,6 +629,7 @@ public final class LegacyContentMapper {
                 Map<String, String> baseLeaves = isText ? Map.of("", text(key)) : leaves(bases.getOrDefault(key, NODES.arrayNode()));
                 Map<String, String> effective = new LinkedHashMap<>();   // path -> the language's value, row key for the report
                 Map<String, String> labels = new HashMap<>();
+                Set<String> fromWholeRow = new HashSet<>();   // the paths of `effective` that the site takes from the whole row
                 boolean broken = false;
 
                 if (languageRows.containsKey(key)) {
@@ -649,6 +652,7 @@ public final class LegacyContentMapper {
                             wholeLeaves.forEach((path, v) -> {
                                 effective.put(path, v);
                                 labels.put(path, key + "." + path);
+                                fromWholeRow.add(path);
                             });
                             if (!wholeLeaves.keySet().equals(baseLeaves.keySet())) {
                                 finding("WHOLE_ROW_DIVERGES", key, "Die ganze Zeile für " + lang + " hat einen anderen Aufbau als der Basistext; "
@@ -687,6 +691,14 @@ public final class LegacyContentMapper {
                     String baseValue = baseLeaves.get(path);
                     if (baseValue == null) {
                         unmapped.add(labels.get(path));
+                        if (fromWholeRow.contains(path)) {
+                            // The site shows the structure of a whole translated row, so this text is on the site in this
+                            // language, and the pages (the base structure plus a text overlay) have no place for it. A leaf
+                            // row without a base leaf is not shown by the site, which renders the base structure.
+                            finding(TEXT_NOT_CARRIED, labels.get(path) + " (" + lang + ")",
+                                    "Der Text steht in der ganzen Zeile für " + lang + " und die Website zeigt ihn, der deutsche Text hat "
+                                            + "diese Stelle nicht: die Seiten können ihn nicht übernehmen. Vor dem Umstieg klären.");
+                        }
                     } else if (value.equals(baseValue)) {
                         identical++;
                     } else {

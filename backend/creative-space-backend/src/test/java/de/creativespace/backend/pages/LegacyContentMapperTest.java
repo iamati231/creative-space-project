@@ -848,6 +848,49 @@ class LegacyContentMapperTest {
         assertEquals(List.of("content.about.paragraphs"), findings(result, "WHOLE_ROW_DIVERGES"));
     }
 
+    // ── What the cutover must not lose: translated text the site shows and the pages cannot carry ──
+
+    @Test
+    void anExtraTextOfAWholeRow_isNotCarried_perLanguage_andTheSiteShowsIt() {
+        Result result = map(site(),
+                row("content.about.paragraphs", "tr", "[\"Bir\",\"Paragraph two\",\"Üç\"]"),
+                row("content.about.paragraphs", "en", "[\"One\",\"Two\",\"Three\"]"));
+
+        assertEquals(List.of("content.about.paragraphs.2 (en)", "content.about.paragraphs.2 (tr)"),
+                findings(result, "TRANSLATION_TEXT_NOT_CARRIED"));
+        List<Finding> notCarried = result.report().findings().stream().filter(f -> f.code().equals("TRANSLATION_TEXT_NOT_CARRIED")).toList();
+        assertTrue(notCarried.get(0).message().contains("für en"), notCarried.get(0).message());
+        assertTrue(notCarried.get(1).message().contains("für tr"), notCarried.get(1).message());
+    }
+
+    @Test
+    void whatTheSiteNeverShows_isNotReportedAsNotCarried_butStaysInTheUnmappedInventory() {
+        Result result = map(site(),
+                row("content.services.items.9.title", "en", "stale index"),
+                row("content.services.items.0.nothing", "en", "unknown path"),
+                row("content.blog.posts.draft.0.title", "en", "temp row"),
+                row("content.page.blockOrder.0.enabled", "en", "false"),
+                row("content.mystery.key", "en", "unknown root"),
+                row("content.hero.title.extra", "en", "below a text"),
+                row("content.hero.subtitle", "en", null),
+                row("content.about.paragraphs", "tr", "[\"Paragraf bir\",\"Paragraph two\"]"),
+                row("content.about.paragraphs.1", "tr", "ignored, the site never applies it next to a whole row"),
+                row("content.services.items", "fr", "just some text"));
+
+        assertEquals(List.of(), findings(result, "TRANSLATION_TEXT_NOT_CARRIED"));
+        assertEquals(7, result.report().translations().get("en").unmapped().size(), "the operator's inventory is complete");
+        assertEquals(List.of("content.about.paragraphs.1"), result.report().translations().get("tr").unmapped());
+        assertEquals(List.of("content.services.items"), result.report().translations().get("fr").unmapped());
+    }
+
+    @Test
+    void aWholeRowWithFewerTextsThanTheBase_losesNothing() {
+        Result result = map(site(), row("content.about.paragraphs", "en", "[\"Only one\"]"));
+
+        assertEquals(List.of("content.about.paragraphs"), findings(result, "WHOLE_ROW_DIVERGES"));
+        assertEquals(List.of(), findings(result, "TRANSLATION_TEXT_NOT_CARRIED"));
+    }
+
     @Test
     void aWholeRowThatIsNotJson_isReported_becauseTheSiteWouldShowTheEmptyFallback() {
         Result result = map(site(), row("content.services.items", "en", "just some text"));

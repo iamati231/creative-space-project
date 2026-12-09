@@ -2,6 +2,7 @@ package de.creativespace.backend.pages;
 
 import de.creativespace.backend.AbstractIntegrationTest;
 import de.creativespace.backend.audit.AuditLogRepository;
+import de.creativespace.backend.settings.CutoverGate;
 import de.creativespace.backend.settings.SettingsService;
 import de.creativespace.backend.translations.Translation;
 import de.creativespace.backend.translations.TranslationRepository;
@@ -14,6 +15,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Base of the Settings-to-Pages migration tests (#33). The database is shared with every other integration
@@ -72,6 +75,16 @@ abstract class AbstractLegacyMigrationTest extends AbstractIntegrationTest {
 
     protected void set(String key, String value) {
         settings.set(key, value);
+    }
+
+    /**
+     * The state "after the cutover", put there the way the runbook's emergency path does: in SQL. The settings API, and the service
+     * behind it, refuse to switch the flag on until the cutover ticket has lifted the translation-parity blocker, so a test of what
+     * happens from the cutover on cannot ask them to. The row exists once a run of the migration has happened (or V14 seeded it).
+     */
+    protected void putTheCutoverFlagInSql(String value) {
+        assertEquals(1, jdbc.update("UPDATE settings SET setting_value = ? WHERE setting_key = ?", value, CutoverGate.KEY),
+                "the cutover row is there to be written");
     }
 
     protected void translate(String key, String lang, String value) {

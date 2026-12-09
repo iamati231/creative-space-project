@@ -78,7 +78,7 @@ class LegacyMigrationControllerTest extends AbstractLegacyMigrationTest {
     @Test
     void run_afterTheCutover_isAConflict() throws Exception {
         mockMvc.perform(post(RUN).header("Authorization", adminToken)).andExpect(status().isOk());
-        settings.set(LegacyPagesMigration.CUTOVER_KEY, "true");
+        putTheCutoverFlagInSql("true");
 
         mockMvc.perform(post(RUN).header("Authorization", adminToken))
                 .andExpect(status().isConflict())

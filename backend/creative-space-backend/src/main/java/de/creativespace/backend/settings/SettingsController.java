@@ -22,10 +22,15 @@ public class SettingsController {
 
     private final SettingsService settingsService;
     private final AuditLogService auditLogService;
+    private final LegacyWriteLock legacyWriteLock;
+    private final CutoverGate cutoverGate;
 
-    public SettingsController(SettingsService settingsService, AuditLogService auditLogService) {
+    public SettingsController(SettingsService settingsService, AuditLogService auditLogService,
+                              LegacyWriteLock legacyWriteLock, CutoverGate cutoverGate) {
         this.settingsService = settingsService;
         this.auditLogService = auditLogService;
+        this.legacyWriteLock = legacyWriteLock;
+        this.cutoverGate = cutoverGate;
     }
 
     /**
@@ -100,6 +105,9 @@ public class SettingsController {
     public ResponseEntity<ApiResponse<AppSetting>> update(
             @PathVariable String key,
             @RequestBody Map<String, String> body) {
+        if (legacyWriteLock.blocks(key)) {
+            return legacyWriteLock.refusal();
+        }
         if (!body.containsKey("value")) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Feld 'value' fehlt im Request-Body"));
         }
@@ -109,11 +117,12 @@ public class SettingsController {
         if (validationError != null) {
             return ResponseEntity.badRequest().body(ApiResponse.error(validationError));
         }
+        guardCutover(key, newValue);
         AppSetting updated;
         try {
-            updated = body.containsKey("version")
+            updated = legacyWriteLock.write(key, () -> body.containsKey("version")
                     ? settingsService.set(key, newValue, Long.valueOf(body.get("version")))
-                    : settingsService.set(key, newValue);
+                    : settingsService.set(key, newValue));
         } catch (NumberFormatException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Feld 'version' muss eine Zahl sein"));
         } catch (OptimisticLockingFailureException e) {
@@ -169,6 +178,9 @@ public class SettingsController {
         if (updates == null || updates.isEmpty()) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Keine Settings zum Aktualisieren übergeben"));
         }
+        if (legacyWriteLock.blocksAny(updates.keySet())) {
+            return legacyWriteLock.refusal();
+        }
         for (Map.Entry<String, SettingsService.SettingUpdate> entry : updates.entrySet()) {
             if (entry.getKey() == null || entry.getKey().isBlank()) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Leerer Key ist nicht erlaubt"));
@@ -178,10 +190,11 @@ public class SettingsController {
                 return ResponseEntity.badRequest().body(ApiResponse.error(error));
             }
         }
+        updates.forEach((key, update) -> guardCutover(key, update.value()));
 
         Map<String, AppSetting> updated;
         try {
-            updated = settingsService.setAll(updates);
+            updated = legacyWriteLock.writeAll(updates.keySet(), () -> settingsService.setAll(updates));
         } catch (ObjectOptimisticLockingFailureException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(
                     "Einstellung '" + e.getIdentifier() + "' wurde zwischenzeitlich von einer anderen Sitzung geändert. Bitte neu laden und erneut versuchen."));
@@ -202,10 +215,13 @@ public class SettingsController {
     public ResponseEntity<ApiResponse<AppSetting>> saveDraft(
             @PathVariable String key,
             @RequestBody Map<String, String> body) {
+        if (legacyWriteLock.blocks(key)) {
+            return legacyWriteLock.refusal();
+        }
         if (!body.containsKey("value")) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Feld 'value' fehlt im Request-Body"));
         }
-        AppSetting draft = settingsService.saveDraft(key, body.get("value"));
+        AppSetting draft = legacyWriteLock.write(key, () -> settingsService.saveDraft(key, body.get("value")));
         auditLogService.log("SETTING_DRAFT_SAVE", "SETTING", key, "Draft gespeichert");
         return ResponseEntity.ok(ApiResponse.ok("Draft gespeichert", draft));
     }
@@ -218,12 +234,41 @@ public class SettingsController {
 
     @PostMapping("/api/admin/settings/{key}/publish")
     public ResponseEntity<ApiResponse<AppSetting>> publishDraft(@PathVariable String key) {
+        if (legacyWriteLock.blocks(key)) {
+            return legacyWriteLock.refusal();
+        }
+        guardCutover(key, settingsService.getDraft(key));
         try {
-            AppSetting published = settingsService.publishDraft(key);
+            AppSetting published = legacyWriteLock.write(key, () -> settingsService.publishDraft(key));
             auditLogService.log("SETTING_PUBLISH", "SETTING", key, "Draft veröffentlicht");
             return ResponseEntity.ok(ApiResponse.ok("Draft veröffentlicht", published));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         }
+    }
+
+    /**
+     * Refuses the write that would switch the cutover on while the gate has objections. Switching it off, and
+     * writing "true" again while it is on, pass: the gate protects the way in, not the way back.
+     */
+    private void guardCutover(String key, String newValue) {
+        if (CutoverGate.KEY.equals(key) && LegacyWriteLock.isTrue(newValue) && !LegacyWriteLock.isTrue(settingsService.getOrNull(key))) {
+            List<String> blockers = cutoverGate.blockers();
+            if (!blockers.isEmpty()) {
+                throw new CutoverGate.Blocked(blockers);
+            }
+        }
+    }
+
+    /** The gate said no: {@code data} lists what is missing. */
+    @ExceptionHandler(CutoverGate.Blocked.class)
+    public ResponseEntity<ApiResponse<List<String>>> cutoverBlocked(CutoverGate.Blocked e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiResponse<>(false, e.getMessage(), e.blockers()));
+    }
+
+    /** A guarded write that met the lock inside its own transaction (see {@link LegacyWriteLock#write}). */
+    @ExceptionHandler(LegacyWriteLock.Locked.class)
+    public ResponseEntity<ApiResponse<Void>> locked() {
+        return legacyWriteLock.refusal();
     }
 }

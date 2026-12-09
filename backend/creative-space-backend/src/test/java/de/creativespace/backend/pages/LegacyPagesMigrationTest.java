@@ -12,6 +12,7 @@ import de.creativespace.backend.pages.PageService.PageState;
 import de.creativespace.backend.pages.PageService.PageView;
 import de.creativespace.backend.pages.PageService.PublicPageView;
 import de.creativespace.backend.pages.PageService.RevisionView;
+import de.creativespace.backend.settings.LegacyWriteLock;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -81,6 +82,7 @@ class LegacyPagesMigrationTest extends AbstractLegacyMigrationTest {
         RunResult result = migration.run(false);
 
         assertEquals("false", settings.getOrNull(LegacyPagesMigration.CUTOVER_KEY));
+        assertEquals("false", settings.getOrNull(LegacyWriteLock.KEY));
         assertEquals(result.sourceHash(), settings.getOrNull(LegacyPagesMigration.HASH_KEY));
         assertEquals(Set.of("MIGRATION"), Set.copyOf(jdbc.queryForList(
                 "SELECT category FROM settings WHERE setting_key LIKE 'system.pages.%'", String.class)));
@@ -216,7 +218,7 @@ class LegacyPagesMigrationTest extends AbstractLegacyMigrationTest {
     @Test
     void afterTheCutover_aRebuildIsRefused_evenWhenForced_andNothingChanges() {
         migration.run(false);
-        settings.set(LegacyPagesMigration.CUTOVER_KEY, "true");
+        putTheCutoverFlagInSql("true");
         set("content.blog.posts", postsPlus("{\"title\":\"Vierter Beitrag\"}"));
         Mirror before = mirror();
 

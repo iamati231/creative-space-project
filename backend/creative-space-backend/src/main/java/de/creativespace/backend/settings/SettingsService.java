@@ -47,6 +47,20 @@ public class SettingsService {
                 .orElse(null);
     }
 
+    /**
+     * The last line of the cutover gate (#33). Every write of the settings table in this application ends in {@link #set}
+     * or {@link #initIfAbsent}: the controller's single, bulk and publish paths, the seeder, the migration. A write that would switch
+     * {@link CutoverGate#KEY} on is refused here while {@link CutoverGate#TRANSLATION_PARITY_READY} is false, whatever the caller did
+     * or did not check first, so a path nobody has written yet cannot go around the gate. The way back, and writing "on" while it is
+     * already on, pass; the rest of the gate (what an operator can fix) is the caller's, with the migration.
+     */
+    private static void refuseTheCutoverWithoutTranslationParity(String key, String current, String value) {
+        if (!CutoverGate.TRANSLATION_PARITY_READY && CutoverGate.KEY.equals(key)
+                && LegacyWriteLock.isTrue(value) && !LegacyWriteLock.isTrue(current)) {
+            throw new CutoverGate.Blocked(List.of(CutoverGate.TRANSLATION_PARITY_BLOCKER));
+        }
+    }
+
     /** Wert setzen oder aktualisieren */
     public AppSetting set(String key, String value) {
         AppSetting setting = repository.findById(key).orElseGet(() -> {
@@ -54,6 +68,7 @@ public class SettingsService {
             s.setKey(key);
             return s;
         });
+        refuseTheCutoverWithoutTranslationParity(key, setting.getValue(), value);
         setting.setValue(value);
         setting.setUpdatedAt(LocalDateTime.now());
         return repository.save(setting);
@@ -74,6 +89,7 @@ public class SettingsService {
         if (!Objects.equals(setting.getVersion(), expectedVersion)) {
             throw new ObjectOptimisticLockingFailureException(AppSetting.class, key);
         }
+        refuseTheCutoverWithoutTranslationParity(key, setting.getValue(), value);
         setting.setValue(value);
         setting.setUpdatedAt(LocalDateTime.now());
         return repository.save(setting);
@@ -121,6 +137,7 @@ public class SettingsService {
     /** Nur anlegen wenn Key noch nicht existiert (für Seeding) */
     public void initIfAbsent(String key, String value, String category, String description) {
         if (!repository.existsById(key)) {
+            refuseTheCutoverWithoutTranslationParity(key, null, value);
             AppSetting s = new AppSetting();
             s.setKey(key);
             s.setValue(value);
