@@ -96,6 +96,10 @@
   color: var(--text-main);
 }
 
+.mpm-search-bar:focus-within {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
 .mpm-search-bar input::placeholder { color: #94a3b8; }
 
 .mpm-clear {

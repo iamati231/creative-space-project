@@ -1,6 +1,8 @@
 import React from 'react';
 import { useContent } from '../context/ContentContext';
 import { useSettings } from '../context/SettingsContext';
+import { prefersReducedMotion } from '../utils/aosConfig';
+import { socialLabel } from '../utils/socialLabel';
 
 type FooterVariant = 'minimal' | 'multi-column' | 'large-cta';
 
@@ -18,14 +20,14 @@ const Footer: React.FC = () => {
 
   const scrollTo = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     e.preventDefault();
-    document.querySelector(href)?.scrollIntoView({ behavior: 'smooth' });
+    document.querySelector(href)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   };
 
   const socialLinks = (
     <div className="social-links">
       {socials.map((s: any, i: number) => (
-        <a key={i} href={s.href} className="social-link">
-          <i className={s.icon}></i>
+        <a key={i} href={s.href} className="social-link" aria-label={socialLabel(s)}>
+          <i className={s.icon} aria-hidden="true"></i>
         </a>
       ))}
     </div>
