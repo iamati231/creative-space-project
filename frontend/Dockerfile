@@ -6,6 +6,11 @@ WORKDIR /app
 ARG REACT_APP_BACKEND_URL
 ENV REACT_APP_BACKEND_URL=$REACT_APP_BACKEND_URL
 
+# The temporary mirror entry (/?mirror=<slug>, until the cutover) is compiled in only when asked for: off by default, so a real
+# deployment has no such entry. Only docker-compose.ci.yml (the E2E build) turns it on.
+ARG REACT_APP_ENABLE_MIRROR_ROUTE=false
+ENV REACT_APP_ENABLE_MIRROR_ROUTE=$REACT_APP_ENABLE_MIRROR_ROUTE
+
 COPY package.json yarn.lock ./
 RUN yarn install --frozen-lockfile
 

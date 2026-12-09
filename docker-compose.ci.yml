@@ -4,7 +4,14 @@
 # single Playwright client (one Docker-network IP making far more requests per minute than
 # any real anonymous visitor would) well before the E2E suite finishes. Never applied to a
 # real deployment's docker-compose.yml.
+#
+# It also builds the frontend with the temporary mirror entry (/?mirror=<slug>), which the E2E parity tests draw next to the site
+# and which no real deployment has (the Dockerfile default is off).
 services:
+  frontend:
+    build:
+      args:
+        REACT_APP_ENABLE_MIRROR_ROUTE: "true"
   backend:
     environment:
       JAVA_TOOL_OPTIONS: -Xmx512m

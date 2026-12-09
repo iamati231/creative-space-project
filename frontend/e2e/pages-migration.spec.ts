@@ -18,8 +18,8 @@ import { test, expect, type APIRequestContext, type APIResponse, type Page } fro
  *     the runbook does it with curl), and afterwards the public pages, the mirror and the export itself are as before;
  *  5. the section schema (#34) guards the page data - every write path refuses a section it does not accept and names the
  *     place, and a legacy value it does not accept is reported by the migration and blocks the cutover;
- *  6. the mirror is ready to take the site over - the home page drawn from the pages API (route /_pages/home) is, section
- *     by section and element by element, the home page the site draws from the Settings.
+ *  6. the mirror is ready to take the site over - the home page drawn from the pages API (/?mirror=home, an entry only the
+ *     E2E build has) is, section by section and element by element, the home page the site draws from the Settings.
  *
  * It writes a custom section, a published post and a draft post through the admin API, rebuilds the mirror, and puts
  * everything back afterwards: the other specs compare screenshots of the seeded content and must not see this one.
@@ -195,7 +195,7 @@ test.describe('Settings-to-Pages migration (#33)', () => {
 
     test('the home page drawn from the pages API is the one the site draws from the Settings', async ({ page }) => {
       const fromSettings = await drawnHome(page, '/');
-      const fromMirror = await drawnHome(page, '/_pages/home');
+      const fromMirror = await drawnHome(page, '/?mirror=home');
 
       // The controls: both draw every section of the seeded site, with its text, so "equal" cannot mean "both empty".
       expect(fromSettings.map((s) => s.anchor)).toEqual([...BUILT_IN, CUSTOM_ID]);
@@ -215,7 +215,7 @@ test.describe('Settings-to-Pages migration (#33)', () => {
       try {
         await putSetting('content.about.paragraphs', JSON.stringify([marker]));
         const fromSettings = await drawnHome(page, '/');
-        const fromMirror = await drawnHome(page, '/_pages/home');
+        const fromMirror = await drawnHome(page, '/?mirror=home');
 
         expect(aboutOf(fromSettings)).toContain(marker);
         expect(aboutOf(fromMirror)).not.toContain(marker);
@@ -225,7 +225,7 @@ test.describe('Settings-to-Pages migration (#33)', () => {
     });
 
     test('a page that does not exist, and a draft, are told apart from a failure', async ({ page }) => {
-      await page.goto(`/_pages/${DRAFT_SLUG}`);
+      await page.goto(`/?mirror=${DRAFT_SLUG}`);
       await expect(page.getByTestId('mirror-page-missing')).toBeVisible({ timeout: 30_000 });
       await expect(page.locator('body')).not.toContainText(DRAFT_TEXT);
       await expect(page.locator('body')).not.toContainText(DRAFT_TITLE);
