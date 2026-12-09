@@ -15,6 +15,8 @@ export interface SectionDefinition<T extends SectionType> {
   allowedVariants: readonly [VariantOf<T>, ...VariantOf<T>[]];
   /** Renders a section of the type. It gets the section's content and its variant, nothing of the page around it. */
   component: ComponentType<SectionProps<T>>;
+  /** The Settings flag that switches the section off on the live site (decision 10); `preview` ignores it. */
+  feature?: string;
 }
 
 /**
@@ -26,8 +28,8 @@ export const sectionRegistry: { [T in SectionType]: SectionDefinition<T> } = {
   hero: { allowedVariants: ['default'], component: Hero },
   about: { allowedVariants: ['default'], component: About },
   services: { allowedVariants: ['default'], component: Services },
-  portfolio: { allowedVariants: ['default'], component: Portfolio },
-  blog: { allowedVariants: ['default'], component: Blog },
+  portfolio: { allowedVariants: ['default'], component: Portfolio, feature: 'feature.portfolio.enabled' },
+  blog: { allowedVariants: ['default'], component: Blog, feature: 'feature.blog.enabled' },
   contact: { allowedVariants: ['default'], component: Contact },
   custom: { allowedVariants: ['text', 'cards'], component: CustomSection },
   'blog-post': { allowedVariants: ['default'], component: BlogPost },
