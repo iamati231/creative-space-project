@@ -111,7 +111,7 @@ public class PageService {
     /** Per document, measured on its compact JSON text. */
     static final int MAX_JSON_LENGTH = 1_000_000;
     /** The SEO text fields and their maximum length in characters; {@code robotsIndex} (a boolean) is the only other key. */
-    private static final Map<String, Integer> SEO_TEXT_LIMITS = Map.of("title", 255, "ogTitle", 255,
+    static final Map<String, Integer> SEO_TEXT_LIMITS = Map.of("title", 255, "ogTitle", 255,
             "description", 1000, "ogDescription", 1000, "keywords", 500, "ogImage", 2048, "canonicalUrl", 2048);
     private static final String SEO_ROBOTS_INDEX = "robotsIndex";
 
@@ -129,8 +129,16 @@ public class PageService {
 
     @Transactional
     public PageView createPage(PageDraft draft) {
+        return createPage(draft, null);
+    }
+
+    /** {@code legacyRef} marks a page the Settings migration owns (#33); it is null for every page an editor creates. */
+    @Transactional
+    PageView createPage(PageDraft draft, String legacyRef) {
         PageDraft valid = validated(draft);
-        Page page = pages.save(new Page());
+        Page created = new Page();
+        created.setLegacyRef(legacyRef);
+        Page page = pages.save(created);
         PageRevision revision = revisions.save(newRevision(page.getId(), valid));
         page.setDraftRevisionId(revision.getId());
         persist(page);
@@ -542,7 +550,7 @@ public class PageService {
      * unpaired surrogate (it has no UTF-8 encoding, so the driver writes '?' and the stored page would
      * silently differ from the one that was saved). A valid surrogate pair, e.g. an emoji, is fine.
      */
-    private static boolean storableText(String text) {
+    static boolean storableText(String text) {
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
             if (c == '\0' || Character.isLowSurrogate(c)) {

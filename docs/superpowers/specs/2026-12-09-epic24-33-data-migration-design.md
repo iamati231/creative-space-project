@@ -51,8 +51,8 @@ Pages created (each carries `legacy_ref`):
 
 | `legacy_ref` | slug | type | nav | state |
 |---|---|---|---|---|
-| `home` | `home` (`is_home`) | `STANDARD` | visible, order 0 | published. Title "Startseite" ⚑. `seo` = the 8 `seo.*` keys (`robotsIndex` → boolean, only the string `false` is false). |
-| `blog-index` | `blog` | `BLOG_INDEX` | visible iff the header `navLinks` contain `#blog` or `/blog` (order = its index there) | published iff `feature.blog.enabled` ≠ `false`, otherwise draft ⚑. Fixes the dead `/blog` breadcrumb target. |
+| `home` | `home` (`is_home`) | `STANDARD` | visible, order 0 | published. Title "Startseite" ⚑. `seo` = the `seo.*` keys, blank ones omitted: `metaTitle` → `title`, `metaDescription` → `description`, the others keep their names; `robotsIndex` → boolean (trimmed, case-insensitive `false` is false, any other non-blank text true). A value over its limit is cut and reported (`SEO_TRUNCATED`). |
+| `blog-index` | `blog` | `BLOG_INDEX` | visible iff the header `navLinks` contain `#blog` or `/blog` (order = its index there) | published iff `feature.blog.enabled` is on by the site's own rule (`getFeatureEnabled`: absent, or `true` in any case; `false`, empty, `0`, `yes` are off), otherwise draft ⚑ (`BLOG_FEATURE_OFF`). Fixes the dead `/blog` breadcrumb target. |
 | `blog-post:<i>` | see slugs | `BLOG_POST` | hidden | published iff `published !== false`; a draft post gets **only a draft revision** (`published_revision_id` stays NULL). Never published by the migration. |
 
 **Section object** (element of `content`):
@@ -62,14 +62,17 @@ Pages created (each carries `legacy_ref`):
 ```
 
 - `type` is lower case ⚑: `hero`, `about`, `services`, `portfolio`, `blog`, `contact`, `custom`, plus the new `blog-post`
-  (the body of a post page; #34 must register it). `variant` is `default`; for `custom` it is the legacy `template` (`text`/`cards`).
+  (the body of a post page; #34 must register it). `variant` is `default`; for `custom` it is the legacy `template` (`text`/`cards`;
+  any other value renders like `text` on the site, so it becomes `text` and is reported: `CUSTOM_TEMPLATE_UNKNOWN`).
 - `id` is `UUID.nameUUIDFromBytes("<legacy_ref>/<anchor>")` (version 3): deterministic, so a rebuild with unchanged input yields
   byte-identical documents and stable translation keys. Sections the editor creates later get random UUIDs.
 - `anchor` is the built-in key (`hero`…`contact`) or the custom section's legacy id; it keeps `#services` and `#custom-…` links working.
 - `content` has today's `buildContent` shape with JSON values parsed, minus `blog.posts` (they become pages). Unknown extra keys
   inside JSON values or post objects are carried over untouched. Invalid JSON becomes the fallback the site renders today
   (`[]`/`{}`) plus a report warning; the raw text stays in Settings.
-- Order is `blockOrder` order; a repeated id keeps its first occurrence. Built-ins missing from `blockOrder` and custom sections
+- Order is `blockOrder` order, read like the site reads it: `enabled` by JavaScript truthiness, an empty or non-array `blockOrder` means
+  the six built-ins in default order (`BLOCK_ORDER_FALLBACK`). A repeated id is kept once, at the first entry that would render
+  (else at the first entry; `BLOCK_DUPLICATE`). Built-ins missing from `blockOrder` and custom sections
   not listed in it are **appended with `visible:false`** (today they render nothing; their content is kept); ids that exist nowhere
   are reported and skipped.
 - A post page holds one `blog-post` section: `{title, excerpt, content, image, author, date}` plus unknown extra fields. `date` stays the raw string.
@@ -104,26 +107,40 @@ Draft isolation: a draft post's translations land in the snapshot of its draft r
 **One mechanism for migrate and sync: rebuild the mirror.** Until the cutover the new tables are a derived copy of Settings (nothing
 reads or edits them), so "sync" is "rebuild", which avoids matching posts (no ids) across runs.
 
-- `LegacyPagesMigration.run()` in **one transaction**, `REPEATABLE READ` (one consistent view of Settings/translations), after
-  `pg_advisory_xact_lock(<const>)` (two replicas starting together queue up, the second finds a no-op).
-- Fingerprint = SHA-256 of the canonical JSON of all inputs (content keys, `seo.*`, `feature.blog.enabled`, translation rows under
-  `content.`). Marker settings (category `MIGRATION`, so no public endpoint serves them): `system.pages.migrationVersion`
-  (mapper logic version, constant in code), `system.pages.migration.sourceHash`, `system.pages.cutover`.
-- Version and hash equal → **no-op** (second run). Different → delete the pages with `legacy_ref IS NOT NULL` (revisions first;
-  the pointer FKs are deferred), re-create from the mapper output through `PageService` (so its slug/home/size rules and audit
-  entries apply), then set marker and hash.
-- `system.pages.cutover = true` → a rebuild is **refused** (exception, nothing changes): after the cutover the new tables hold
-  content that exists nowhere else. Pages without `legacy_ref` (created in the new CMS) are never touched.
-- Any exception rolls everything back. At startup it is logged at ERROR with the report and the app keeps running (Phase 2: the site
-  does not read the new tables); the marker stays unset, so the next start retries. ⚑
-- Startup runner after both seeders (`SettingsSeeder`, `TranslationSeeder`; explicit `@Order`), switch
-  `app.pages.legacy-migration.enabled` (default `true`; the test profile sets `false`, migration tests enable it).
+- `LegacyPagesMigration.run(force)` in **one transaction**, `REPEATABLE READ` (one consistent view of Settings/translations), whose
+  first statement is `LOCK TABLE pages IN SHARE ROW EXCLUSIVE MODE` (two replicas starting together queue up, the second finds a
+  no-op). ⚑ Not `pg_advisory_xact_lock`: at REPEATABLE READ the snapshot is taken by the first query, so an advisory lock taken
+  as that query is granted only after the other run committed but leaves the waiter reading from before the commit (it then
+  fails on the unique `legacy_ref`; a test demonstrates this). `LOCK TABLE` is the one statement granted before the snapshot.
+  Page reads are not blocked; page writes wait the few milliseconds a run takes.
+- Fingerprint = SHA-256 of **what would be stored** (the mapped pages: ref, state, slug, title, metadata, SEO, content,
+  snapshot), not of the inputs. A change that maps to the same pages (a `.draft` key, header translation rows, other settings)
+  therefore rebuilds nothing. Markers (Settings, category `MIGRATION`, so no public endpoint serves them):
+  `system.pages.migration.sourceHash` and `system.pages.cutover` (`false` after the first run, flipped by 24.3.1). There is no
+  mapper-version marker: a logic change that changes the output changes the fingerprint, one that does not needs no rebuild.
+- Fingerprint equal **and** as many `legacy_ref` pages as expected → **no-op** (second run). Otherwise (or with `force`) delete the
+  pages with `legacy_ref IS NOT NULL` (revisions first; the pointer FKs are deferred), re-create from the mapper output through
+  `PageService` (so its slug/home/size rules and audit entries apply; a page that cannot be stored aborts the run with
+  `MigrationFailedException` naming it, HTTP 422), then set the hash. A mirror page edited through the page API is not overwritten
+  by a normal run (`verify` reports it); `force` rebuilds.
+- `system.pages.cutover = true` → a rebuild is **refused** (`MigrationRefusedException`, HTTP 409, nothing changes, `force` too):
+  after the cutover the new tables hold content that exists nowhere else. Pages without `legacy_ref` (created in the new CMS) are
+  never touched.
+- Any exception rolls everything back. At startup it is logged at ERROR and the app keeps running (Phase 2: the site does not read
+  the new tables); the marker stays unset, so the next start retries. After the cutover the runner skips with an INFO line. ⚑
+- Startup runner `LegacyPagesMigrationRunner` after both seeders (`TranslationSeeder` is `@Order(4)`; `SettingsSeeder` had no order
+  and gets `@Order(10)`; the runner is `@Order(20)`; a test pins the order), switch `app.pages.legacy-migration.enabled`
+  (default `true`; the test profile sets `false`: the page tests start from empty tables and the migration tests call the service).
+  The report is logged as WARN lines when a run changed something.
 - The pure mapper (`LegacyContentMapper`: legacy inputs → page drafts + report) has no database access and is unit-tested against
   hand-written expected documents; the service only orchestrates.
 
-**Verify** (`GET /api/admin/pages/migration/verify`): recompute the expected documents from the current inputs and diff them
-field by field against the stored revisions (content, snapshots, slugs, nav, SEO, post count, draft count). Result:
-`deviations[]` (must be empty before the cutover), `unrepresentable[]` (reviewed by an operator), `sourceHashMatches`.
+**Run** (`POST /api/admin/pages/migration/run?force=false`) returns `{outcome: CREATED|REBUILT|UNCHANGED, sourceHash, pages,
+published, drafts, report}`. **Verify** (`GET /api/admin/pages/migration/verify`): recompute the expected documents from the current
+inputs and diff them field by field against the stored draft revisions (state, slug, title, home, type, nav, SEO, content, snapshot;
+documents compare semantically, because jsonb does not keep key order or number spelling; pages that are missing or no longer
+produced). Result: `deviations[]` (must be empty before the cutover), `report` (findings and per-language translation counts: the
+"unrepresentable" list an operator reviews), `sourceHashMatches`, `cutover`, `pages`.
 It detects staleness and storage faults; mapper faults are caught by the fixture oracle tests (a verify that only reuses the
 mapper cannot do that).
 
@@ -183,5 +200,5 @@ export proof ✓ 33c · cutover strategy and runbook ✓ 33c · BlogManager bloc
 8. **Header/footer and their nav link lists stay Settings**; pages get `nav_*` only for home, blog index (post pages hidden).
 9. **Write lock** is enforced in the two controllers by a flag; `cutover` and the lock flag are owned by 24.3.1.
 10. **Pre-existing draft leak** is fixed in 33c with tombstones.
-11. **Feature flags** are not copied; blog index is published iff `feature.blog.enabled` ≠ `false`; home title is the constant "Startseite".
+11. **Feature flags** are not copied; blog index is published iff `feature.blog.enabled` is on by the site's `getFeatureEnabled` rule (absent or `true` in any case); home title is the constant "Startseite".
 12. **Staging proof** of export/import is automated against PostgreSQL (Testcontainers); a real staging run stays a human step.

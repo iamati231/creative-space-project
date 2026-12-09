@@ -48,6 +48,16 @@ class PageExceptionHandler {
                 .body(ApiResponse.error("Der Request-Body fehlt oder ist kein gültiges JSON-Dokument."));
     }
 
+    @ExceptionHandler(LegacyPagesMigration.MigrationRefusedException.class)
+    ResponseEntity<ApiResponse<Void>> migrationRefused(LegacyPagesMigration.MigrationRefusedException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(e.getMessage()));
+    }
+
+    @ExceptionHandler(LegacyPagesMigration.MigrationFailedException.class)
+    ResponseEntity<ApiResponse<Void>> migrationFailed(LegacyPagesMigration.MigrationFailedException e) {
+        return ResponseEntity.unprocessableEntity().body(ApiResponse.error(e.getMessage()));
+    }
+
     /** {@code data} carries the page's current state so the client can reconcile without a second request. */
     @ExceptionHandler(PageConflictException.class)
     ResponseEntity<ApiResponse<PageView>> conflict(PageConflictException e) {
