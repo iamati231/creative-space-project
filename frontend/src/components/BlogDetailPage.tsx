@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useContent } from '../context/ContentContext';
 import { slugify } from '../utils/slug';
+import ResponsiveImage from './ResponsiveImage';
 
 const BlogDetailPage: React.FC = () => {
   const { slug } = useParams();
@@ -48,7 +49,13 @@ const BlogDetailPage: React.FC = () => {
           </div>
 
           <div className="blog-hero-image-wrap">
-            <img src={post.image} alt={post.title} className="blog-hero-image" />
+            <ResponsiveImage
+              src={post.image}
+              alt={post.title}
+              priority
+              aspectRatio="16 / 9"
+              className="blog-hero-image"
+            />
           </div>
 
           <div className="blog-article-content">
@@ -63,7 +70,7 @@ const BlogDetailPage: React.FC = () => {
               const relatedSlug = slugify(related.title || `post-${index}`);
               return (
                 <Link key={relatedSlug} to={`/blog/${relatedSlug}`} className="blog-related-card">
-                  <img src={related.image} alt={related.title} />
+                  <ResponsiveImage src={related.image} alt={related.title} width={92} height={70} />
                   <div>
                     <p className="blog-related-meta">{related.date} · {related.author}</p>
                     <h3>{related.title}</h3>
