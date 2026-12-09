@@ -117,9 +117,9 @@ public class SettingsController {
         }
         AppSetting updated;
         try {
-            updated = body.containsKey("version")
+            updated = legacyWriteLock.write(key, () -> body.containsKey("version")
                     ? settingsService.set(key, newValue, Long.valueOf(body.get("version")))
-                    : settingsService.set(key, newValue);
+                    : settingsService.set(key, newValue));
         } catch (NumberFormatException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Feld 'version' muss eine Zahl sein"));
         } catch (OptimisticLockingFailureException e) {
@@ -190,7 +190,7 @@ public class SettingsController {
 
         Map<String, AppSetting> updated;
         try {
-            updated = settingsService.setAll(updates);
+            updated = legacyWriteLock.writeAll(updates.keySet(), () -> settingsService.setAll(updates));
         } catch (ObjectOptimisticLockingFailureException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error(
                     "Einstellung '" + e.getIdentifier() + "' wurde zwischenzeitlich von einer anderen Sitzung geändert. Bitte neu laden und erneut versuchen."));
@@ -217,7 +217,7 @@ public class SettingsController {
         if (!body.containsKey("value")) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Feld 'value' fehlt im Request-Body"));
         }
-        AppSetting draft = settingsService.saveDraft(key, body.get("value"));
+        AppSetting draft = legacyWriteLock.write(key, () -> settingsService.saveDraft(key, body.get("value")));
         auditLogService.log("SETTING_DRAFT_SAVE", "SETTING", key, "Draft gespeichert");
         return ResponseEntity.ok(ApiResponse.ok("Draft gespeichert", draft));
     }
@@ -234,11 +234,17 @@ public class SettingsController {
             return legacyWriteLock.refusal();
         }
         try {
-            AppSetting published = settingsService.publishDraft(key);
+            AppSetting published = legacyWriteLock.write(key, () -> settingsService.publishDraft(key));
             auditLogService.log("SETTING_PUBLISH", "SETTING", key, "Draft veröffentlicht");
             return ResponseEntity.ok(ApiResponse.ok("Draft veröffentlicht", published));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         }
+    }
+
+    /** A guarded write that met the lock inside its own transaction (see {@link LegacyWriteLock#write}). */
+    @ExceptionHandler(LegacyWriteLock.Locked.class)
+    public ResponseEntity<ApiResponse<Void>> locked() {
+        return legacyWriteLock.refusal();
     }
 }

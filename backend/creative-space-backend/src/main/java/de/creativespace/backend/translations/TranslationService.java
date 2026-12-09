@@ -228,15 +228,17 @@ public class TranslationService {
     }
     
     /**
-     * Auto-translates a key from source language to target language and saves it
+     * Translates the stored text of a key from the source language with DeepL and returns it; saving the
+     * result is {@link #saveAutoTranslation}. The two steps are separate so that a caller can guard the save
+     * (the legacy write lock, #33) without holding a transaction across the DeepL call.
      * @param key Translation key
      * @param sourceLang Source language code
      * @param targetLang Target language code
-     * @return Created translation
+     * @return The translated text
      */
     // Not @Transactional: autoTranslate() below makes a blocking DeepL HTTP call, and holding
     // a transaction (and its pooled DB connection) open for that long can exhaust the pool.
-    public Translation autoTranslateAndSave(String key, String sourceLang, String targetLang, String category) {
+    public String translateStoredText(String key, String sourceLang, String targetLang) {
         // Get source translation
         Optional<Translation> sourceTranslation = getTranslation(key, sourceLang);
 
@@ -244,12 +246,8 @@ public class TranslationService {
             throw new RuntimeException("Source translation not found for key: " + key + " in language: " + sourceLang);
         }
 
-        String sourceText = sourceTranslation.get().getValue();
-
         // Translate using DeepL - no DB transaction open during this network call
-        String translatedText = autoTranslate(sourceText, sourceLang, targetLang);
-
-        return saveAutoTranslation(key, targetLang, translatedText, category);
+        return autoTranslate(sourceTranslation.get().getValue(), sourceLang, targetLang);
     }
 
     @Transactional
