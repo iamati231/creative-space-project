@@ -31,8 +31,9 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    // pages-migration checks data and API responses, not a viewport: running it on both projects would only repeat
-    // its writes to the shared stack (and double its entries in the totals).
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /pages-migration\.spec\.ts/ },
+    // pages-migration and url-safety-admin check data, API responses and the admin preview, not a viewport: running them on
+    // both projects would only repeat their writes (and logins, which are rate limited) on the shared stack, and double their
+    // entries in the totals.
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /(pages-migration|url-safety-admin)\.spec\.ts/ },
   ],
 });
