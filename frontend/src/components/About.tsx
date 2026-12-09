@@ -1,5 +1,6 @@
 import React from 'react';
 import { useContent } from '../context/ContentContext';
+import ResponsiveImage from './ResponsiveImage';
 
 const About: React.FC = () => {
   const content = useContent() as any;
@@ -31,7 +32,12 @@ const About: React.FC = () => {
           </div>
 
           <div className="about-image" data-aos="fade-left" data-aos-delay="200">
-            <img src={image?.src} alt={image?.alt} className="about-image-main" />
+            <ResponsiveImage
+              src={image?.src}
+              alt={image?.alt || heading || ''}
+              aspectRatio="3 / 2"
+              className="about-image-main"
+            />
             <div className="about-badge">{badge}</div>
           </div>
         </div>

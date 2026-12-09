@@ -7,6 +7,7 @@ import { AuthProvider } from './context/AuthContext';
 import './i18n'; // i18n initialisieren
 import AOS from 'aos';
 import 'aos/dist/aos.css';
+import { getAosConfig } from './utils/aosConfig';
 import Header from './components/Header';
 import Hero from './components/Hero';
 import About from './components/About';
@@ -111,12 +112,7 @@ function MainSite() {
 
 function App() {
   useEffect(() => {
-    AOS.init({
-      duration: 800,
-      offset: 100,
-      once: true,
-      easing: 'ease-out-cubic',
-    });
+    AOS.init(getAosConfig());
   }, []);
 
   return (

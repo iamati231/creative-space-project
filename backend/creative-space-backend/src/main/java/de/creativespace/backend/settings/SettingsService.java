@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -174,7 +175,14 @@ public class SettingsService {
                 }
             }
         }
-        
+
+        // 3. Unpublished posts never leave the server (the site only hid them in the browser)
+        String posts = result.get(UnpublishedPosts.POSTS_KEY);
+        if (posts != null) {
+            Set<Integer> hidden = UnpublishedPosts.hiddenIn(contentSettings.get(UnpublishedPosts.POSTS_KEY));
+            result.put(UnpublishedPosts.POSTS_KEY, UnpublishedPosts.redact(posts, hidden));
+        }
+
         return result;
     }
 }

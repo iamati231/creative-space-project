@@ -2,16 +2,26 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useContent } from '../context/ContentContext';
 import { slugify } from '../utils/slug';
+import ResponsiveImage from './ResponsiveImage';
+import SectionStatus from './SectionStatus';
 
 const Blog: React.FC = () => {
   const content = useContent() as any;
   const { sectionTitle, posts = [], readMoreLabel } = content.blog || {};
+  const { isLoading } = content;
 
   return (
     <section id="blog" className="blog">
       <div className="container">
         <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>
 
+        <SectionStatus
+          loading={Boolean(isLoading)}
+          empty={!isLoading && posts.length === 0}
+          emptyLabel="Noch keine Blogbeiträge veröffentlicht."
+        />
+
+        {!isLoading && posts.length > 0 && (
         <div className="blog-grid">
           {posts.map((post: any, index: number) => {
             const slug = slugify(post.title || `post-${index}`);
@@ -22,7 +32,7 @@ const Blog: React.FC = () => {
                 data-aos="fade-up"
                 data-aos-delay={index * 100}
               >
-                <img src={post.image} alt={post.title} />
+                <ResponsiveImage src={post.image} alt={post.title} aspectRatio="16 / 9" />
 
                 <div className="blog-content">
                   <div className="blog-meta">
@@ -38,6 +48,7 @@ const Blog: React.FC = () => {
             );
           })}
         </div>
+        )}
       </div>
     </section>
   );
