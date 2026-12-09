@@ -62,7 +62,11 @@ curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/admin/pages/migration/verif
     Abschnitte (#34), z. B. `delay` als Text statt als Zahl. Die Migration kopiert, was in den Einstellungen steht, und bricht deshalb
     nicht ab; `verify` nennt die Stelle (`home (Entwurf): /2/content/items/0/delay: …`, höchstens drei je Revision). Er **blockiert den
     Umstieg**: kein Umstieg mit Seiten, die der Editor und der Import nicht annehmen würden. Abhilfe: die Einstellung korrigieren (die
-    Schreibsperre dazu kurz aufheben) und erneut ausführen, oder die Seite im Editor korrigieren.
+    Schreibsperre dazu kurz aufheben) und erneut ausführen, oder die Seite im Editor korrigieren. Ein Entwurf, der das Schema verletzt,
+    lässt sich im Editor **nicht veröffentlichen**: `POST …/{id}/publish` antwortet `400` und nennt die Stelle, die Seite bleibt
+    unverändert (Version, Zeiger, Veröffentlichung); erst den Entwurf korrigieren und speichern (auch das prüft), dann veröffentlichen.
+    Das gilt für jede Seite, auch für eine Spiegelseite (`legacyRef`) und für Entwürfe, die vor dem Schema entstanden sind. Nur die
+    Migration selbst veröffentlicht ihre Kopien unverändert.
   - `SLUG_COLLISION` und `SLUG_TRUNCATED`: siehe „Slugs und Weiterleitungen“ unten.
 - `data.cutover` ist `false`, solange nicht umgestellt wurde.
 
@@ -134,6 +138,10 @@ Ein JSON-Dokument (`formatVersion: 1`) mit **allen** Seiten (Ids, Zeiger auf Ent
 Zeitstempel) und **allen** Revisionen (auch der Verlauf). Es wird aus einem einheitlichen Datenbank-Stand gelesen. Nicht enthalten:
 Settings, Übersetzungen, Medien. **Vor jedem Rollback ist der Export Pflicht**, denn Inhalte aus dem neuen CMS gibt es sonst nirgends.
 
+Ein Export ist erst eine Sicherung, wenn er sich einspielen lässt: der Import prüft **jede** Revision, auch den Verlauf (Abschnitt 4).
+Deshalb nach dem Export einmal in eine Wegwerf-Datenbank (Staging) importieren und **zusätzlich** den `pg_dump`-Auszug der
+Seiten-Tabellen ziehen (Abschnitt 5): er ist der Notfall-Weg, wenn der Import den Export ablehnt (Abschnitt 4, „Notfall“).
+
 ## 4. Import (Wiederherstellung)
 
 ```bash
@@ -176,6 +184,44 @@ der alte Stand unverändert. Er schreibt einen Audit-Eintrag `PAGES_IMPORT`.
   ```
 
   Danach mit `GET …/migration/verify` prüfen: `cutover` ist `true`.
+
+### Notfall: der Import lehnt einen Export ab, weil Revisionen das Schema verletzen
+
+Der Import wendet auf **jede** Revision des Exports dieselbe Schema-Prüfung an wie das Speichern, auch auf den Verlauf, und meldet die
+erste abgelehnte Revision: `422`, `revisions[7]: 'content' verletzt das Schema der Abschnitte: /2/content/items/0/delay: …` (`7` ist
+der Index im Array `revisions`, die Stelle ein JSON-Pointer in `content`, höchstens zehn Stellen). Das kann auch bei einem Export aus
+einem gesunden System passieren:
+
+- Die Migration übernimmt, was in den Settings steht, auch wenn es das Schema verletzt (`SCHEMA_VIOLATION`). Das ist Absicht: die
+  Kopie bleibt vollständig, und der Umstieg bleibt gesperrt, bis es behoben ist.
+- Korrigiert ein Redakteur die Seite, entsteht eine **neue** Revision; die alte, schemawidrige bleibt im Verlauf und steht im Export.
+  `verify` prüft nur die aktuellen Revisionen (Entwurf und Veröffentlichung) der Spiegelseiten, **nicht den Verlauf**: es kann sauber
+  sein, während der Export nicht importierbar ist.
+- Dasselbe gilt für Revisionen, die vor dem Schema entstanden sind.
+
+Wege, in dieser Reihenfolge:
+
+1. **Den Auszug der Seiten-Tabellen einspielen** (Abschnitt 5). Er enthält Seiten und alle Revisionen unverändert und geht am Import
+   vorbei, also auch an dessen Schema-Prüfung; er braucht keine laufende Anwendung. Danach `GET …/migration/verify`: Verletzungen der
+   aktuellen Revisionen stehen wieder als `SCHEMA_VIOLATION` im Bericht und blockieren weiter den Umstieg; nichts wurde stillschweigend
+   verändert. Voraussetzung: der Auszug wurde zusammen mit dem Export gezogen (Abschnitt 3).
+2. **Das Dokument korrigieren und regulär importieren.** Die Meldung nennt Revision und Stelle: den Wert in der JSON-Datei durch einen
+   gültigen ersetzen und erneut importieren, bis keine Revision mehr abgelehnt wird (jede Antwort nennt nur die erste). Beispiel für
+   `revisions[7]`, Stelle `/2/content/items/0/delay`:
+
+   ```bash
+   jq '.revisions[7].content[2].content.items[0].delay = 0' pages-export.json > pages-export-fixed.json
+   ```
+
+   Das ändert den Inhalt dieser Revision im Verlauf (der abgelehnte Wert geht verloren): im Ticket festhalten, welche Revision und
+   welcher Wert. Der Import bleibt, was er ist; er prüft die korrigierte Datei wie jede andere.
+3. **Nur vor dem Umstieg und nur für Spiegelseiten:** Sind ausschließlich Spiegelseiten betroffen und gibt es keine Änderungen, die man
+   behalten will, braucht es den Import nicht. Die Settings sind noch die Wahrheit; `POST …/migration/run?force=true&discardEdits=true`
+   baut die Kopie neu auf (Abschnitt 1).
+
+Es gibt **bewusst keinen** Schalter, Parameter oder keine Einstellung, die die Schema-Prüfung des Imports abschwächt oder umgeht (auch
+`mode=REPLACE` nicht). Ein Import, der annimmt, was der Editor ablehnen würde, gäbe die Garantie des Schemas gerade an der Stelle auf,
+an der sie sonst ohne Ausnahme gilt; der Notfall ist mit dem Auszug (Weg 1) abgedeckt, ohne die Prüfung anzutasten.
 
 ## 5. Alternative: `pg_dump` nur der Seiten-Tabellen
 
@@ -225,6 +271,8 @@ Die Wiederherstellung ist automatisiert gegen PostgreSQL getestet (Export → L�
       (danach die Schreibsperre wieder auf `false`).
 - [ ] Export gezogen, Staging-Seiten-Tabellen mit `mode=REPLACE` aus dem Export wiederhergestellt, `verify` und die öffentliche Seite
       (Startseite, ein Beitrag, die Blog-Übersicht) unverändert.
+- [ ] Der Export lässt sich in eine Wegwerf-Datenbank importieren, und der Notfall-Weg ist geübt: Auszug der Seiten-Tabellen
+      (Abschnitt 5) eingespielt, `verify` danach unverändert.
 - [ ] Rollback einmal durchgespielt (Abschnitt 6) und die Website danach geprüft.
 - [ ] Der öffentliche Quelltext enthält keine Texte unveröffentlichter Beiträge (`/api/public/content`,
       `/api/public/translations/{lang}`).

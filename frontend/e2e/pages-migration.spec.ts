@@ -214,7 +214,7 @@ test.describe('Settings-to-Pages migration (#33)', () => {
   });
 
   test('every page write refuses a section the schema does not accept, names the place, and changes nothing', async () => {
-    // A section of a type that does not exist: create, save and import are refused alike (restore is covered by the backend tests).
+    // A section of a type that does not exist: create, save and import are refused alike (restore and publish are covered by the backend tests, where a draft that predates the schema can be set up).
     const unknownType = [{ id: 'e2e-bad', type: 'carousel', variant: 'default', visible: true, anchor: 'e2e-bad', content: {} }];
     const listBefore = await (await api.get('/api/admin/pages', { headers: auth })).text();
     const exportBefore = await (await api.get('/api/admin/pages/export', { headers: auth })).text();
