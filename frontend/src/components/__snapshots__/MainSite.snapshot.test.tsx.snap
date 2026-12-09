@@ -1,0 +1,440 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`a block switched off by its feature flag still takes its place in the alternation 1`] = `
+<div>
+  <header
+    data-testid="header"
+  />
+  <section
+    data-content="{\\"title\\":\\"Hallo\\"}"
+    data-type="hero"
+    data-variant="default"
+    id="hero"
+  />
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Über uns\\"}"
+      data-type="about"
+      data-variant="default"
+      id="about"
+    />
+  </div>
+  <div
+    data-section-parity="odd"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Leistungen\\",\\"items\\":[]}"
+      data-loading="false"
+      data-type="services"
+      data-variant="default"
+      id="services"
+    />
+  </div>
+  <div
+    data-section-parity="odd"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Blog\\",\\"posts\\":[]}"
+      data-type="blog"
+      data-variant="default"
+      id="blog"
+    />
+  </div>
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Kontakt\\"}"
+      data-type="contact"
+      data-variant="default"
+      id="contact"
+    />
+  </div>
+  <footer
+    data-testid="footer"
+  />
+</div>
+`;
+
+exports[`a custom order with custom sections and a disabled block 1`] = `
+<div>
+  <header
+    data-testid="header"
+  />
+  <section
+    data-content="{\\"title\\":\\"Hallo\\"}"
+    data-type="hero"
+    data-variant="default"
+    id="hero"
+  />
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Über uns\\"}"
+      data-type="about"
+      data-variant="default"
+      id="about"
+    />
+  </div>
+  <div
+    data-section-parity="odd"
+  >
+    <section
+      data-content="{\\"id\\":\\"team\\",\\"title\\":\\"Team\\",\\"template\\":\\"text\\",\\"text\\":\\"Ein Text\\"}"
+      data-type="custom"
+      data-variant="text"
+      id="team"
+    />
+  </div>
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"id\\":\\"karten\\",\\"title\\":\\"Karten\\",\\"template\\":\\"cards\\",\\"cards\\":[{\\"title\\":\\"A\\",\\"text\\":\\"a\\"}]}"
+      data-type="custom"
+      data-variant="cards"
+      id="karten"
+    />
+  </div>
+  <div
+    data-section-parity="odd"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Portfolio\\",\\"slides\\":[]}"
+      data-loading="false"
+      data-type="portfolio"
+      data-variant="default"
+      id="portfolio"
+    />
+  </div>
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Blog\\",\\"posts\\":[]}"
+      data-type="blog"
+      data-variant="default"
+      id="blog"
+    />
+  </div>
+  <div
+    data-section-parity="odd"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Kontakt\\"}"
+      data-type="contact"
+      data-variant="default"
+      id="contact"
+    />
+  </div>
+  <footer
+    data-testid="footer"
+  />
+</div>
+`;
+
+exports[`an empty block order falls back to the default order 1`] = `
+<div>
+  <header
+    data-testid="header"
+  />
+  <section
+    data-content="{\\"title\\":\\"Hallo\\"}"
+    data-type="hero"
+    data-variant="default"
+    id="hero"
+  />
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Über uns\\"}"
+      data-type="about"
+      data-variant="default"
+      id="about"
+    />
+  </div>
+  <div
+    data-section-parity="odd"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Leistungen\\",\\"items\\":[]}"
+      data-loading="false"
+      data-type="services"
+      data-variant="default"
+      id="services"
+    />
+  </div>
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Portfolio\\",\\"slides\\":[]}"
+      data-loading="false"
+      data-type="portfolio"
+      data-variant="default"
+      id="portfolio"
+    />
+  </div>
+  <div
+    data-section-parity="odd"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Blog\\",\\"posts\\":[]}"
+      data-type="blog"
+      data-variant="default"
+      id="blog"
+    />
+  </div>
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Kontakt\\"}"
+      data-type="contact"
+      data-variant="default"
+      id="contact"
+    />
+  </div>
+  <footer
+    data-testid="footer"
+  />
+</div>
+`;
+
+exports[`both feature flags off 1`] = `
+<div>
+  <header
+    data-testid="header"
+  />
+  <section
+    data-content="{\\"title\\":\\"Hallo\\"}"
+    data-type="hero"
+    data-variant="default"
+    id="hero"
+  />
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Über uns\\"}"
+      data-type="about"
+      data-variant="default"
+      id="about"
+    />
+  </div>
+  <div
+    data-section-parity="odd"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Leistungen\\",\\"items\\":[]}"
+      data-loading="false"
+      data-type="services"
+      data-variant="default"
+      id="services"
+    />
+  </div>
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Kontakt\\"}"
+      data-type="contact"
+      data-variant="default"
+      id="contact"
+    />
+  </div>
+  <footer
+    data-testid="footer"
+  />
+</div>
+`;
+
+exports[`the default order with everything on 1`] = `
+<div>
+  <header
+    data-testid="header"
+  />
+  <section
+    data-content="{\\"title\\":\\"Hallo\\"}"
+    data-type="hero"
+    data-variant="default"
+    id="hero"
+  />
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Über uns\\"}"
+      data-type="about"
+      data-variant="default"
+      id="about"
+    />
+  </div>
+  <div
+    data-section-parity="odd"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Leistungen\\",\\"items\\":[]}"
+      data-loading="false"
+      data-type="services"
+      data-variant="default"
+      id="services"
+    />
+  </div>
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Portfolio\\",\\"slides\\":[]}"
+      data-loading="false"
+      data-type="portfolio"
+      data-variant="default"
+      id="portfolio"
+    />
+  </div>
+  <div
+    data-section-parity="odd"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Blog\\",\\"posts\\":[]}"
+      data-type="blog"
+      data-variant="default"
+      id="blog"
+    />
+  </div>
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Kontakt\\"}"
+      data-type="contact"
+      data-variant="default"
+      id="contact"
+    />
+  </div>
+  <footer
+    data-testid="footer"
+  />
+</div>
+`;
+
+exports[`the hero in the middle neither wraps nor counts 1`] = `
+<div>
+  <header
+    data-testid="header"
+  />
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Über uns\\"}"
+      data-type="about"
+      data-variant="default"
+      id="about"
+    />
+  </div>
+  <section
+    data-content="{\\"title\\":\\"Hallo\\"}"
+    data-type="hero"
+    data-variant="default"
+    id="hero"
+  />
+  <div
+    data-section-parity="odd"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Leistungen\\",\\"items\\":[]}"
+      data-loading="false"
+      data-type="services"
+      data-variant="default"
+      id="services"
+    />
+  </div>
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Kontakt\\"}"
+      data-type="contact"
+      data-variant="default"
+      id="contact"
+    />
+  </div>
+  <footer
+    data-testid="footer"
+  />
+</div>
+`;
+
+exports[`while the content loads 1`] = `
+<div>
+  <header
+    data-testid="header"
+  />
+  <section
+    data-content="{\\"title\\":\\"Hallo\\"}"
+    data-type="hero"
+    data-variant="default"
+    id="hero"
+  />
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Über uns\\"}"
+      data-type="about"
+      data-variant="default"
+      id="about"
+    />
+  </div>
+  <div
+    data-section-parity="odd"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Leistungen\\",\\"items\\":[]}"
+      data-loading="true"
+      data-type="services"
+      data-variant="default"
+      id="services"
+    />
+  </div>
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Portfolio\\",\\"slides\\":[]}"
+      data-loading="true"
+      data-type="portfolio"
+      data-variant="default"
+      id="portfolio"
+    />
+  </div>
+  <div
+    data-section-parity="odd"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Blog\\",\\"posts\\":[]}"
+      data-type="blog"
+      data-variant="default"
+      id="blog"
+    />
+  </div>
+  <div
+    data-section-parity="even"
+  >
+    <section
+      data-content="{\\"sectionTitle\\":\\"Kontakt\\"}"
+      data-type="contact"
+      data-variant="default"
+      id="contact"
+    />
+  </div>
+  <footer
+    data-testid="footer"
+  />
+</div>
+`;
