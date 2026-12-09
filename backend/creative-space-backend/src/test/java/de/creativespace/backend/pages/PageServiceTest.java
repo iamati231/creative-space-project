@@ -26,13 +26,8 @@ import tools.jackson.databind.node.ObjectNode;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 
+import static de.creativespace.backend.pages.PageTestConcurrency.runConcurrently;
 import static de.creativespace.backend.pages.PageTestJson.assertJsonEquals;
 import static de.creativespace.backend.pages.PageTestJson.json;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -973,30 +968,6 @@ class PageServiceTest extends AbstractIntegrationTest {
             return "ok";
         } catch (PageConflictException e) {
             return e;
-        }
-    }
-
-    /** Releases both tasks at the same instant so their transactions genuinely overlap. */
-    private static List<Object> runConcurrently(Callable<Object> first, Callable<Object> second) throws Exception {
-        CountDownLatch ready = new CountDownLatch(2);
-        CountDownLatch go = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        try {
-            Future<Object> a = executor.submit(() -> {
-                ready.countDown();
-                go.await();
-                return first.call();
-            });
-            Future<Object> b = executor.submit(() -> {
-                ready.countDown();
-                go.await();
-                return second.call();
-            });
-            assertTrue(ready.await(5, TimeUnit.SECONDS), "both tasks must reach the starting line");
-            go.countDown();
-            return List.of(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS));
-        } finally {
-            executor.shutdownNow();
         }
     }
 

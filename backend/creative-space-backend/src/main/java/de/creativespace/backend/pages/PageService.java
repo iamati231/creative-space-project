@@ -6,6 +6,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -23,7 +24,8 @@ import java.util.stream.Stream;
  * Draft/publish workflow for pages (Issue #32). The state is carried entirely by the page's two
  * revision pointers (see V11__pages_and_revisions.sql); every operation checks the caller's
  * {@code expectedVersion} against the page's optimistic-lock version, so a stale client gets a
- * 409 with the complete current state instead of silently overwriting someone else's change.
+ * 409 with the complete current state instead of silently overwriting someone else's change. A write
+ * locks the page row first, so two writes to one page queue up rather than interleave.
  *
  * <p>Published revisions are immutable: saving a draft over a clean page creates a new revision,
  * saving it over an existing orphan draft edits that draft in place. Every admin operation writes
@@ -220,7 +222,11 @@ public class PageService {
         return all.stream().map(p -> summary(p, byId)).toList();
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * A read takes no row lock, so a write can commit between its two reads (the page, then the
+     * revisions it points at); REPEATABLE READ makes both see the same moment instead.
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageView get(Long pageId) {
         return view(find(pageId));
     }
@@ -256,17 +262,26 @@ public class PageService {
     }
 
     private Page find(Long pageId) {
-        return pages.findById(pageId)
-                .orElseThrow(() -> new PageNotFoundException("Seite " + pageId + " nicht gefunden"));
+        return pages.findById(pageId).orElseThrow(() -> notFound(pageId));
     }
 
+    /**
+     * The page for a write, row-locked until the transaction ends. Every write reads the page, then
+     * the revisions it points at, then rewrites both: without the lock a concurrent write can commit
+     * in between and the second read finds the revision the first one just deleted (a 500 instead of
+     * the 409 the version check gives). With it, the second write waits and then sees the new version.
+     */
     private Page load(Long pageId, long expectedVersion) {
-        Page page = find(pageId);
+        Page page = pages.findByIdForUpdate(pageId).orElseThrow(() -> notFound(pageId));
         if (!Long.valueOf(expectedVersion).equals(page.getVersion())) {
             throw conflict("Die Seite wurde zwischenzeitlich geändert (erwartete Version " + expectedVersion
                     + ", aktuell " + page.getVersion() + ").", page);
         }
         return page;
+    }
+
+    private static PageNotFoundException notFound(Long pageId) {
+        return new PageNotFoundException("Seite " + pageId + " nicht gefunden");
     }
 
     private PageConflictException conflict(String message, Page page) {

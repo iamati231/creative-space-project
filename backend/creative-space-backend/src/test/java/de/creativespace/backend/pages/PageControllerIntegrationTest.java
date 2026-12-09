@@ -22,13 +22,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 
+import static de.creativespace.backend.pages.PageTestConcurrency.runConcurrently;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -604,29 +599,5 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
 
     private int pageCount() {
         return jdbc.queryForObject("SELECT COUNT(*) FROM pages", Integer.class);
-    }
-
-    /** Releases both tasks at the same instant so their transactions genuinely overlap. */
-    private static List<MvcResult> runConcurrently(Callable<MvcResult> first, Callable<MvcResult> second) throws Exception {
-        CountDownLatch ready = new CountDownLatch(2);
-        CountDownLatch go = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        try {
-            Future<MvcResult> a = executor.submit(() -> {
-                ready.countDown();
-                go.await();
-                return first.call();
-            });
-            Future<MvcResult> b = executor.submit(() -> {
-                ready.countDown();
-                go.await();
-                return second.call();
-            });
-            assertTrue(ready.await(5, TimeUnit.SECONDS), "both tasks must reach the starting line");
-            go.countDown();
-            return List.of(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS));
-        } finally {
-            executor.shutdownNow();
-        }
     }
 }
