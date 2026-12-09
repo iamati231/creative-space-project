@@ -1,6 +1,7 @@
 package de.creativespace.backend.config;
 
 import com.github.benmanes.caffeine.cache.Ticker;
+import io.github.bucket4j.TimeMeter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -296,6 +297,26 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void blockedRequest_partialWindowElapsed_returnsRemainingRetryAfterNotFullWindow() throws Exception {
+        FakeTimeMeter bucketClock = new FakeTimeMeter();
+        RateLimitFilter filter = new RateLimitFilter(propertiesWith(30, 3, 5), Ticker.systemTicker(), 50_000, bucketClock);
+        String ip = "10.0.1.10";
+
+        exhaust(filter, "/api/contact", ip, 3);
+        bucketClock.advance(Duration.ofSeconds(25)); // 25s into the fixed 60s window, not freshly created
+
+        HttpServletRequest blocked = requestFor("/api/contact", ip);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        when(response.getWriter()).thenReturn(new PrintWriter(new StringWriter()));
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilterInternal(blocked, response, chain);
+
+        verify(chain, never()).doFilter(blocked, response);
+        verify(response).setHeader("Retry-After", "35");
+    }
+
+    @Test
     void nonRateLimitedPath_alwaysPassesThrough() throws Exception {
         RateLimitFilter filter = new RateLimitFilter(propertiesWith(1, 1, 1));
 
@@ -445,6 +466,25 @@ class RateLimitFilterTest {
         @Override
         public long read() {
             return nanos.get();
+        }
+
+        void advance(Duration duration) {
+            nanos.addAndGet(duration.toNanos());
+        }
+    }
+
+    /** A manually-advanced bucket4j clock - separate from FakeTicker, see bucketTimeMeter field. */
+    private static final class FakeTimeMeter implements TimeMeter {
+        private final AtomicLong nanos = new AtomicLong();
+
+        @Override
+        public long currentTimeNanos() {
+            return nanos.get();
+        }
+
+        @Override
+        public boolean isWallClockBased() {
+            return false;
         }
 
         void advance(Duration duration) {

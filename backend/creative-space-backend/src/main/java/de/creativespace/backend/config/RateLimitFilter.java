@@ -9,6 +9,7 @@ import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.ConsumptionProbe;
 import io.github.bucket4j.Refill;
+import io.github.bucket4j.TimeMeter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -72,10 +73,15 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final ObjectMapper objectMapper = new ObjectMapper();
     private final MessageSource messageSource;
     private final LocaleResolver localeResolver;
+    // Drives bucket4j's own refill timing. Deliberately a separate clock from the Caffeine
+    // `ticker` above (not reused) - the cache-expiry tests below depend on bucket4j staying on
+    // the real clock while only the Caffeine cache's clock is faked; sharing one clock between
+    // both would make a fast-forwarded cache-eviction test also fast-forward bucket refills.
+    private final TimeMeter bucketTimeMeter;
 
     @Autowired
     public RateLimitFilter(AppProperties appProperties, MessageSource messageSource, LocaleResolver localeResolver) {
-        this(appProperties, messageSource, localeResolver, Ticker.systemTicker(), DEFAULT_MAX_CACHE_ENTRIES);
+        this(appProperties, messageSource, localeResolver, Ticker.systemTicker(), DEFAULT_MAX_CACHE_ENTRIES, TimeMeter.SYSTEM_NANOTIME);
     }
 
     // Test-only convenience: resolves messages/locale the same way the real I18nConfig beans do
@@ -88,13 +94,20 @@ public class RateLimitFilter extends OncePerRequestFilter {
     // Package-private: lets tests inject a virtual clock and a small cache bound to make
     // expiry/eviction deterministic and fast, without changing production behavior or defaults.
     RateLimitFilter(AppProperties appProperties, Ticker ticker, long maxCacheEntries) {
-        this(appProperties, I18nConfig.buildMessageSource(), I18nConfig.buildLocaleResolver(), ticker, maxCacheEntries);
+        this(appProperties, ticker, maxCacheEntries, TimeMeter.SYSTEM_NANOTIME);
+    }
+
+    // Test-only: additionally lets a test drive bucket4j's refill clock (see bucketTimeMeter
+    // field) to assert Retry-After partway through a rate-limit window, without real sleeps.
+    RateLimitFilter(AppProperties appProperties, Ticker ticker, long maxCacheEntries, TimeMeter bucketTimeMeter) {
+        this(appProperties, I18nConfig.buildMessageSource(), I18nConfig.buildLocaleResolver(), ticker, maxCacheEntries, bucketTimeMeter);
     }
 
     private RateLimitFilter(AppProperties appProperties, MessageSource messageSource, LocaleResolver localeResolver,
-                             Ticker ticker, long maxCacheEntries) {
+                             Ticker ticker, long maxCacheEntries, TimeMeter bucketTimeMeter) {
         this.messageSource = messageSource;
         this.localeResolver = localeResolver;
+        this.bucketTimeMeter = bucketTimeMeter;
         this.limits = appProperties.getRateLimit();
         requirePositive(limits.getPublicPerMinute(), "app.rate-limit.public-per-minute");
         requirePositive(limits.getContactPerMinute(), "app.rate-limit.contact-per-minute");
@@ -360,6 +373,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
         return Bucket.builder()
                 .addLimit(limit)
+                .withCustomTimePrecision(bucketTimeMeter)
                 .build();
     }
 
