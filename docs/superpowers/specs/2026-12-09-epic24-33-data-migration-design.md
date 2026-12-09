@@ -146,10 +146,14 @@ mapper cannot do that).
 
 ## 7. Cutover safety
 
-- **Write lock** (`system.pages.legacyWriteLock = true`, flipped through the existing settings API): `SettingsController`
-  (`PUT {key}`, `bulk`, `draft`, `publish`) and `TranslationController` (`POST`, `DELETE`, `auto-translate`) answer **423** for keys
-  with the prefix `content.` or `seo.`. This is what makes "BlogManager no longer writes legacy settings after the cutover" a
-  server-side fact, not a UI one. Seeders and other prefixes are unaffected. 24.3.1 sets the lock together with `cutover`.
+- **Write lock** (`system.pages.legacyWriteLock = true`, flipped through the existing settings API; the first migration run seeds
+  the row as `false`, category `MIGRATION`, so an operator finds it): `SettingsController` (`PUT {key}`, `bulk`, `draft`, `publish`)
+  and `TranslationController` (`POST`, `DELETE`, `auto-translate`) answer **423** (`LegacyWriteLock`) for keys with the prefix
+  `content.` or `seo.` (case-sensitive, like the keys). A `bulk` with one such key is refused as a whole. This is what makes
+  "BlogManager no longer writes legacy settings after the cutover" a server-side fact, not a UI one. Seeders (they use the services)
+  and other keys, including the lock row itself (the way back), are unaffected. Translation rows keyed by a leaf path without the
+  `content.` prefix are not locked: the site never reads them (only `/api/public/content?lang=` for a non-`de` language does, and
+  the frontend always asks for `de`). 24.3.1 sets the lock together with `cutover`.
 - **Final sync under the lock:** lock → `POST /api/admin/pages/migration/run` (the rebuild above) → `verify` shows 0 deviations →
   24.3.1 switches the frontend.
 - **Export / import:** `GET /api/admin/pages/export` returns one JSON document (`formatVersion`, all pages with ids, pointers,

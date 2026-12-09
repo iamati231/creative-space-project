@@ -1,6 +1,7 @@
 package de.creativespace.backend.translations;
 
 import de.creativespace.backend.common.ApiResponse;
+import de.creativespace.backend.settings.LegacyWriteLock;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -11,9 +12,11 @@ import java.util.Map;
 public class TranslationController {
 
     private final TranslationService translationService;
+    private final LegacyWriteLock legacyWriteLock;
 
-    public TranslationController(TranslationService translationService) {
+    public TranslationController(TranslationService translationService, LegacyWriteLock legacyWriteLock) {
         this.translationService = translationService;
+        this.legacyWriteLock = legacyWriteLock;
     }
 
     // ── Public Endpoints ─────────────────────────────────────────────────────
@@ -62,7 +65,10 @@ public class TranslationController {
     @PostMapping("/api/admin/translations")
     public ResponseEntity<ApiResponse<Translation>> createOrUpdateTranslation(
             @RequestBody TranslationRequest request) {
-        
+        if (legacyWriteLock.blocks(request.getKey())) {
+            return legacyWriteLock.refusal();
+        }
+
         Translation translation = translationService.createOrUpdateTranslation(
                 request.getKey(),
                 request.getLangCode(),
@@ -80,7 +86,10 @@ public class TranslationController {
     public ResponseEntity<ApiResponse<Void>> deleteTranslation(
             @PathVariable String key,
             @PathVariable String langCode) {
-        
+        if (legacyWriteLock.blocks(key)) {
+            return legacyWriteLock.refusal();
+        }
+
         translationService.deleteTranslation(key, langCode);
         return ResponseEntity.ok(ApiResponse.ok("Übersetzung gelöscht", null));
     }
@@ -91,6 +100,9 @@ public class TranslationController {
     @PostMapping("/api/admin/translations/auto-translate")
     public ResponseEntity<ApiResponse<Translation>> autoTranslate(
             @RequestBody AutoTranslateRequest request) {
+        if (legacyWriteLock.blocks(request.getKey())) {
+            return legacyWriteLock.refusal();
+        }
 
         Translation translation = translationService.autoTranslateAndSave(
                 request.getKey(),
