@@ -959,6 +959,57 @@ class PageServiceTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void publish_refusesADraftThatTheSchemaDoesNotAccept_andChangesNothing() {
+        PageView created = create("about");
+        // a draft written before the schema existed, or when it was looser
+        jdbc.update("UPDATE page_revisions SET content = '[{\"id\":\"legacy\",\"type\":\"carousel\"}]'::jsonb WHERE id = ?",
+                created.draftRevisionId());
+        PageView before = pageService.get(created.id());
+
+        PageValidationException refused = assertThrows(PageValidationException.class,
+                () -> pageService.publish(created.id(), created.version()));
+
+        assertTrue(refused.getMessage().contains("/0/type"), refused.getMessage());
+        PageView after = pageService.get(created.id());
+        assertEquals(before, after, "version, state, pointers and the draft are as they were");
+        assertEquals(PageState.DRAFT, after.state());
+        assertNull(after.publishedRevisionId());
+        assertNull(after.activeSlug());
+        assertNull(after.publishedAt());
+        assertEquals(1, revisionCount(created.id()));
+        assertThrows(PageNotFoundException.class, () -> pageService.getPublicPage("about"), "nothing is served");
+    }
+
+    @Test
+    void publish_ofADraftTheSchemaRefuses_leavesThePublishedRevisionServed() {
+        PageView v1 = publish(create("about"));
+        PageView d2 = pageService.saveDraft(v1.id(), v1.version(), titled("about", "Second"));
+        jdbc.update("UPDATE page_revisions SET content = '[{\"id\":\"legacy\",\"type\":\"carousel\"}]'::jsonb WHERE id = ?",
+                d2.draftRevisionId());
+        PageView before = pageService.get(d2.id());
+
+        assertThrows(PageValidationException.class, () -> pageService.publish(d2.id(), d2.version()));
+
+        assertEquals(before, pageService.get(d2.id()));
+        assertEquals(PageState.PUBLISHED_WITH_DRAFT, pageService.get(d2.id()).state());
+        assertEquals(v1.publishedRevisionId(), pageService.get(d2.id()).publishedRevisionId());
+        assertEquals("Title about", pageService.getPublicPage("about").title(), "the site keeps serving what it served");
+    }
+
+    @Test
+    void publish_stillPublishesADraftTheSchemaAccepts_evenWhenOtherRevisionsOfThePageDoNot() {
+        PageView v1 = publish(create("about"));
+        jdbc.update("UPDATE page_revisions SET content = '[{\"id\":\"legacy\",\"type\":\"carousel\"}]'::jsonb WHERE id = ?",
+                v1.publishedRevisionId());
+        PageView d2 = pageService.saveDraft(v1.id(), v1.version(), titled("about", "Second"));
+
+        PageView published = pageService.publish(d2.id(), d2.version());
+
+        assertEquals(PageState.PUBLISHED, published.state());
+        assertEquals("Second", pageService.getPublicPage("about").title());
+    }
+
+    @Test
     void restore_refusesARevisionThatTheSchemaNoLongerAccepts_namingWhy_andChangesNothing() {
         PageView v1 = publish(pageService.createPage(new PageDraft("about", "v1", false, PageTestJson.sections("old"), null)));
         PageView d2 = pageService.saveDraft(v1.id(), v1.version(), new PageDraft("about", "v2", false, PageTestJson.sections("new"), null));

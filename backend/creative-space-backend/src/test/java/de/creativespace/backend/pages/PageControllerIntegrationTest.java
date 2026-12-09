@@ -458,6 +458,26 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void publishOfADraftTheSchemaRefuses_returns400_namingWhere_andChangesNothing() throws Exception {
+        JsonNode page = create("about", "About", PageTestJson.sections("keep").toString());
+        // a draft written before the schema existed, or when it was looser
+        jdbc.update("UPDATE page_revisions SET content = '[{\"id\":\"legacy\",\"type\":\"carousel\"}]'::jsonb WHERE id = ?",
+                page.path("draftRevisionId").asLong());
+
+        JsonNode refused = adminPost(page, "publish", 400);
+
+        assertFalse(refused.path("success").asBoolean(), refused.toString());
+        assertTrue(refused.path("message").asText().contains("/0/type"), refused.toString());
+        assertNoInternals(refused.toString(), "publish");
+        JsonNode unchanged = send(admin(get(ADMIN_PAGES + "/" + id(page))), 200).path("data");
+        assertEquals(page.path("version").asLong(), unchanged.path("version").asLong());
+        assertEquals("DRAFT", unchanged.path("state").asText());
+        assertTrue(unchanged.path("publishedRevisionId").isNull(), unchanged.toString());
+        assertTrue(unchanged.path("activeSlug").isNull(), unchanged.toString());
+        send(get("/api/pages/about"), 404);
+    }
+
+    @Test
     void versionOnlyEndpoints_answerAnUnreadableBodyWithAControlledMessage() throws Exception {
         JsonNode page = create("about", "About", "[]");
         String publish = ADMIN_PAGES + "/" + id(page) + "/publish";

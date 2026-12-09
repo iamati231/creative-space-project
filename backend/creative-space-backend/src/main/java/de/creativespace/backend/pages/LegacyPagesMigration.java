@@ -315,7 +315,7 @@ public class LegacyPagesMigration implements CutoverGate {
         try {
             PageView created = pageService.createPage(mapped.draft(), mapped.legacyRef());
             if (mapped.published()) {
-                pageService.publish(created.id(), created.version());
+                pageService.publishMigratedCopy(created.id(), created.version());
             }
         } catch (PageValidationException | PageConflictException e) {
             throw new MigrationFailedException("Die Seite '" + mapped.legacyRef() + "' (Slug '" + mapped.draft().slug()

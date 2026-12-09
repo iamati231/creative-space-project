@@ -11,6 +11,7 @@ import de.creativespace.backend.pages.LegacyPagesMigration.VerifyResult;
 import de.creativespace.backend.pages.PageService.PageDraft;
 import de.creativespace.backend.pages.PageService.PageNotFoundException;
 import de.creativespace.backend.pages.PageService.PageState;
+import de.creativespace.backend.pages.PageService.PageValidationException;
 import de.creativespace.backend.pages.PageService.PageView;
 import de.creativespace.backend.pages.PageService.PublicPageView;
 import de.creativespace.backend.pages.PageService.RevisionView;
@@ -392,6 +393,23 @@ class LegacyPagesMigrationTest extends AbstractLegacyMigrationTest {
         assertEquals(1, violations.size(), violations.toString());
         assertTrue(violations.get(0).subject().startsWith("blog-post:"), violations.get(0).subject());
         assertTrue(violations.get(0).message().contains("/content/date: "), violations.get(0).message());
+    }
+
+    @Test
+    void aMirrorDraftThatBreaksTheSchema_isRefusedByTheRegularPublish_onlyTheMigrationsOwnPublishIsExempt() {
+        set("content.blog.posts", postsPlus("{\"title\":\"Schemafehler\",\"published\":false,\"date\":20260306}"));   // a number where a date text belongs
+        // the migration publishes what the site shows and carries every violation as it is ...
+        assertTrue(migration.run(false).published() > 0);
+        long id = jdbc.queryForObject("SELECT p.id FROM pages p JOIN page_revisions r ON r.id = p.draft_revision_id "
+                + "WHERE p.legacy_ref LIKE 'blog-post:%' AND r.title = 'Schemafehler'", Long.class);
+        PageView before = pageService.get(id);
+        assertEquals(PageState.DRAFT, before.state());
+
+        // ... the editor's path does not: a legacy_ref is no exemption
+        PageValidationException refused = assertThrows(PageValidationException.class, () -> pageService.publish(id, before.version()));
+
+        assertTrue(refused.getMessage().contains("/content/date"), refused.getMessage());
+        assertEquals(before, pageService.get(id));
     }
 
     @Test

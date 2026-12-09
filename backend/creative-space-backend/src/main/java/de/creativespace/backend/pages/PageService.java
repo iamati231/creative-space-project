@@ -162,14 +162,37 @@ public class PageService {
         return view(page);
     }
 
+    /**
+     * Publishing is a write like any other: the draft is checked against the section schema (#34) first, so a draft that
+     * predates the schema, or was written when it was looser, is refused with the reason (400) and the page stays as it
+     * was. Only the Settings migration publishes without the check, see {@link #publishMigratedCopy}.
+     */
     @Transactional
     public PageView publish(Long pageId, long expectedVersion) {
+        return publish(pageId, expectedVersion, true);
+    }
+
+    /**
+     * The Settings migration's own publish of the copy it has just made (#33). The copy carries what the Settings hold,
+     * whatever the section schema thinks of it (see {@link #createPage(PageDraft, String)}): {@code verify} reports it and
+     * the cutover gate holds back until it is fixed. Nothing else calls this; an editor's publish always checks, and a
+     * {@code legacy_ref} on the page is no exemption.
+     */
+    @Transactional
+    PageView publishMigratedCopy(Long pageId, long expectedVersion) {
+        return publish(pageId, expectedVersion, false);
+    }
+
+    private PageView publish(Long pageId, long expectedVersion, boolean checkSchema) {
         Page page = load(pageId, expectedVersion);
         Long draftId = page.getDraftRevisionId();
         if (draftId == null || draftId.equals(page.getPublishedRevisionId())) {
             throw conflict("Es gibt keinen unveröffentlichten Entwurf, der veröffentlicht werden könnte.", page);
         }
         PageRevision draft = revisionOf(page, draftId);
+        if (checkSchema) {
+            SECTIONS.check(draft.getContent());
+        }
         if (pages.existsOtherWithActiveSlug(draft.getSlug(), page.getId())) {
             throw conflict("Der Slug '" + draft.getSlug() + "' wird bereits von einer anderen veröffentlichten Seite verwendet.", page);
         }
