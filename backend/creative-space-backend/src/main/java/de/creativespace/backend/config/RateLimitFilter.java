@@ -179,7 +179,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private boolean shouldRateLimit(String path) {
         return path.startsWith("/api/contact") ||
                path.startsWith("/api/auth/login") ||
-               path.startsWith("/api/public");
+               path.startsWith("/api/public") ||
+               path.startsWith("/api/pages/");
     }
 
     private String getClientKey(HttpServletRequest request, String path) {
