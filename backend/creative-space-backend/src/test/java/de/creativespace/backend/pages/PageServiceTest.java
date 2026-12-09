@@ -946,6 +946,19 @@ class PageServiceTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void restore_bringsBackUnknownContentFieldsExactlyAsTheyWereStored() {
+        JsonNode withExtras = json("[" + sectionOf("h", "hero", "default", "{\"title\":\"T\",\"mystery\":{\"deep\":[1,{\"x\":null}]},"
+                + "\"buttons\":{\"primary\":{\"label\":\"A\",\"rel\":\"nofollow\"},\"tertiary\":{\"label\":\"C\"}}}") + "]");
+        PageView v1 = publish(pageService.createPage(new PageDraft("about", "v1", false, withExtras, null)));
+        PageView d2 = pageService.saveDraft(v1.id(), v1.version(), new PageDraft("about", "v2", false, PageTestJson.sections("other"), null));
+
+        PageView restored = pageService.restore(d2.id(), v1.publishedRevisionId(), d2.version());
+
+        assertJsonEquals(withExtras, restored.draft().content());
+        assertTrue(revisionDocuments(restored.draftRevisionId()).contains("mystery"), "the unknown field is in the stored document");
+    }
+
+    @Test
     void restore_refusesARevisionThatTheSchemaNoLongerAccepts_namingWhy_andChangesNothing() {
         PageView v1 = publish(pageService.createPage(new PageDraft("about", "v1", false, PageTestJson.sections("old"), null)));
         PageView d2 = pageService.saveDraft(v1.id(), v1.version(), new PageDraft("about", "v2", false, PageTestJson.sections("new"), null));

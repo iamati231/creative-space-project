@@ -177,6 +177,22 @@ class PagesTransferTest extends AbstractLegacyMigrationTest {
     }
 
     @Test
+    void import_keepsUnknownContentFields_atEveryDepth_inEveryRevision() {
+        JsonNode withExtras = json("[" + PageTestJson.section("h", "{\"title\":\"T\",\"mystery\":{\"deep\":[1,{\"x\":null}]},\"rel\":\"nofollow\"}") + "]");
+        PageView page = pages.createPage(new PageDraft("extras", "Extras", false, withExtras, null));
+        page = pages.publish(page.id(), page.version());
+        JsonNode document = transfer.export();
+        assertTrue(document.toString().contains("mystery"), "the unknown field is in the exported document");
+        wipePages();
+
+        transfer.importDocument(document, false);
+
+        PageTestJson.assertJsonEquals(withExtras, pages.get(page.id()).published().content());
+        PageTestJson.assertJsonEquals(withExtras, pages.getPublicPage("extras").content());
+        assertEquals(document, transfer.export());
+    }
+
+    @Test
     void afterTheImport_idsContinueBehindTheHighestOne_andTheImportedPagesAreEditableWithTheirExportedVersion() {
         richState();
         JsonNode document = transfer.export();
