@@ -1,0 +1,658 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique within a page: the translation snapshot keys depend on it.",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "const": "hero"
+        },
+        "variant": {
+          "type": "string",
+          "const": "default"
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "anchor": {
+          "type": "string",
+          "description": "The element id the navigation links to.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "content": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "subtitle": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "buttons": {
+              "type": "object",
+              "properties": {
+                "primary": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "x-translatable": true
+                    },
+                    "href": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "secondary": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "x-translatable": true
+                    },
+                    "href": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "variant",
+        "visible",
+        "anchor",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique within a page: the translation snapshot keys depend on it.",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "const": "about"
+        },
+        "variant": {
+          "type": "string",
+          "const": "default"
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "anchor": {
+          "type": "string",
+          "description": "The element id the navigation links to.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "content": {
+          "type": "object",
+          "properties": {
+            "sectionTitle": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "heading": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "badge": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "paragraphs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "x-translatable": true
+            },
+            "stats": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string",
+                    "x-translatable": true
+                  }
+                }
+              }
+            },
+            "button": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "x-translatable": true
+                },
+                "href": {
+                  "type": "string"
+                }
+              }
+            },
+            "image": {
+              "type": "object",
+              "properties": {
+                "src": {
+                  "type": "string"
+                },
+                "alt": {
+                  "type": "string",
+                  "x-translatable": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "variant",
+        "visible",
+        "anchor",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique within a page: the translation snapshot keys depend on it.",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "const": "services"
+        },
+        "variant": {
+          "type": "string",
+          "const": "default"
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "anchor": {
+          "type": "string",
+          "description": "The element id the navigation links to.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "content": {
+          "type": "object",
+          "properties": {
+            "sectionTitle": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "icon": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string",
+                    "x-translatable": true
+                  },
+                  "text": {
+                    "type": "string",
+                    "x-translatable": true
+                  },
+                  "delay": {
+                    "type": "number",
+                    "description": "The AOS animation delay in milliseconds."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "variant",
+        "visible",
+        "anchor",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique within a page: the translation snapshot keys depend on it.",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "const": "portfolio"
+        },
+        "variant": {
+          "type": "string",
+          "const": "default"
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "anchor": {
+          "type": "string",
+          "description": "The element id the navigation links to.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "content": {
+          "type": "object",
+          "properties": {
+            "sectionTitle": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "slides": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "bg": {
+                    "type": "string",
+                    "description": "The background image."
+                  },
+                  "title": {
+                    "type": "string",
+                    "x-translatable": true
+                  },
+                  "subtitle": {
+                    "type": "string",
+                    "x-translatable": true
+                  },
+                  "tag": {
+                    "type": "string",
+                    "x-translatable": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "variant",
+        "visible",
+        "anchor",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique within a page: the translation snapshot keys depend on it.",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "const": "blog"
+        },
+        "variant": {
+          "type": "string",
+          "const": "default"
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "anchor": {
+          "type": "string",
+          "description": "The element id the navigation links to.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "content": {
+          "type": "object",
+          "properties": {
+            "sectionTitle": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "readMoreLabel": {
+              "type": "string",
+              "x-translatable": true
+            }
+          },
+          "description": "The blog section carries no posts: they are pages of their own (type `blog-post`)."
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "variant",
+        "visible",
+        "anchor",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique within a page: the translation snapshot keys depend on it.",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "const": "contact"
+        },
+        "variant": {
+          "type": "string",
+          "const": "default"
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "anchor": {
+          "type": "string",
+          "description": "The element id the navigation links to.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "content": {
+          "type": "object",
+          "properties": {
+            "sectionTitle": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "heading": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "subtext": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "info": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "phone": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                }
+              }
+            },
+            "socials": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "icon": {
+                    "type": "string"
+                  },
+                  "href": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "The accessible name of the icon-only link; without it the name comes from the icon class.",
+                    "x-translatable": true
+                  }
+                }
+              }
+            },
+            "form": {
+              "type": "object",
+              "properties": {
+                "namePlaceholder": {
+                  "type": "string",
+                  "x-translatable": true
+                },
+                "emailPlaceholder": {
+                  "type": "string",
+                  "x-translatable": true
+                },
+                "subjectPlaceholder": {
+                  "type": "string",
+                  "x-translatable": true
+                },
+                "messagePlaceholder": {
+                  "type": "string",
+                  "x-translatable": true
+                },
+                "dropzoneText": {
+                  "type": "string",
+                  "x-translatable": true
+                },
+                "dropzoneDragging": {
+                  "type": "string",
+                  "x-translatable": true
+                },
+                "dropzoneHint": {
+                  "type": "string",
+                  "x-translatable": true
+                },
+                "uploadLabel": {
+                  "type": "string",
+                  "x-translatable": true
+                },
+                "submitLabel": {
+                  "type": "string",
+                  "x-translatable": true
+                },
+                "sendingLabel": {
+                  "type": "string",
+                  "x-translatable": true
+                },
+                "successMsg": {
+                  "type": "string",
+                  "x-translatable": true
+                }
+              },
+              "description": "The labels and messages of the contact form: all of them are shown to the visitor."
+            }
+          }
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "variant",
+        "visible",
+        "anchor",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique within a page: the translation snapshot keys depend on it.",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "const": "custom"
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "text",
+            "cards"
+          ]
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "anchor": {
+          "type": "string",
+          "description": "The element id the navigation links to.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "content": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "heading": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "text": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "cards": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "x-translatable": true
+                  },
+                  "text": {
+                    "type": "string",
+                    "x-translatable": true
+                  },
+                  "image": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "button": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "x-translatable": true
+                },
+                "href": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "description": "A custom section of the legacy Page Builder, without its `id` (the envelope has it) and its `template` (the variant)."
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "variant",
+        "visible",
+        "anchor",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique within a page: the translation snapshot keys depend on it.",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "const": "blog-post"
+        },
+        "variant": {
+          "type": "string",
+          "const": "default"
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "anchor": {
+          "type": "string",
+          "description": "The element id the navigation links to.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "content": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "excerpt": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "content": {
+              "type": "string",
+              "x-translatable": true
+            },
+            "image": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string"
+            },
+            "author": {
+              "type": "string"
+            }
+          },
+          "description": "A blog post as the page of its own, without its `published` flag (that is the page's published revision)."
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "variant",
+        "visible",
+        "anchor",
+        "content"
+      ],
+      "additionalProperties": false
+    }
+  ],
+  "description": "A discriminated union: `type` is a strict union without a `string` escape hatch, and a variant belongs to its type. `default` is the layout every section has today; later variants (hero: split, editorial, bento) are added next to it.",
+  "definitions": {}
+}

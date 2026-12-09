@@ -1,6 +1,8 @@
 package de.creativespace.backend.pages;
 
 import de.creativespace.backend.audit.AuditLog;
+import de.creativespace.backend.pages.LegacyContentMapper.Finding;
+import de.creativespace.backend.pages.LegacyContentMapper.Report;
 import de.creativespace.backend.pages.LegacyPagesMigration.MigrationFailedException;
 import de.creativespace.backend.pages.LegacyPagesMigration.MigrationRefusedException;
 import de.creativespace.backend.pages.LegacyPagesMigration.Outcome;
@@ -9,12 +11,14 @@ import de.creativespace.backend.pages.LegacyPagesMigration.VerifyResult;
 import de.creativespace.backend.pages.PageService.PageDraft;
 import de.creativespace.backend.pages.PageService.PageNotFoundException;
 import de.creativespace.backend.pages.PageService.PageState;
+import de.creativespace.backend.pages.PageService.PageValidationException;
 import de.creativespace.backend.pages.PageService.PageView;
 import de.creativespace.backend.pages.PageService.PublicPageView;
 import de.creativespace.backend.pages.PageService.RevisionView;
 import de.creativespace.backend.settings.LegacyWriteLock;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 
 import java.util.List;
@@ -297,6 +301,115 @@ class LegacyPagesMigrationTest extends AbstractLegacyMigrationTest {
 
         migration.run(false);
         assertEquals(List.of(), migration.verify().deviations());
+    }
+
+    // ── The section schema (#34) ──────────────────────────────────────────────
+
+    /** The site tolerates a paragraphs setting that is an object, a section does not: the copy keeps it and says so. */
+    private static final String WRONG_KIND = "{\"a\":\"b\"}";
+
+    private static List<Finding> schemaViolations(Report report) {
+        return report.findings().stream().filter(finding -> finding.code().equals("SCHEMA_VIOLATION")).toList();
+    }
+
+    @Test
+    void contentThatBreaksTheSectionSchema_isCopiedAsItIs_reportedByRunAndVerify_andBlocksTheCutover() {
+        set("content.about.paragraphs", WRONG_KIND);
+
+        RunResult result = migration.run(false);   // no exception: the migration copies what the Settings hold, it does not judge it
+
+        assertEquals(Outcome.CREATED, result.outcome());
+        JsonNode copied = pageService.get(idOf("home")).draft().content().findValue("paragraphs");
+        assertEquals(PageTestJson.json(WRONG_KIND), copied, "carried over as it was, nothing repaired or dropped");
+        List<Finding> violations = schemaViolations(result.report());
+        assertEquals(1, violations.size(), violations.toString());
+        assertEquals("home", violations.get(0).subject());
+        assertTrue(violations.get(0).message().matches("/\\d+/content/paragraphs: .*"), violations.get(0).message());
+
+        VerifyResult verified = migration.verify();
+        assertEquals(result.report(), verified.report(), "a run and verify say the same");
+        assertTrue(verified.cutoverBlockers().stream().anyMatch(blocker -> blocker.contains("Schema") && blocker.contains("home: /")),
+                verified.cutoverBlockers().toString());
+    }
+
+    @Test
+    void afterTheSettingsAreFixed_aRunRebuildsTheMirror_andNoViolationIsLeft() {
+        set("content.about.paragraphs", WRONG_KIND);
+        migration.run(false);
+        set("content.about.paragraphs", "[\"Eins\"]");
+
+        RunResult fixed = migration.run(false);
+
+        assertEquals(Outcome.REBUILT, fixed.outcome());
+        assertEquals(List.of(), schemaViolations(fixed.report()));
+        assertEquals(List.of(), schemaViolations(migration.verify().report()));
+        assertTrue(migration.verify().cutoverBlockers().stream().noneMatch(blocker -> blocker.contains("Schema")));
+    }
+
+    @Test
+    void aViolatingPublishedRevision_staysAFinding_untilTheEditorsFixIsPublished() {
+        set("content.about.paragraphs", WRONG_KIND);
+        migration.run(false);
+        PageView home = pageService.get(idOf("home"));
+        RevisionView draft = home.draft();
+        // The editor fixes the content in a draft. The save is checked against the schema, the published revision (what the site serves) is still the copy.
+        PageView fixed = pageService.saveDraft(home.id(), home.version(), new PageDraft(draft.slug(), draft.title(), draft.home(),
+                draft.type(), draft.navVisible(), draft.navOrder(), draft.seo(), PageTestJson.sections("fixed"), draft.translationsSnapshot()));
+
+        List<Finding> stillThere = schemaViolations(migration.verify().report());
+        assertEquals(1, stillThere.size(), stillThere.toString());
+        assertEquals("home (veröffentlicht)", stillThere.get(0).subject());
+        assertTrue(migration.verify().cutoverBlockers().stream().anyMatch(blocker -> blocker.contains("Schema")));
+
+        pageService.publish(fixed.id(), fixed.version());
+
+        assertEquals(List.of(), schemaViolations(migration.verify().report()));
+        assertTrue(migration.verify().cutoverBlockers().stream().noneMatch(blocker -> blocker.contains("Schema")));
+    }
+
+    @Test
+    void aViolatingDraftNextToAValidPublishedRevision_isNamedAsTheDraft() {
+        migration.run(false);
+        PageView home = pageService.get(idOf("home"));
+        RevisionView draft = home.draft();
+        PageView edited = pageService.saveDraft(home.id(), home.version(), new PageDraft(draft.slug(), draft.title(), draft.home(),
+                draft.type(), draft.navVisible(), draft.navOrder(), draft.seo(), PageTestJson.sections("x"), draft.translationsSnapshot()));
+        // a draft the schema would refuse (saved before it existed, or when it was looser): only the database can hold it
+        jdbc.update("UPDATE page_revisions SET content = '[{\"id\":\"old\"}]'::jsonb WHERE id = ?", edited.draftRevisionId());
+
+        List<Finding> violations = schemaViolations(migration.verify().report());
+
+        assertEquals(1, violations.size(), violations.toString());
+        assertEquals("home (Entwurf)", violations.get(0).subject());
+    }
+
+    @Test
+    void aViolationOnAnUnpublishedMirrorPage_isReported_underThePagesName() {
+        set("content.blog.posts", postsPlus("{\"title\":\"Entwurf\",\"published\":false,\"date\":20260306}"));   // a number where a date text belongs
+
+        RunResult result = migration.run(false);
+
+        List<Finding> violations = schemaViolations(result.report());
+        assertEquals(1, violations.size(), violations.toString());
+        assertTrue(violations.get(0).subject().startsWith("blog-post:"), violations.get(0).subject());
+        assertTrue(violations.get(0).message().contains("/content/date: "), violations.get(0).message());
+    }
+
+    @Test
+    void aMirrorDraftThatBreaksTheSchema_isRefusedByTheRegularPublish_onlyTheMigrationsOwnPublishIsExempt() {
+        set("content.blog.posts", postsPlus("{\"title\":\"Schemafehler\",\"published\":false,\"date\":20260306}"));   // a number where a date text belongs
+        // the migration publishes what the site shows and carries every violation as it is ...
+        assertTrue(migration.run(false).published() > 0);
+        long id = jdbc.queryForObject("SELECT p.id FROM pages p JOIN page_revisions r ON r.id = p.draft_revision_id "
+                + "WHERE p.legacy_ref LIKE 'blog-post:%' AND r.title = 'Schemafehler'", Long.class);
+        PageView before = pageService.get(id);
+        assertEquals(PageState.DRAFT, before.state());
+
+        // ... the editor's path does not: a legacy_ref is no exemption
+        PageValidationException refused = assertThrows(PageValidationException.class, () -> pageService.publish(id, before.version()));
+
+        assertTrue(refused.getMessage().contains("/content/date"), refused.getMessage());
+        assertEquals(before, pageService.get(id));
     }
 
     @Test

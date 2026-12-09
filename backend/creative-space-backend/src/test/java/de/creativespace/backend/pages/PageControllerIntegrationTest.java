@@ -146,7 +146,8 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void publicPage_servesOnlyThePublishedRevision_andNeverLeaksADraft() throws Exception {
-        JsonNode page = create("about", "About us", "[\"live\"]");
+        String live = PageTestJson.sections("live").toString();
+        JsonNode page = create("about", "About us", live);
 
         // Draft only: indistinguishable from a page that does not exist.
         String draftOnly = send(get("/api/pages/about"), 404).toString();
@@ -155,11 +156,11 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
         JsonNode published = adminPost(page, "publish", 200).path("data");
         JsonNode visible = send(get("/api/pages/about"), 200).path("data");
         assertEquals("About us", visible.path("title").asText());
-        assertEquals(objectMapper.readTree("[\"live\"]"), visible.path("content"));
+        assertEquals(objectMapper.readTree(live), visible.path("content"));
         assertEquals("about", visible.path("slug").asText());
 
         JsonNode withDraft = send(admin(put(ADMIN_PAGES + "/" + id(published) + "/draft"),
-                draftBody(published, "about", "Secret draft", "[\"secret\"]")), 200).path("data");
+                draftBody(published, "about", "Secret draft", PageTestJson.sections("secret").toString())), 200).path("data");
         assertEquals("PUBLISHED_WITH_DRAFT", withDraft.path("state").asText());
         JsonNode stillLive = send(get("/api/pages/about"), 200);
         assertEquals("About us", stillLive.path("data").path("title").asText());
@@ -307,8 +308,9 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
 
     // ── JSONB documents over HTTP ─────────────────────────────────────────────
 
-    private static final String SECTIONS = "[{\"id\":\"hero\",\"type\":\"hero\",\"props\":{\"title\":\"Grüße aus İstanbul – şğ\","
-            + "\"n\":[1,2,3],\"nested\":{\"a\":{\"b\":[true,false,null]}}}},{\"id\":\"cta\",\"type\":\"cta\"}]";
+    private static final String SECTIONS = "[{\"id\":\"hero\",\"type\":\"hero\",\"variant\":\"default\",\"visible\":true,\"anchor\":\"hero\","
+            + "\"content\":{\"title\":\"Grüße aus İstanbul – şğ\",\"n\":[1,2,3],\"nested\":{\"a\":{\"b\":[true,false,null]}}}},"
+            + "{\"id\":\"cta\",\"type\":\"custom\",\"variant\":\"cards\",\"visible\":false,\"anchor\":\"cta\",\"content\":{}}]";
     private static final String TRANSLATIONS = "{\"de\":{\"k\":\"Größe\"},\"en\":{\"k\":\"Size\"},\"tr\":{\"k\":\"Boyut – ışık\"}}";
 
     private String documentsBody(String sections, String translations) {
@@ -336,7 +338,7 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void saveRestoreAndUnpublish_overHttp_keepTheDocumentsOfEveryRevision() throws Exception {
-        String v2Sections = "[{\"id\":\"v2\"}]";
+        String v2Sections = PageTestJson.sections("v2").toString();
         String v2Translations = "{\"de\":{\"k\":\"zwei\"}}";
         JsonNode v1 = adminPost(sendRaw(post(ADMIN_PAGES), documentsBody(SECTIONS, TRANSLATIONS), 201).path("data"),
                 "publish", 200).path("data");
@@ -407,7 +409,8 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void anInvalidDraft_onAnExistingPage_changesNothing() throws Exception {
-        JsonNode page = create("about", "About", "[{\"id\":\"keep\"}]");
+        String keep = PageTestJson.sections("keep").toString();
+        JsonNode page = create("about", "About", keep);
         String put = ADMIN_PAGES + "/" + id(page) + "/draft";
         String prefix = "{\"expectedVersion\":" + page.path("version").asLong() + ",\"slug\":\"about\",\"title\":\"T\"";
 
@@ -418,8 +421,60 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
 
         JsonNode unchanged = send(admin(get(ADMIN_PAGES + "/" + id(page))), 200).path("data");
         assertEquals(page.path("version").asLong(), unchanged.path("version").asLong());
-        assertEquals(objectMapper.readTree("[{\"id\":\"keep\"}]"), unchanged.path("draft").path("content"));
+        assertEquals(objectMapper.readTree(keep), unchanged.path("draft").path("content"));
         assertEquals("About", unchanged.path("draft").path("title").asText());
+    }
+
+    @Test
+    void aSectionThatBreaksTheSchema_isRefusedWith400_namingWhereAndWhy_andChangesNothing() throws Exception {
+        String keep = PageTestJson.sections("keep").toString();
+        JsonNode page = create("about", "About", keep);
+        long version = page.path("version").asLong();
+        String envelope = "\"visible\":true,\"anchor\":\"a\"";
+        String[][] broken = {
+                {"[{\"id\":\"a\"}]", "/0/type"},
+                {"[{\"id\":\"a\",\"type\":\"carousel\",\"variant\":\"default\"," + envelope + ",\"content\":{}}]", "/0/type"},
+                {"[{\"id\":\"a\",\"type\":\"hero\",\"variant\":\"text\"," + envelope + ",\"content\":{}}]", "/0/variant"},
+                {"[{\"id\":\"a\",\"type\":\"services\",\"variant\":\"default\"," + envelope + ",\"content\":{\"items\":[{\"delay\":\"fast\"}]}}]",
+                        "/0/content/items/0/delay"},
+        };
+
+        for (String[] content : broken) {
+            JsonNode onCreate = sendRaw(post(ADMIN_PAGES), "{\"slug\":\"other\",\"title\":\"Other\",\"content\":" + content[0] + "}", 400);
+            JsonNode onSave = sendRaw(put(ADMIN_PAGES + "/" + id(page) + "/draft"), "{\"expectedVersion\":" + version
+                    + ",\"slug\":\"about\",\"title\":\"T\",\"content\":" + content[0] + "}", 400);
+
+            for (JsonNode error : List.of(onCreate, onSave)) {
+                assertFalse(error.path("success").asBoolean(), content[0]);
+                assertTrue(error.path("message").asText().contains(content[1]), error.toString());
+                assertNoInternals(error.toString(), content[0]);
+            }
+        }
+
+        assertEquals(1, pageCount(), "nothing may have been written");
+        JsonNode unchanged = send(admin(get(ADMIN_PAGES + "/" + id(page))), 200).path("data");
+        assertEquals(version, unchanged.path("version").asLong());
+        assertEquals(objectMapper.readTree(keep), unchanged.path("draft").path("content"));
+    }
+
+    @Test
+    void publishOfADraftTheSchemaRefuses_returns400_namingWhere_andChangesNothing() throws Exception {
+        JsonNode page = create("about", "About", PageTestJson.sections("keep").toString());
+        // a draft written before the schema existed, or when it was looser
+        jdbc.update("UPDATE page_revisions SET content = '[{\"id\":\"legacy\",\"type\":\"carousel\"}]'::jsonb WHERE id = ?",
+                page.path("draftRevisionId").asLong());
+
+        JsonNode refused = adminPost(page, "publish", 400);
+
+        assertFalse(refused.path("success").asBoolean(), refused.toString());
+        assertTrue(refused.path("message").asText().contains("/0/type"), refused.toString());
+        assertNoInternals(refused.toString(), "publish");
+        JsonNode unchanged = send(admin(get(ADMIN_PAGES + "/" + id(page))), 200).path("data");
+        assertEquals(page.path("version").asLong(), unchanged.path("version").asLong());
+        assertEquals("DRAFT", unchanged.path("state").asText());
+        assertTrue(unchanged.path("publishedRevisionId").isNull(), unchanged.toString());
+        assertTrue(unchanged.path("activeSlug").isNull(), unchanged.toString());
+        send(get("/api/pages/about"), 404);
     }
 
     @Test
@@ -490,9 +545,9 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void discardAndRestore_workOverHttp() throws Exception {
-        JsonNode published = adminPost(create("about", "v1", "[\"one\"]"), "publish", 200).path("data");
+        JsonNode published = adminPost(create("about", "v1", PageTestJson.sections("one").toString()), "publish", 200).path("data");
         JsonNode withDraft = send(admin(put(ADMIN_PAGES + "/" + id(published) + "/draft"),
-                draftBody(published, "about", "v2", "[\"two\"]")), 200).path("data");
+                draftBody(published, "about", "v2", PageTestJson.sections("two").toString())), 200).path("data");
 
         JsonNode discarded = adminPost(withDraft, "discard-draft", 200).path("data");
         assertEquals("PUBLISHED", discarded.path("state").asText());
