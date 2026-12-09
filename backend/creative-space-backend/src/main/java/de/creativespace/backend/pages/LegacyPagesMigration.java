@@ -43,10 +43,15 @@ import java.util.Objects;
  * {@link PageService} (its slug, size and audit rules apply). That avoids matching posts, which have no ids,
  * across runs. A run whose mapped output is the one stored last time does nothing.
  *
- * <p>Pages without a {@code legacy_ref} (created in the new CMS) are never touched. Once
- * {@code system.pages.cutover} is set the page tables hold content that exists nowhere else, and a
- * rebuild is refused. The Settings and translation rows are only read, never written; the only Settings
- * rows this class writes are its own markers (category {@code MIGRATION}, which no public endpoint serves).
+ * <p>Pages without a {@code legacy_ref} (created in the new CMS) are never touched. A mirror page that was
+ * changed in the new CMS is not overwritten either, unless the operator says so ({@code discardEdits}): the run
+ * records, per mirror page, the state it left (version and revision pointers; {@link #STATE_KEY}) and refuses
+ * to rebuild while any page differs from that, naming the pages. A page of unknown origin (an import carries the
+ * pages but not the markers) counts as changed. Once {@code system.pages.cutover} is set the page tables hold
+ * content that exists nowhere else, and a rebuild is refused.
+ *
+ * <p>The Settings and translation rows are only read, never written; the only Settings rows this class writes
+ * are its own markers (category {@code MIGRATION}, which no public endpoint serves).
  */
 @Service
 public class LegacyPagesMigration {
@@ -55,6 +60,8 @@ public class LegacyPagesMigration {
     public static final String CUTOVER_KEY = "system.pages.cutover";
     /** Fingerprint of what the last run stored; see {@link #fingerprint}. */
     static final String HASH_KEY = "system.pages.migration.sourceHash";
+    /** What the last run left in the page tables, page by page: the reference point for telling an edit from the mirror. */
+    static final String STATE_KEY = "system.pages.migration.mirrorState";
     static final String MARKER_CATEGORY = "MIGRATION";
 
     /** Numbers compare by value (jsonb stores 1e2 as 100, which is the same JSON number); everything else by equals. */
@@ -71,13 +78,15 @@ public class LegacyPagesMigration {
     public record RunResult(Outcome outcome, String sourceHash, int pages, int published, int drafts, Report report) {}
 
     /**
-     * What {@link #verify()} found. {@code deviations} must be empty before the cutover; {@code report} lists
-     * what the mapper could not represent exactly; {@code sourceHashMatches} is false when the Settings changed
-     * since the last run.
+     * What {@link #verify()} found. {@code deviations} must be empty before the cutover: the mirror is stale or
+     * damaged. {@code editedPages} are the mirror pages that were changed in the new CMS (or imported); they
+     * differ from the Settings on purpose, so they are not deviations. {@code report} lists what the mapper could
+     * not represent exactly; {@code sourceHashMatches} is false when the Settings changed since the last run.
      */
-    public record VerifyResult(boolean sourceHashMatches, boolean cutover, int pages, List<String> deviations, Report report) {}
+    public record VerifyResult(boolean sourceHashMatches, boolean cutover, int pages, List<String> deviations,
+                               List<String> editedPages, Report report) {}
 
-    /** 409: the pages are the only copy of the content now, a rebuild would destroy edits. */
+    /** 409: a rebuild would destroy content that exists only in the page tables (after the cutover, or edits of mirror pages). */
     public static class MigrationRefusedException extends RuntimeException {
         public MigrationRefusedException(String message) {
             super(message);
@@ -115,21 +124,32 @@ public class LegacyPagesMigration {
         return "true".equalsIgnoreCase(settings.getOrNull(CUTOVER_KEY));
     }
 
+    /** {@link #run(boolean, boolean)} without the approval to discard edits: what the startup run does. */
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
+    public RunResult run(boolean force) {
+        return run(force, false);
+    }
+
     /**
-     * Rebuilds the mirror unless it is already what the Settings map to ({@code force} rebuilds anyway).
-     * All or nothing: any exception rolls the whole run back.
+     * Rebuilds the mirror unless it is already what the Settings map to ({@code force} rebuilds anyway). A rebuild
+     * deletes every mirror page, so it is refused while any of them differs from what the last run left (changed in
+     * the new CMS, or imported) unless {@code discardEdits} approves losing that work; the audit entry then names the
+     * pages. A run that has nothing to rewrite never refuses. All or nothing: any exception rolls the whole run back.
      *
-     * @throws MigrationRefusedException after the cutover
+     * @throws MigrationRefusedException after the cutover, or for changed mirror pages without {@code discardEdits}
      * @throws MigrationFailedException  when a page cannot be stored
      */
     @Transactional(isolation = Isolation.REPEATABLE_READ)
-    public RunResult run(boolean force) {
+    public RunResult run(boolean force, boolean discardEdits) {
         // Two replicas starting together (or a startup run and an admin run) queue up here. This has to be the
         // transaction's FIRST statement: at REPEATABLE READ the snapshot is taken by the first query, so a lock
         // taken after one (pg_advisory_xact_lock, say) is granted only once the other run has committed, but
         // leaves this run reading from before that commit. LOCK TABLE is granted before the snapshot is taken.
-        // Editors can still read pages meanwhile; their writes wait the few milliseconds a run takes.
-        entityManager.createNativeQuery("LOCK TABLE pages IN SHARE ROW EXCLUSIVE MODE").executeUpdate();
+        // EXCLUSIVE, as in the page import: readers (the public site) are not blocked, every writer waits. An editor's
+        // save locks the page row first (ROW SHARE) and writes later; SHARE ROW EXCLUSIVE does not conflict with that, so
+        // a run holding it would delete the page, wait for the editor's row lock, while the editor waits for the table
+        // lock at its write: a deadlock. EXCLUSIVE makes the run wait for the save instead.
+        entityManager.createNativeQuery("LOCK TABLE pages, page_revisions IN EXCLUSIVE MODE").executeUpdate();
 
         if (isCutOver()) {
             throw new MigrationRefusedException("Der Umstieg ist abgeschlossen: die Seiten sind jetzt die einzige Kopie der Inhalte "
@@ -142,6 +162,13 @@ public class LegacyPagesMigration {
             return result(Outcome.UNCHANGED, hash, mapped);
         }
 
+        List<String> edited = editedPages(pages.findByLegacyRefIsNotNullOrderById());
+        if (!edited.isEmpty() && !discardEdits) {
+            throw new MigrationRefusedException("Die Seiten " + edited + " weichen von dem ab, was die letzte Migration angelegt hat "
+                    + "(im CMS bearbeitet oder importiert); ein Neuaufbau würde diese Änderungen verwerfen. Erst die Seiten "
+                    + "exportieren (GET /api/admin/pages/export), dann mit discardEdits=true bewusst freigeben.");
+        }
+
         revisions.deleteOfLegacyPages();
         pages.deleteLegacyPages();
         mapped.pages().forEach(this::store);
@@ -150,24 +177,30 @@ public class LegacyPagesMigration {
         settings.initIfAbsent(LegacyWriteLock.KEY, "false", MARKER_CATEGORY, "true sperrt Schreibzugriffe auf content.* und seo.* samt Übersetzungen");
         settings.initIfAbsent(HASH_KEY, hash, MARKER_CATEGORY, "Fingerabdruck der zuletzt aus den Einstellungen angelegten Seiten");
         settings.set(HASH_KEY, hash);
+        settings.initIfAbsent(STATE_KEY, "", MARKER_CATEGORY, "Zustand der zuletzt aus den Einstellungen angelegten Seiten; daran erkennt die Migration Änderungen im CMS");
+        settings.set(STATE_KEY, serialize(pages.findByLegacyRefIsNotNullOrderById()));
 
         RunResult result = result(stored == null || stored.isBlank() ? Outcome.CREATED : Outcome.REBUILT, hash, mapped);
         auditLogService.log("PAGES_LEGACY_MIGRATION", "PAGE", "legacy", result.outcome() + ": " + result.pages() + " Seiten, "
                 + result.published() + " veröffentlicht, " + result.drafts() + " Entwürfe, "
-                + result.report().findings().size() + " Hinweise");
+                + result.report().findings().size() + " Hinweise"
+                + (edited.isEmpty() ? "" : "; verworfene Änderungen an " + edited));
         return result;
     }
 
     /**
      * Compares the stored mirror with what the current Settings map to, field by field. A deviation means
-     * the mirror is stale or was edited (rebuild with {@code force}); the mapper's own faults are caught by
-     * its tests, since this reuses it.
+     * the mirror is stale or damaged (rebuild with {@code force}). The content of pages that were changed in the new
+     * CMS is not compared (they differ on purpose; they are named in {@code editedPages}), but whether a page should
+     * exist at all still is. The mapper's own faults are caught by its tests, since this reuses it.
      */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public VerifyResult verify() {
         Result expected = LegacyContentMapper.map(inputs());
+        List<Page> mirror = pages.findByLegacyRefIsNotNullOrderById();
+        List<String> edited = editedPages(mirror);
         Map<String, Page> stored = new LinkedHashMap<>();
-        pages.findByLegacyRefIsNotNullOrderById().forEach(page -> stored.put(page.getLegacyRef(), page));
+        mirror.forEach(page -> stored.put(page.getLegacyRef(), page));
         Map<Long, PageRevision> revisionsById = new HashMap<>();
         revisions.findAllById(stored.values().stream().map(Page::getDraftRevisionId).filter(Objects::nonNull).toList())
                 .forEach(revision -> revisionsById.put(revision.getId(), revision));
@@ -177,14 +210,14 @@ public class LegacyPagesMigration {
             Page page = stored.remove(want.legacyRef());
             if (page == null) {
                 deviations.add(want.legacyRef() + ": Seite fehlt");
-            } else {
+            } else if (!edited.contains(want.legacyRef())) {
                 compare(want, page, revisionsById.get(page.getDraftRevisionId()), deviations);
             }
         }
         stored.keySet().forEach(ref -> deviations.add(ref + ": Seite wird aus den Einstellungen nicht mehr erzeugt"));
 
         boolean hashMatches = fingerprint(expected.pages()).equals(settings.getOrNull(HASH_KEY));
-        return new VerifyResult(hashMatches, isCutOver(), expected.pages().size(), List.copyOf(deviations), expected.report());
+        return new VerifyResult(hashMatches, isCutOver(), expected.pages().size(), List.copyOf(deviations), edited, expected.report());
     }
 
     // ── Run ───────────────────────────────────────────────────────────────────
@@ -247,6 +280,47 @@ public class LegacyPagesMigration {
             }
         }
         return HexFormat.of().formatHex(digest.digest());
+    }
+
+    // ── Edits of the mirror ───────────────────────────────────────────────────
+
+    /**
+     * The mirror pages (by id) that are not as the last run left them: an editor changed them in the new CMS (every
+     * page operation moves the page's version), they came from an import, or the marker cannot be read. Missing
+     * pages are not edits: there is nothing to lose.
+     */
+    private List<String> editedPages(List<Page> mirror) {
+        Map<String, String> recorded = parse(settings.getOrNull(STATE_KEY));
+        return mirror.stream().filter(page -> !stateOf(page).equals(recorded.get(page.getLegacyRef()))).map(Page::getLegacyRef).toList();
+    }
+
+    /**
+     * The version moves with every page operation; the two pointers are the second line (an import from another database or
+     * a fix made in SQL can leave the same version with other revisions). The page id adds nothing: the composite foreign
+     * keys tie each pointer to its own page.
+     */
+    private static String stateOf(Page page) {
+        return page.getVersion() + ":" + page.getDraftRevisionId() + ":" + page.getPublishedRevisionId();
+    }
+
+    private static String serialize(List<Page> mirror) {
+        StringBuilder state = new StringBuilder();
+        mirror.forEach(page -> state.append(page.getLegacyRef()).append('=').append(stateOf(page)).append('\n'));
+        return state.toString();
+    }
+
+    /** One {@code ref=state} per line; anything else (no marker, a hand-edited one) reads as "nothing known". */
+    private static Map<String, String> parse(String marker) {
+        Map<String, String> state = new HashMap<>();
+        if (marker != null) {
+            for (String line : marker.split("\n")) {
+                int equals = line.lastIndexOf('=');
+                if (equals > 0) {
+                    state.put(line.substring(0, equals), line.substring(equals + 1));
+                }
+            }
+        }
+        return state;
     }
 
     // ── Verify ────────────────────────────────────────────────────────────────

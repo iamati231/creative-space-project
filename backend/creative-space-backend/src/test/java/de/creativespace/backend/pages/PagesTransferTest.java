@@ -200,6 +200,7 @@ class PagesTransferTest extends AbstractLegacyMigrationTest {
     @Test
     void theMigrationsMirror_isStillCleanAfterARoundTrip_soTheCutoverCanBeUndone() {
         richState();
+        List<String> editedBefore = migration.verify().editedPages();
         JsonNode document = transfer.export();
         wipePages();
 
@@ -207,6 +208,7 @@ class PagesTransferTest extends AbstractLegacyMigrationTest {
 
         LegacyPagesMigration.VerifyResult verify = migration.verify();
         assertEquals(List.of(), verify.deviations());
+        assertEquals(editedBefore, verify.editedPages(), "ids and versions survive the import, so the reference point of the last run still fits");
         assertEquals(PAGES, legacyPageCount());
         assertEquals(LegacyPagesMigration.Outcome.UNCHANGED, migration.run(false).outcome());
     }

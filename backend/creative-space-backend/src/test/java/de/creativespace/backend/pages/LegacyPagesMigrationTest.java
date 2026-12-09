@@ -255,13 +255,14 @@ class LegacyPagesMigrationTest extends AbstractLegacyMigrationTest {
         VerifyResult verified = migration.verify();
 
         assertEquals(List.of(), verified.deviations());
+        assertEquals(List.of(), verified.editedPages());
         assertTrue(verified.sourceHashMatches());
         assertFalse(verified.cutover());
         assertEquals(PAGES, verified.pages());
     }
 
     @Test
-    void verify_reportsAnEditedMirrorPage_aNormalRunKeepsIt_andForceRebuildsIt() {
+    void verify_namesAnEditedMirrorPage_aNormalRunKeepsIt_andOnlyAnApprovedRunRebuildsIt() {
         migration.run(false);
         PageView home = pageService.get(idOf("home"));
         RevisionView draft = home.draft();
@@ -269,15 +270,18 @@ class LegacyPagesMigrationTest extends AbstractLegacyMigrationTest {
                 draft.type(), draft.navVisible(), draft.navOrder(), draft.seo(), draft.content(), draft.translationsSnapshot()));
 
         VerifyResult edited = migration.verify();
-        assertEquals(List.of("home: der Entwurf weicht von der veröffentlichten Revision ab", "home: title weicht ab"),
-                edited.deviations());
+        assertEquals(List.of("home"), edited.editedPages());
+        assertEquals(List.of(), edited.deviations(), "an edit differs from the Settings on purpose, it is no deviation");
         assertTrue(edited.sourceHashMatches());
 
         assertEquals(Outcome.UNCHANGED, migration.run(false).outcome());
-        assertEquals(2, migration.verify().deviations().size());
+        assertEquals(List.of("home"), migration.verify().editedPages());
+        assertThrows(MigrationRefusedException.class, () -> migration.run(true));
+        assertEquals("Anderer Titel", pageService.get(idOf("home")).draft().title());
 
-        assertEquals(Outcome.REBUILT, migration.run(true).outcome());
+        assertEquals(Outcome.REBUILT, migration.run(true, true).outcome());
         assertEquals(List.of(), migration.verify().deviations());
+        assertEquals(List.of(), migration.verify().editedPages());
         assertEquals("Startseite", pageService.get(idOf("home")).draft().title());
     }
 
