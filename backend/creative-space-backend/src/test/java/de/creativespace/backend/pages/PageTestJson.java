@@ -3,7 +3,9 @@ package de.creativespace.backend.pages;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -24,6 +26,25 @@ final class PageTestJson {
 
     static JsonNode json(String text) {
         return MAPPER.readTree(text);
+    }
+
+    /**
+     * A section that satisfies the section schema (#34), for the tests that need some content and do not care which: a
+     * custom text section whose id and anchor are {@code id}. Every page write is checked against the schema, so a test
+     * that saves {@code [{"id":"a"}]} or {@code ["draft"]} is refused.
+     */
+    static String section(String id) {
+        return section(id, "{}");
+    }
+
+    /** The same, with {@code content} (JSON text) as the section's content: the content types of the schema are open. */
+    static String section(String id, String content) {
+        return "{\"id\":\"" + id + "\",\"type\":\"custom\",\"variant\":\"text\",\"visible\":true,\"anchor\":\"" + id + "\",\"content\":" + content + "}";
+    }
+
+    /** The content of a page: a valid section per id, in that order. */
+    static JsonNode sections(String... ids) {
+        return json("[" + Arrays.stream(ids).map(PageTestJson::section).collect(Collectors.joining(",")) + "]");
     }
 
     /**

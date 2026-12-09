@@ -147,8 +147,9 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/
 | `422` | Das Dokument ist kein stimmiger Export; die Meldung nennt die Stelle (z. B. `pages[3].activeSlug: …`). Es wurde nichts geändert. |
 | `400` | Kein gültiges JSON (Syntaxfehler, doppelter Schlüssel, Inhalt nach dem Dokument), unbekannter `mode` oder leerer Body. |
 
-Der Import prüft das ganze Dokument, bevor er etwas schreibt (dieselben Regeln wie beim Speichern einer Seite, dazu die
-Zeiger-Regeln der Tabellen), sperrt dann beide Tabellen für Schreibzugriffe (Leser, also die öffentliche Seite, werden nicht
+Der Import prüft das ganze Dokument, bevor er etwas schreibt (dieselben Regeln wie beim Speichern einer Seite, dazu gehört das
+Schema der Abschnitte: ein Abschnitt mit unbekanntem Typ, unbekannter Variante, falsch getyptem Inhalt oder doppelter `id` lehnt den
+Import ab, die Meldung nennt die Revision und die Stelle, z. B. `/2/content/items/0/delay`; dazu die Zeiger-Regeln der Tabellen), sperrt dann beide Tabellen für Schreibzugriffe (Leser, also die öffentliche Seite, werden nicht
 blockiert; ein gleichzeitiges Speichern eines Redakteurs wird abgewartet) und läuft in **einer** Transaktion: bei jedem Fehler ist
 der alte Stand unverändert. Er schreibt einen Audit-Eintrag `PAGES_IMPORT`.
 
