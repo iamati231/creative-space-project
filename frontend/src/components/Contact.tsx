@@ -2,8 +2,15 @@ import React, { useState, useRef, useCallback } from 'react';
 import api from '../services/api';
 import { useContent } from '../context/ContentContext';
 import { useSettings } from '../context/SettingsContext';
+import { socialLabel } from '../utils/socialLabel';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+// Shared id/aria-invalid/aria-describedby wiring so every field (including ones with no
+// validation today, like subject) follows the same pattern instead of being hand-copied.
+function fieldProps(id: string, error?: string) {
+  return { id, 'aria-invalid': Boolean(error), 'aria-describedby': error ? `${id}-error` : undefined };
+}
 
 type ContactProps = { uploadsEnabled?: boolean };
 
@@ -35,6 +42,13 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
   const handleDragEnter = useCallback((e: React.DragEvent<HTMLDivElement>) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); }, []);
   const handleDragLeave = useCallback((e: React.DragEvent<HTMLDivElement>) => { e.preventDefault(); e.stopPropagation(); setIsDragging(false); }, []);
   const handleDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => { e.preventDefault(); e.stopPropagation(); }, []);
+  // A disabled dropzone must still swallow file drags: left alone, the browser opens the dropped file in this tab and
+  // the visitor loses everything typed into the form. "none" shows the not-allowed cursor and withdraws the drop.
+  const handleBlockedDrag = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+  }, []);
 
   const addFiles = (newFiles: File[]) => {
     if (!uploadsEnabled) {
@@ -134,7 +148,7 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
 
             <div className="social-links">
               {socials.map((s: any, i: number) => (
-                <a key={i} href={s.href} className="social-link"><i className={s.icon}></i></a>
+                <a key={i} href={s.href} className="social-link" aria-label={socialLabel(s)}><i className={s.icon} aria-hidden="true"></i></a>
               ))}
             </div>
           </div>
@@ -145,52 +159,71 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
               {status.error && <div className="alert alert-error">❌ {status.error}</div>}
 
               <div className="form-group">
-                <label>{form.namePlaceholder}</label>
-                <input type="text" name="name" value={formData.name} onChange={handleChange} aria-invalid={Boolean(errors.name)} />
-                {errors.name && <div className="field-error">{errors.name}</div>}
+                <label htmlFor="contact-name">{form.namePlaceholder}</label>
+                <input type="text" name="name" value={formData.name} onChange={handleChange} {...fieldProps('contact-name', errors.name)} />
+                {errors.name && <div className="field-error" id="contact-name-error">{errors.name}</div>}
               </div>
 
               <div className="form-group">
-                <label>{form.emailPlaceholder}</label>
-                <input type="email" name="email" value={formData.email} onChange={handleChange} aria-invalid={Boolean(errors.email)} />
-                {errors.email && <div className="field-error">{errors.email}</div>}
+                <label htmlFor="contact-email">{form.emailPlaceholder}</label>
+                <input type="email" name="email" value={formData.email} onChange={handleChange} {...fieldProps('contact-email', errors.email)} />
+                {errors.email && <div className="field-error" id="contact-email-error">{errors.email}</div>}
               </div>
 
               <div className="form-group">
-                <label>{form.subjectPlaceholder}</label>
-                <input type="text" name="subject" value={formData.subject} onChange={handleChange} />
+                <label htmlFor="contact-subject">{form.subjectPlaceholder}</label>
+                <input type="text" name="subject" value={formData.subject} onChange={handleChange} {...fieldProps('contact-subject', errors.subject)} />
+                {errors.subject && <div className="field-error" id="contact-subject-error">{errors.subject}</div>}
               </div>
 
               <div className="form-group">
-                <label>{form.messagePlaceholder}</label>
-                <textarea name="message" rows={4} value={formData.message} onChange={handleChange} aria-invalid={Boolean(errors.message)} />
-                {errors.message && <div className="field-error">{errors.message}</div>}
+                <label htmlFor="contact-message">{form.messagePlaceholder}</label>
+                <textarea name="message" rows={4} value={formData.message} onChange={handleChange} {...fieldProps('contact-message', errors.message)} />
+                {errors.message && <div className="field-error" id="contact-message-error">{errors.message}</div>}
               </div>
 
               {uploadsEnabled && (
                 <div className="form-group">
-                  <label>{form.uploadLabel}</label>
+                  <label htmlFor="contact-upload" id="contact-upload-label">{form.uploadLabel}</label>
                   <div
                     className={`dropzone ${uploadBlocked ? 'disabled' : ''} ${isDragging ? 'dragging' : ''} ${files.length > 0 ? 'has-files' : ''}`}
-                    onDragEnter={uploadBlocked ? undefined : handleDragEnter}
-                    onDragLeave={uploadBlocked ? undefined : handleDragLeave}
-                    onDragOver={uploadBlocked ? undefined : handleDragOver}
-                    onDrop={uploadBlocked ? undefined : handleDrop}
+                    role="button"
+                    tabIndex={uploadBlocked ? -1 : 0}
+                    aria-labelledby="contact-upload-label"
+                    aria-describedby="contact-upload-text contact-upload-hint"
+                    aria-disabled={uploadBlocked}
+                    onDragEnter={uploadBlocked ? handleBlockedDrag : handleDragEnter}
+                    onDragLeave={uploadBlocked ? handleBlockedDrag : handleDragLeave}
+                    onDragOver={uploadBlocked ? handleBlockedDrag : handleDragOver}
+                    onDrop={handleDrop /* when blocked, addFiles rejects it with the reason */}
                     onClick={() => !uploadBlocked && fileInputRef.current?.click()}
+                    onKeyDown={(e) => {
+                      if (!uploadBlocked && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        fileInputRef.current?.click();
+                      }
+                    }}
                   >
+                    {/* The actual control is this div (role="button", keyboard-operable above) -
+                        the native input is display:none so it's unfocusable and never reached
+                        by Tab or a screen reader; its id/aria-labelledby just keep the element
+                        itself correctly labeled for the rare case something queries it directly. */}
                     <input
+                      id="contact-upload"
                       ref={fileInputRef}
                       type="file"
                       multiple
+                      aria-labelledby="contact-upload-label"
                       accept={allowedTypes.map((ext) => `.${ext}`).join(',')}
                       onChange={(e) => addFiles(Array.from(e.target.files || []))}
                       style={{ display: 'none' }}
                       disabled={uploadBlocked}
+                      tabIndex={-1}
                     />
                     <div className="dropzone-content">
                       <i className={`fas ${isDragging ? 'fa-cloud-download-alt' : 'fa-cloud-upload-alt'} dropzone-icon`}></i>
-                      <p className="dropzone-text">{uploadBlocked ? `Maximal ${maxFiles} Dateien erreicht` : (isDragging ? form.dropzoneDragging : form.dropzoneText)}</p>
-                      <span className="dropzone-hint">{uploadHint}</span>
+                      <p className="dropzone-text" id="contact-upload-text">{uploadBlocked ? `Maximal ${maxFiles} Dateien erreicht` : (isDragging ? form.dropzoneDragging : form.dropzoneText)}</p>
+                      <span className="dropzone-hint" id="contact-upload-hint">{uploadHint}</span>
                     </div>
                   </div>
 
@@ -203,7 +236,7 @@ const Contact: React.FC<ContactProps> = ({ uploadsEnabled = true }) => {
                             <span className="file-name">{file.name}</span>
                             <span className="file-size">{formatSize(file.size)}</span>
                           </div>
-                          <button type="button" className="file-remove" onClick={(ev) => { ev.stopPropagation(); removeFile(index); }}>
+                          <button type="button" className="file-remove" aria-label={`${file.name} entfernen`} onClick={(ev) => { ev.stopPropagation(); removeFile(index); }}>
                             <i className="fas fa-times"></i>
                           </button>
                         </div>

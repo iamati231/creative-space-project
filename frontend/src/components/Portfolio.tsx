@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useContent } from '../context/ContentContext';
+import SectionStatus from './SectionStatus';
 
 const Portfolio: React.FC = () => {
   const content = useContent() as any;
   const { sectionTitle, slides = [] } = content.portfolio || {};
+  const { isLoading } = content;
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isAutoPlay, setIsAutoPlay] = useState(true);
 
@@ -23,6 +25,13 @@ const Portfolio: React.FC = () => {
       <div className="container">
         <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>
 
+        <SectionStatus
+          loading={Boolean(isLoading)}
+          empty={!isLoading && slides.length === 0}
+          emptyLabel="Noch keine Portfolio-Projekte hinterlegt."
+        />
+
+        {!isLoading && slides.length > 0 && (
         <div
           className="slider-wrapper"
           onMouseEnter={() => setIsAutoPlay(false)}
@@ -71,6 +80,7 @@ const Portfolio: React.FC = () => {
             </button>
           </div>
         </div>
+        )}
       </div>
     </section>
   );
