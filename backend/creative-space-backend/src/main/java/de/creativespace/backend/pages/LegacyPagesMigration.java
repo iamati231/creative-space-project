@@ -11,6 +11,7 @@ import de.creativespace.backend.pages.PageService.PageDraft;
 import de.creativespace.backend.pages.PageService.PageValidationException;
 import de.creativespace.backend.pages.PageService.PageView;
 import de.creativespace.backend.settings.AppSetting;
+import de.creativespace.backend.settings.LegacyWriteLock;
 import de.creativespace.backend.settings.SettingsService;
 import de.creativespace.backend.translations.TranslationRepository;
 import jakarta.persistence.EntityManager;
@@ -173,6 +174,7 @@ public class LegacyPagesMigration {
         mapped.pages().forEach(this::store);
 
         settings.initIfAbsent(CUTOVER_KEY, "false", MARKER_CATEGORY, "true, sobald die Website die Seiten statt der Einstellungen liest");
+        settings.initIfAbsent(LegacyWriteLock.KEY, "false", MARKER_CATEGORY, "true sperrt Schreibzugriffe auf content.* und seo.* samt Übersetzungen");
         settings.initIfAbsent(HASH_KEY, hash, MARKER_CATEGORY, "Fingerabdruck der zuletzt aus den Einstellungen angelegten Seiten");
         settings.set(HASH_KEY, hash);
         settings.initIfAbsent(STATE_KEY, "", MARKER_CATEGORY, "Zustand der zuletzt aus den Einstellungen angelegten Seiten; daran erkennt die Migration Änderungen im CMS");

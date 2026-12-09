@@ -1,6 +1,7 @@
 package de.creativespace.backend.translations;
 
 import de.creativespace.backend.common.ApiResponse;
+import de.creativespace.backend.settings.LegacyWriteLock;
 import de.creativespace.backend.settings.SettingsService;
 import de.creativespace.backend.settings.UnpublishedPosts;
 import org.springframework.http.ResponseEntity;
@@ -14,10 +15,13 @@ public class TranslationController {
 
     private final TranslationService translationService;
     private final SettingsService settingsService;
+    private final LegacyWriteLock legacyWriteLock;
 
-    public TranslationController(TranslationService translationService, SettingsService settingsService) {
+    public TranslationController(TranslationService translationService, SettingsService settingsService,
+                                 LegacyWriteLock legacyWriteLock) {
         this.translationService = translationService;
         this.settingsService = settingsService;
+        this.legacyWriteLock = legacyWriteLock;
     }
 
     // ── Public Endpoints ─────────────────────────────────────────────────────
@@ -68,7 +72,10 @@ public class TranslationController {
     @PostMapping("/api/admin/translations")
     public ResponseEntity<ApiResponse<Translation>> createOrUpdateTranslation(
             @RequestBody TranslationRequest request) {
-        
+        if (legacyWriteLock.blocks(request.getKey())) {
+            return legacyWriteLock.refusal();
+        }
+
         Translation translation = translationService.createOrUpdateTranslation(
                 request.getKey(),
                 request.getLangCode(),
@@ -86,7 +93,10 @@ public class TranslationController {
     public ResponseEntity<ApiResponse<Void>> deleteTranslation(
             @PathVariable String key,
             @PathVariable String langCode) {
-        
+        if (legacyWriteLock.blocks(key)) {
+            return legacyWriteLock.refusal();
+        }
+
         translationService.deleteTranslation(key, langCode);
         return ResponseEntity.ok(ApiResponse.ok("Übersetzung gelöscht", null));
     }
@@ -97,6 +107,9 @@ public class TranslationController {
     @PostMapping("/api/admin/translations/auto-translate")
     public ResponseEntity<ApiResponse<Translation>> autoTranslate(
             @RequestBody AutoTranslateRequest request) {
+        if (legacyWriteLock.blocks(request.getKey())) {
+            return legacyWriteLock.refusal();
+        }
 
         Translation translation = translationService.autoTranslateAndSave(
                 request.getKey(),

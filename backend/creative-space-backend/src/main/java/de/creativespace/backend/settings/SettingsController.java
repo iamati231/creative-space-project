@@ -22,10 +22,13 @@ public class SettingsController {
 
     private final SettingsService settingsService;
     private final AuditLogService auditLogService;
+    private final LegacyWriteLock legacyWriteLock;
 
-    public SettingsController(SettingsService settingsService, AuditLogService auditLogService) {
+    public SettingsController(SettingsService settingsService, AuditLogService auditLogService,
+                              LegacyWriteLock legacyWriteLock) {
         this.settingsService = settingsService;
         this.auditLogService = auditLogService;
+        this.legacyWriteLock = legacyWriteLock;
     }
 
     /**
@@ -100,6 +103,9 @@ public class SettingsController {
     public ResponseEntity<ApiResponse<AppSetting>> update(
             @PathVariable String key,
             @RequestBody Map<String, String> body) {
+        if (legacyWriteLock.blocks(key)) {
+            return legacyWriteLock.refusal();
+        }
         if (!body.containsKey("value")) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Feld 'value' fehlt im Request-Body"));
         }
@@ -169,6 +175,9 @@ public class SettingsController {
         if (updates == null || updates.isEmpty()) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Keine Settings zum Aktualisieren übergeben"));
         }
+        if (legacyWriteLock.blocksAny(updates.keySet())) {
+            return legacyWriteLock.refusal();
+        }
         for (Map.Entry<String, SettingsService.SettingUpdate> entry : updates.entrySet()) {
             if (entry.getKey() == null || entry.getKey().isBlank()) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Leerer Key ist nicht erlaubt"));
@@ -202,6 +211,9 @@ public class SettingsController {
     public ResponseEntity<ApiResponse<AppSetting>> saveDraft(
             @PathVariable String key,
             @RequestBody Map<String, String> body) {
+        if (legacyWriteLock.blocks(key)) {
+            return legacyWriteLock.refusal();
+        }
         if (!body.containsKey("value")) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Feld 'value' fehlt im Request-Body"));
         }
@@ -218,6 +230,9 @@ public class SettingsController {
 
     @PostMapping("/api/admin/settings/{key}/publish")
     public ResponseEntity<ApiResponse<AppSetting>> publishDraft(@PathVariable String key) {
+        if (legacyWriteLock.blocks(key)) {
+            return legacyWriteLock.refusal();
+        }
         try {
             AppSetting published = settingsService.publishDraft(key);
             auditLogService.log("SETTING_PUBLISH", "SETTING", key, "Draft veröffentlicht");
