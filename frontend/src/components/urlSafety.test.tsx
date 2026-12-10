@@ -10,6 +10,7 @@ import Portfolio from './Portfolio';
 import Blog from './Blog';
 import BlogDetailPage from './BlogDetailPage';
 import ResponsiveImage from './ResponsiveImage';
+import { SectionRenderer } from '../sections/SectionRenderer';
 
 // Stored content is not trusted at render time (#XSS): hrefs, image sources and CSS backgrounds that come from
 // settings, translations or pages go through utils/safeUrl before they reach an element. The values below are what an
@@ -222,6 +223,43 @@ describe('Blog', () => {
     expectNoScriptUrls(container);
     expect(container.querySelectorAll('img').length).toBeGreaterThan(0);
     container.querySelectorAll('img').forEach((img) => expect(img).not.toHaveAttribute('src'));
+  });
+});
+
+describe('SectionRenderer', () => {
+  // The way a page renders its sections (#34b): the renderer hands the stored content to the same components, so what they
+  // neutralise is neutralised here too, for every section type that carries a URL.
+  test('hostile stored values are inert in every section type that has one', () => {
+    mockContent = { blog: { posts: [{ title: 'Beitrag', excerpt: 'e', date: 'd', author: 'a', image: SCRIPT }] } };
+    const { container } = render(
+      <MemoryRouter>
+        <SectionRenderer
+          type="hero"
+          variant="default"
+          content={{ title: 'T', subtitle: 'S', buttons: { primary: { label: 'Kontakt aufnehmen', href: SCRIPT }, secondary: { label: 'Mehr sehen', href: OBFUSCATED } } }}
+        />
+        <SectionRenderer
+          type="about"
+          variant="default"
+          content={{ sectionTitle: 'Ueber uns', heading: 'H', button: { label: 'Weiter', href: VBSCRIPT }, image: { src: DATA_HTML, alt: 'Team' } }}
+        />
+        <SectionRenderer type="portfolio" variant="default" content={{ sectionTitle: 'P', slides: [{ title: 'x', subtitle: 's', bg: DATA_HTML, tag: 't' }] }} />
+        <SectionRenderer type="blog" variant="default" content={{ sectionTitle: 'B', readMoreLabel: 'Mehr lesen' }} />
+        <SectionRenderer type="contact" variant="default" content={{ sectionTitle: 'K', socials: [{ icon: 'fab fa-twitter', href: SCRIPT }] }} />
+        <SectionRenderer type="custom" variant="cards" content={{ title: 'C', cards: [{ title: 'Karte', text: 't', image: DATA_HTML }] }} />
+        <SectionRenderer type="custom" variant="text" content={{ title: 'C', text: 't', button: { label: 'Los', href: VBSCRIPT } }} />
+        <SectionRenderer type="blog-post" variant="default" content={{ title: 'Eins', image: SCRIPT }} />
+      </MemoryRouter>,
+    );
+
+    expectNoScriptUrls(container);
+    // the sections did render, so the check above is not vacuous
+    expect(screen.getByText('Kontakt aufnehmen').closest('a')).not.toHaveAttribute('href');
+    expect(screen.getByText('Mehr sehen').closest('a')).not.toHaveAttribute('href');
+    expect(screen.getByText('Weiter')).toHaveAttribute('href', '#');
+    expect(screen.getByAltText('Team')).not.toHaveAttribute('src');
+    expect(screen.queryByAltText('Karte')).toBeNull();
+    expect(screen.getByText('Los')).toHaveAttribute('href', '#contact');
   });
 });
 
