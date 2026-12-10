@@ -26,7 +26,7 @@
   margin: 0;
 }
 
-.section-title {
+:where(.admin-layout) .section-title {
   font-size: 1.1rem;
   font-weight: 600;
   color: var(--admin-text-strong);
@@ -137,7 +137,7 @@
 
 .user-form-inline { padding: 0.25rem 0; }
 
-.form-group {
+:where(.admin-layout) .form-group {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -145,7 +145,7 @@
   min-width: 180px;
 }
 
-.form-group label {
+:where(.admin-layout) .form-group label {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--admin-text-secondary);

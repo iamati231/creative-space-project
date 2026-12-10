@@ -1,3 +1,6 @@
+/* Everything in this file is for the login screen and nothing else: the bundle holds every stylesheet on every page, and a bare
+   `.btn-primary` or `.form-group` here styled the buttons and the form of the public site. :where() keeps the specificity of the
+   rules as it was, so the screen and its cascade are the same. */
 .admin-login-page {
   min-height: 100vh;
   display: flex;
@@ -7,37 +10,37 @@
   padding: 2rem;
 }
 
-.login-container {
+:where(.admin-login-page) .login-container {
   width: 100%;
   max-width: 400px;
 }
 
-.login-card {
+:where(.admin-login-page) .login-card {
   background: white;
   border-radius: 12px;
   padding: 3rem 2.5rem;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
 }
 
-.login-card h1 {
+:where(.admin-login-page) .login-card h1 {
   font-size: 2rem;
   margin-bottom: 0.5rem;
   color: #1e293b;
   text-align: center;
 }
 
-.login-subtitle {
+:where(.admin-login-page) .login-subtitle {
   text-align: center;
   color: #64748b;
   margin-bottom: 2rem;
   font-size: 0.95rem;
 }
 
-.form-group {
+:where(.admin-login-page) .form-group {
   margin-bottom: 1.5rem;
 }
 
-.form-group label {
+:where(.admin-login-page) .form-group label {
   display: block;
   margin-bottom: 0.5rem;
   color: #334155;
@@ -45,7 +48,7 @@
   font-size: 0.9rem;
 }
 
-.form-group input {
+:where(.admin-login-page) .form-group input {
   width: 100%;
   padding: 0.75rem 1rem;
   border: 2px solid #e2e8f0;
@@ -54,18 +57,18 @@
   transition: all 0.3s ease;
 }
 
-.form-group input:focus {
+:where(.admin-login-page) .form-group input:focus {
   outline: none;
   border-color: #667eea;
   box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
 }
 
-.form-group input:disabled {
+:where(.admin-login-page) .form-group input:disabled {
   background-color: #f1f5f9;
   cursor: not-allowed;
 }
 
-.btn-primary {
+:where(.admin-login-page) .btn-primary {
   width: 100%;
   padding: 0.875rem;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -79,18 +82,18 @@
   margin-top: 1rem;
 }
 
-.btn-primary:hover:not(:disabled) {
+:where(.admin-login-page) .btn-primary:hover:not(:disabled) {
   transform: translateY(-2px);
   box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
 }
 
-.btn-primary:disabled {
+:where(.admin-login-page) .btn-primary:disabled {
   opacity: 0.6;
   cursor: not-allowed;
   transform: none;
 }
 
-.error-message {
+:where(.admin-login-page) .error-message {
   background-color: #fee2e2;
   color: #991b1b;
   padding: 0.75rem 1rem;

@@ -47,4 +47,24 @@ function findRuleBody(css, selector) {
   return rule ? rule.body : null;
 }
 
-module.exports = { parseRules, findRuleBody };
+// The individual selectors of a stylesheet: `a, b` is two, a comma inside :is(...) or :not(...) separates nothing, and the steps of an
+// animation (`from`, `50%`) are no selectors.
+function listSelectors(css) {
+  const found = [];
+  for (const { selector } of parseRules(css)) {
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i <= selector.length; i++) {
+      const ch = selector[i];
+      if (ch === '(' || ch === '[') depth++;
+      else if (ch === ')' || ch === ']') depth--;
+      else if (i === selector.length || (ch === ',' && depth === 0)) {
+        found.push(selector.slice(start, i).trim());
+        start = i + 1;
+      }
+    }
+  }
+  return found.filter((s) => s && !/^(from|to|\d+(\.\d+)?%)$/.test(s));
+}
+
+module.exports = { parseRules, findRuleBody, listSelectors };
