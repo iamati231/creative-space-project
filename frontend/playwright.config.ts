@@ -31,9 +31,9 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    // pages-migration and url-safety-admin check data, API responses and the admin preview, not a viewport: running them on
+    // pages-migration, pages-history and url-safety-admin check data, API responses and the admin preview, not a viewport: running them on
     // both projects would only repeat their writes (and logins, which are rate limited) on the shared stack, and double their
     // entries in the totals.
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /(pages-migration|url-safety-admin)\.spec\.ts/ },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /(pages-migration|pages-history|url-safety-admin)\.spec\.ts/ },
   ],
 });

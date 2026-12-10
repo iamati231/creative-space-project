@@ -112,11 +112,12 @@ public class LegacyPagesMigration implements CutoverGate {
     private final AuditLogService auditLogService;
     private final EntityManager entityManager;
     private final LegacyWriteLock legacyWriteLock;
+    private final PageContentAudit contentAudit;
 
     public LegacyPagesMigration(PageService pageService, PageRepository pages, PageRevisionRepository revisions,
                                 SettingsService settings, TranslationRepository translations,
                                 AuditLogService auditLogService, EntityManager entityManager,
-                                LegacyWriteLock legacyWriteLock) {
+                                LegacyWriteLock legacyWriteLock, PageContentAudit contentAudit) {
         this.pageService = pageService;
         this.pages = pages;
         this.revisions = revisions;
@@ -125,6 +126,7 @@ public class LegacyPagesMigration implements CutoverGate {
         this.auditLogService = auditLogService;
         this.entityManager = entityManager;
         this.legacyWriteLock = legacyWriteLock;
+        this.contentAudit = contentAudit;
     }
 
     /** What stands in the way of the cutover (see {@link CutoverGate}); the same list {@link #verify()} shows. */
@@ -173,7 +175,7 @@ public class LegacyPagesMigration implements CutoverGate {
         String hash = fingerprint(mapped.pages());
         String stored = settings.getOrNull(HASH_KEY);
         if (!force && hash.equals(stored) && pages.countByLegacyRefIsNotNull() == mapped.pages().size()) {
-            return result(Outcome.UNCHANGED, hash, mapped, storedReport(mapped));
+            return result(Outcome.UNCHANGED, hash, mapped, withStoredFindings(mapped.report()));
         }
 
         List<String> edited = editedPages(pages.findByLegacyRefIsNotNullOrderById());
@@ -194,7 +196,7 @@ public class LegacyPagesMigration implements CutoverGate {
         settings.initIfAbsent(STATE_KEY, "", MARKER_CATEGORY, "Zustand der zuletzt aus den Einstellungen angelegten Seiten; daran erkennt die Migration Änderungen im CMS");
         settings.set(STATE_KEY, serialize(pages.findByLegacyRefIsNotNullOrderById()));
 
-        RunResult result = result(stored == null || stored.isBlank() ? Outcome.CREATED : Outcome.REBUILT, hash, mapped, storedReport(mapped));
+        RunResult result = result(stored == null || stored.isBlank() ? Outcome.CREATED : Outcome.REBUILT, hash, mapped, withStoredFindings(mapped.report()));
         auditLogService.log("PAGES_LEGACY_MIGRATION", "PAGE", "legacy", result.outcome() + ": " + result.pages() + " Seiten, "
                 + result.published() + " veröffentlicht, " + result.drafts() + " Entwürfe, "
                 + result.report().findings().size() + " Hinweise"
@@ -228,7 +230,7 @@ public class LegacyPagesMigration implements CutoverGate {
         }
         stored.keySet().forEach(ref -> deviations.add(ref + ": Seite wird aus den Einstellungen nicht mehr erzeugt"));
 
-        Report report = withSchemaViolations(expected.report(), mirror, revisionsById);
+        Report report = withStoredFindings(expected.report());
 
         boolean hashMatches = fingerprint(expected.pages()).equals(settings.getOrNull(HASH_KEY));
         boolean cutover = isCutOver();
@@ -245,51 +247,20 @@ public class LegacyPagesMigration implements CutoverGate {
         return byId;
     }
 
-    /** What a run and {@link #verify()} both show: the mapper's report and the schema violations of the mirror as it is stored. */
-    private Report storedReport(Result mapped) {
-        List<Page> mirror = pages.findByLegacyRefIsNotNullOrderById();
-        return withSchemaViolations(mapped.report(), mirror, revisionsOf(mirror));
-    }
-
-    private static Report withSchemaViolations(Report mapped, List<Page> mirror, Map<Long, PageRevision> revisionsById) {
-        List<Finding> violations = schemaViolations(mirror, revisionsById);
-        if (violations.isEmpty()) {
+    /**
+     * What a run and {@link #verify()} both show: the mapper's report, and what the stored pages hold that a page write would
+     * refuse today: sections that break the section schema (#34) and URLs that may not be used (#83), in the current revisions
+     * and in the history of every page, mirror or editor page alike (see {@link PageContentAudit}).
+     */
+    private Report withStoredFindings(Report mapped) {
+        entityManager.flush();   // the audit reads the rows themselves, not the entities
+        List<Finding> stored = contentAudit.findings();
+        if (stored.isEmpty()) {
             return mapped;
         }
         List<Finding> findings = new ArrayList<>(mapped.findings());
-        findings.addAll(violations);
+        findings.addAll(stored);
         return new Report(List.copyOf(findings), mapped.translations(), mapped.baseLanguageRows());
-    }
-
-    /**
-     * The stored mirror revisions that break the section schema (#34), as findings. The migration copies what the Settings
-     * hold and does not fail on it (legacy content is free-form JSON the site tolerates), so this is where it shows, before
-     * the pages are served. Every revision counts: the draft is what the editor shows, a published revision (when it is another
-     * one) is what the site serves.
-     */
-    private static List<Finding> schemaViolations(List<Page> mirror, Map<Long, PageRevision> revisionsById) {
-        SectionSchemaValidator schema = SectionSchemaValidator.shared();
-        List<Finding> findings = new ArrayList<>();
-        for (Page page : mirror) {
-            // One row is both the draft and the published revision until an editor saves: then they are told apart.
-            boolean separate = page.getPublishedRevisionId() != null && !page.getPublishedRevisionId().equals(page.getDraftRevisionId());
-            schemaViolations(findings, schema, separate ? page.getLegacyRef() + " (Entwurf)" : page.getLegacyRef(),
-                    revisionsById.get(page.getDraftRevisionId()));
-            if (separate) {
-                schemaViolations(findings, schema, page.getLegacyRef() + " (veröffentlicht)", revisionsById.get(page.getPublishedRevisionId()));
-            }
-        }
-        return findings;
-    }
-
-    private static void schemaViolations(List<Finding> findings, SectionSchemaValidator schema, String subject, PageRevision revision) {
-        if (revision == null) {
-            return;
-        }
-        List<String> violations = schema.violations(revision.getContent(), SCHEMA_VIOLATIONS_SHOWN);
-        if (!violations.isEmpty()) {
-            findings.add(new Finding(SCHEMA_VIOLATION, subject, String.join("; ", violations)));
-        }
     }
 
     // ── Run ───────────────────────────────────────────────────────────────────
@@ -399,11 +370,6 @@ public class LegacyPagesMigration implements CutoverGate {
 
     private static final int MAX_LISTED = 10;
 
-    /** The finding for a stored mirror revision that breaks the section schema (the cutover gate blocks on it). */
-    static final String SCHEMA_VIOLATION = "SCHEMA_VIOLATION";
-    /** Per revision; the first ones are enough to find the setting that is wrong. */
-    private static final int SCHEMA_VIOLATIONS_SHOWN = 3;
-
     /**
      * Why the settings API refuses {@code system.pages.cutover = true} right now. One entry per reason, each naming
      * what to look at: the Settings are not frozen, changed since the last run, the pages deviate from them, or a
@@ -428,11 +394,17 @@ public class LegacyPagesMigration implements CutoverGate {
         if (!deviations.isEmpty()) {
             blockers.add("Die Seiten weichen von den Einstellungen ab: " + listed(deviations) + ".");
         }
-        List<String> violating = report.findings().stream().filter(finding -> finding.code().equals(SCHEMA_VIOLATION))
+        List<String> violating = report.findings().stream().filter(finding -> finding.code().equals(PageContentAudit.SCHEMA_VIOLATION))
                 .map(finding -> finding.subject() + ": " + finding.message()).toList();
         if (!violating.isEmpty()) {
             blockers.add("Abschnitte verletzen das Schema (die Einstellungen korrigieren und die Migration erneut ausführen, oder die "
                     + "Seite im Editor korrigieren): " + listed(violating) + ".");
+        }
+        List<String> unsafeUrls = report.findings().stream().filter(finding -> finding.code().equals(PageContentAudit.UNSAFE_URL))
+                .map(finding -> finding.subject() + ": " + finding.message()).toList();
+        if (!unsafeUrls.isEmpty()) {
+            blockers.add("Seiten enthalten URLs, die nicht verwendet werden dürfen (die Einstellungen korrigieren und die Migration "
+                    + "erneut ausführen, oder die Seite im Editor korrigieren und veröffentlichen): " + listed(unsafeUrls) + ".");
         }
         List<String> uncarried = report.findings().stream()
                 .filter(finding -> finding.code().equals(LegacyContentMapper.TEXT_NOT_CARRIED)).map(Finding::subject).toList();

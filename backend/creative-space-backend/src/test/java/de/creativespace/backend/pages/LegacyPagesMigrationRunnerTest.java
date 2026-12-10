@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import de.creativespace.backend.pages.LegacyContentMapper.Finding;
 import de.creativespace.backend.pages.LegacyContentMapper.Report;
 import de.creativespace.backend.pages.LegacyPagesMigration.MigrationFailedException;
 import de.creativespace.backend.pages.LegacyPagesMigration.MigrationRefusedException;
@@ -78,6 +79,55 @@ class LegacyPagesMigrationRunnerTest {
         assertEquals(List.of(Level.WARN), logged.list.stream().map(ILoggingEvent::getLevel).toList(),
                 "the operator has to decide, the next start asks again: not an error, and not silence either");
         assertTrue(logged.list.getFirst().getFormattedMessage().contains("discardEdits"), logged.list.getFirst().getFormattedMessage());
+    }
+
+    private List<ILoggingEvent> loggedByRunning(RunResult result) {
+        when(migration.run(false)).thenReturn(result);
+        Logger logger = (Logger) LoggerFactory.getLogger(LegacyPagesMigrationRunner.class);
+        ListAppender<ILoggingEvent> logged = new ListAppender<>();
+        logged.start();
+        logger.addAppender(logged);
+        try {
+            runner.run();
+        } finally {
+            logger.detachAppender(logged);
+        }
+        return logged.list;
+    }
+
+    private static RunResult unchangedWith(Finding... findings) {
+        return new RunResult(Outcome.UNCHANGED, "hash", 5, 4, 1, new Report(List.of(findings), Map.of(), 0));
+    }
+
+    @Test
+    void aUrlThatMayNotBeUsed_isLoggedAtEveryStart_evenWhenNothingChanged() {
+        Finding unsafe = new Finding(PageContentAudit.UNSAFE_URL, "home", "Ungültige URL in 'content' bei /0/content/href: das Schema 'javascript:' ist hier nicht erlaubt");
+
+        List<ILoggingEvent> logged = loggedByRunning(unchangedWith(unsafe));
+
+        assertEquals(1, logged.stream().filter(event -> event.getLevel() == Level.WARN).count(), logged.toString());
+        assertTrue(logged.stream().anyMatch(event -> event.getFormattedMessage().contains(PageContentAudit.UNSAFE_URL)
+                && event.getFormattedMessage().contains("home") && event.getFormattedMessage().contains("javascript:")), logged.toString());
+    }
+
+    @Test
+    void aSectionThatBreaksTheSchema_isLoggedAtEveryStart_evenWhenNothingChanged() {
+        Finding broken = new Finding(PageContentAudit.SCHEMA_VIOLATION, "Seite 7 (mine)", "/0/type: unbekannter Typ 'carousel'");
+
+        List<ILoggingEvent> logged = loggedByRunning(unchangedWith(broken));
+
+        assertEquals(1, logged.stream().filter(event -> event.getLevel() == Level.WARN).count(), logged.toString());
+        assertTrue(logged.stream().anyMatch(event -> event.getFormattedMessage().contains(PageContentAudit.SCHEMA_VIOLATION)
+                && event.getFormattedMessage().contains("Seite 7 (mine)") && event.getFormattedMessage().contains("/0/type")), logged.toString());
+    }
+
+    @Test
+    void otherFindings_andTheHistory_arePartOfTheReportButNotRepeatedAtEveryStart() {
+        List<ILoggingEvent> logged = loggedByRunning(unchangedWith(new Finding("SANITIZED", "home", "ersetzt"),
+                new Finding(PageContentAudit.UNSAFE_URL_IN_HISTORY, "home", "Revision 1: ..."),
+                new Finding(PageContentAudit.SCHEMA_VIOLATION_IN_HISTORY, "home", "Revision 1: /0/type: ...")));
+
+        assertEquals(List.of(), logged.stream().filter(event -> event.getLevel() == Level.WARN).toList());
     }
 
     @Test

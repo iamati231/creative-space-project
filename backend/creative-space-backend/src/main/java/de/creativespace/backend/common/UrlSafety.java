@@ -313,6 +313,19 @@ public final class UrlSafety {
         return scan(key, value);
     }
 
+    /**
+     * The URL fields of a JSON document that is not a setting: the sections of a page, its SEO fields, the translation snapshot
+     * of a revision. The pointer of a violation is a JSON pointer into the document ({@code /0/content/buttons/primary/href});
+     * a key with dots is a path ({@code section.hero.bg}), as in a translation row, and its last part names the field.
+     */
+    public static List<Violation> inDocument(JsonNode document) {
+        List<Violation> found = new ArrayList<>();
+        if (document != null) {
+            walk(document, List.of(), "", found);
+        }
+        return found;
+    }
+
     /** The message for the first violation of a value, or null when there is none. */
     public static String firstError(String key, List<Violation> violations) {
         return violations.isEmpty() ? null : "Ungültige URL in '" + key + "'" + (violations.get(0).pointer().isEmpty() ? ": " : " bei ")
@@ -371,18 +384,22 @@ public final class UrlSafety {
         return found;
     }
 
-    /** {@code owners} are the names of the fields around the node, outermost first (array indexes are not names). */
+    /**
+     * {@code owners} are the names of the fields around the node, outermost first (array indexes are not names). A key with
+     * dots is a path: its parts are owners too and the last one names the field, so {@code section.logo.url} is an image.
+     */
     private static void walk(JsonNode node, List<String> owners, String pointer, List<Violation> found) {
         if (node.isObject()) {
             for (Map.Entry<String, JsonNode> property : node.properties()) {
-                String child = pointer + "/" + property.getKey().replace("~", "~0").replace("/", "~1");
-                Context context = property.getValue().isString() ? contextOfField(owners, property.getKey()) : null;
+                String child = pointer + "/" + inPointer(property.getKey());
+                List<String> path = new ArrayList<>(owners);
+                path.addAll(Arrays.asList(property.getKey().split("\\.", -1)));
+                Context context = property.getValue().isString()
+                        ? contextOfField(path.subList(0, path.size() - 1), path.get(path.size() - 1)) : null;
                 if (context != null) {
                     check(property.getValue().stringValue(), context, child, found);
                 } else {
-                    owners.add(property.getKey());
-                    walk(property.getValue(), owners, child, found);
-                    owners.remove(owners.size() - 1);
+                    walk(property.getValue(), path, child, found);
                 }
             }
         } else if (node.isArray()) {
@@ -390,6 +407,11 @@ public final class UrlSafety {
                 walk(node.get(i), owners, pointer + "/" + i, found);
             }
         }
+    }
+
+    /** A key as a segment of a JSON pointer, printable and short: a key comes from stored content, and a message may end up in a log. */
+    private static String inPointer(String key) {
+        return printable(key.replace("~", "~0").replace("/", "~1"), EXCERPT_LENGTH);
     }
 
     private static void check(String value, Context context, String pointer, List<Violation> found) {
@@ -412,17 +434,18 @@ public final class UrlSafety {
 
     /** A printable excerpt: controls and invisible characters shown as \\uXXXX, so a value cannot forge a log line. */
     public static String excerpt(String value) {
-        if (value == null) {
-            return "";
-        }
+        return value == null ? "" : printable(value, EXCERPT_LENGTH);
+    }
+
+    private static String printable(String text, int limit) {
         StringBuilder out = new StringBuilder();
-        value.codePoints().limit(EXCERPT_LENGTH).forEach(cp -> {
+        text.codePoints().limit(limit).forEach(cp -> {
             if (cp < 0x20 || (cp >= 0x7f && cp <= 0x9f) || Character.getType(cp) == Character.FORMAT || Character.isWhitespace(cp) && cp != ' ') {
                 out.append(String.format("\\u%04x", cp));
             } else {
                 out.appendCodePoint(cp);
             }
         });
-        return value.codePointCount(0, value.length()) > EXCERPT_LENGTH ? out + "…" : out.toString();
+        return text.codePointCount(0, text.length()) > limit ? out + "…" : out.toString();
     }
 }

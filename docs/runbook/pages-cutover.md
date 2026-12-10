@@ -52,21 +52,38 @@ curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/admin/pages/migration/verif
   Abschnitt 2, Schritt 5). Leer ist die Liste erst, wenn 24.3.1 diese Sperre im Code aufgehoben hat.
 - `data.report` ist die Liste dessen, was die Migration nicht exakt abbilden konnte (z. B. Übersetzungen, deren Struktur vom
   deutschen Original abweicht). Sie ist **vor dem Umstieg zu lesen** und zu bewerten; sie wird nicht migriert, nur gemeldet.
-  Drei Arten von Hinweisen haben Folgen:
+  Vier Arten von Hinweisen haben Folgen:
   - `TRANSLATION_TEXT_NOT_CARRIED`: ein übersetzter Text, den die Website heute zeigt und den die Seiten nicht abbilden können
     (die ganze Übersetzungszeile hat mehr Einträge als das deutsche Original). Er **blockiert den Umstieg**: kein Umstieg mit nicht
     migrierten Übersetzungen. Abhilfe: die Zeile korrigieren oder löschen (die Schreibsperre dazu kurz aufheben), dann erneut
     ausführen. Die übrigen nicht abgebildeten Zeilen (`report.translations.<sprache>.unmapped`) zeigt die Website heute nicht;
     sie sind eine Bestandsliste und blockieren nicht.
-  - `SCHEMA_VIOLATION` (Teil von `report.findings`, nur in `verify`): eine gespeicherte Seitenrevision verletzt das Schema der
-    Abschnitte (#34), z. B. `delay` als Text statt als Zahl. Die Migration kopiert, was in den Einstellungen steht, und bricht deshalb
-    nicht ab; `verify` nennt die Stelle (`home (Entwurf): /2/content/items/0/delay: …`, höchstens drei je Revision). Er **blockiert den
-    Umstieg**: kein Umstieg mit Seiten, die der Editor und der Import nicht annehmen würden. Abhilfe: die Einstellung korrigieren (die
-    Schreibsperre dazu kurz aufheben) und erneut ausführen, oder die Seite im Editor korrigieren. Ein Entwurf, der das Schema verletzt,
-    lässt sich im Editor **nicht veröffentlichen**: `POST …/{id}/publish` antwortet `400` und nennt die Stelle, die Seite bleibt
-    unverändert (Version, Zeiger, Veröffentlichung); erst den Entwurf korrigieren und speichern (auch das prüft), dann veröffentlichen.
-    Das gilt für jede Seite, auch für eine Spiegelseite (`legacyRef`) und für Entwürfe, die vor dem Schema entstanden sind. Nur die
-    Migration selbst veröffentlicht ihre Kopien unverändert.
+  - `SCHEMA_VIOLATION` und `URL_VIOLATION` (Teil von `report.findings`, in `run` und `verify`): eine gespeicherte Revision, auf die eine
+    Seite zeigt (Entwurf oder Veröffentlichung), verletzt das Schema der Abschnitte (#34, z. B. `delay` als Text statt als Zahl) oder
+    enthält eine URL, die nicht verwendet werden darf (#83: `javascript:`, `data:`, Steuerzeichen, ungültiger Host, ...; die Regeln
+    stehen im Runbook `url-safety.md`). Die Migration kopiert, was in den Einstellungen steht, und bricht deshalb nicht ab, und die
+    Seiten der Redakteure können Revisionen aus der Zeit vor den Regeln halten. Der Bericht prüft **jede** Seite nach dem, was sie
+    enthält, die Spiegelseite (`legacyRef`) wie die Seite aus dem Editor, ohne Ausnahme: Abschnitte, SEO-Felder und
+    Übersetzungs-Snapshot. `subject` nennt die Seite (bei abweichendem Entwurf mit „(Entwurf)“ oder „(veröffentlicht)“, eine Seite aus
+    dem Editor als `Seite <id> (<slug>)`), `message` die Stelle (`/2/content/items/0/delay: …` bzw.
+    `'content' bei /0/content/buttons/primary/href: …`, höchstens drei je Revision). Beide **blockieren den Umstieg**: kein Umstieg
+    mit Seiten, die der Editor und der Import nicht annehmen würden. Abhilfe: die Einstellung korrigieren (die Schreibsperre dazu
+    kurz aufheben) und erneut ausführen, oder die Seite im Editor korrigieren, den Entwurf speichern und veröffentlichen. Ein Entwurf,
+    der das Schema oder die URL-Regeln verletzt, lässt sich im Editor **nicht veröffentlichen**: `POST …/{id}/publish` antwortet `400`
+    und nennt die Stelle, die Seite bleibt unverändert (Version, Zeiger, Veröffentlichung); erst den Entwurf korrigieren und
+    speichern (auch das prüft), dann veröffentlichen. Das gilt für jede Seite und für Entwürfe, die vor den Regeln entstanden sind.
+    Nur die Migration selbst veröffentlicht ihre Kopien unverändert. Das Backend schreibt beide bei **jedem Start** als Warnung ins
+    Log, bis sie behoben sind, solange die Migration beim Start läuft: die Warnung kommt aus ihrem Lauf
+    (`LegacyPagesMigrationRunner`) und fehlt an einem Start ohne Lauf, also bei `app.pages.legacy-migration.enabled=false`, nach dem
+    Umstieg, bei einem abgelehnten Lauf (die Settings haben sich geändert und Spiegelseiten wurden bearbeitet) und bei einem
+    fehlgeschlagenen. Der Bericht (`GET …/migration/verify`, auch nach dem Umstieg) bleibt dann der Weg. **Folgeverbesserung für den
+    späteren Umstieg** (nicht Teil dieser Änderung): den Audit beim Start unabhängig von der Migration laufen lassen (eigener Runner,
+    der die aktuellen Verstöße meldet), damit die Warnung auch nach dem Umstieg bleibt.
+  - `SCHEMA_VIOLATION_IN_HISTORY` und `URL_VIOLATION_IN_HISTORY`: dieselben Verstöße in einer Revision, auf die keine Seite mehr zeigt (der
+    Verlauf), eine Meldung je Seite und Regel mit `Revision <id>: <Stelle>` (höchstens drei Revisionen). Sie **blockieren nicht**: der
+    Verlauf wird nie ausgeliefert und nie verändert oder gelöscht, und „Wiederherstellen“ prüft die Revision erneut und lehnt sie mit
+    `400` ab. Was der Import als Verlauf unverändert aufgenommen hat, steht so im Bericht. Zeigt eine Seite auf die Revision (etwa
+    nach dem Einspielen eines Auszugs), ist sie aktuell und blockiert.
   - `SLUG_COLLISION` und `SLUG_TRUNCATED`: siehe „Slugs und Weiterleitungen“ unten.
 - `data.cutover` ist `false`, solange nicht umgestellt wurde.
 
@@ -160,11 +177,29 @@ curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/
 | `422` | Das Dokument ist kein stimmiger Export; die Meldung nennt die Stelle (z. B. `pages[3].activeSlug: …`). Es wurde nichts geändert. |
 | `400` | Kein gültiges JSON (Syntaxfehler, doppelter Schlüssel, Inhalt nach dem Dokument), unbekannter `mode` oder leerer Body. |
 
-Der Import prüft das ganze Dokument, bevor er etwas schreibt (dieselben Regeln wie beim Speichern einer Seite, dazu gehört das
-Schema der Abschnitte: ein Abschnitt mit unbekanntem Typ, unbekannter Variante, falsch getyptem Inhalt oder doppelter `id` lehnt den
-Import ab, die Meldung nennt die Revision und die Stelle, z. B. `/2/content/items/0/delay`; dazu die Zeiger-Regeln der Tabellen), sperrt dann beide Tabellen für Schreibzugriffe (Leser, also die öffentliche Seite, werden nicht
+Der Import prüft das ganze Dokument, bevor er etwas schreibt (dieselben Regeln wie beim Speichern einer Seite, siehe unten; dazu die
+Zeiger-Regeln der Tabellen), sperrt dann beide Tabellen für Schreibzugriffe (Leser, also die öffentliche Seite, werden nicht
 blockiert; ein gleichzeitiges Speichern eines Redakteurs wird abgewartet) und läuft in **einer** Transaktion: bei jedem Fehler ist
 der alte Stand unverändert. Er schreibt einen Audit-Eintrag `PAGES_IMPORT`.
+
+**Aktuelle Revisionen und Verlauf.** Die beiden Regeln darüber, was die Abschnitte sagen, gelten für die Revisionen, auf die eine Seite
+zeigt (Entwurf und Veröffentlichung), wie beim Speichern: das Schema der Abschnitte (ein Abschnitt mit unbekanntem Typ, unbekannter
+Variante, falsch getyptem Inhalt oder doppelter `id` lehnt den Import ab) und die URL-Regeln aus `url-safety.md`. Die Meldung nennt die
+Revision und die Stelle, z. B. `/2/content/items/0/delay`. Eine Revision, auf die keine Seite zeigt (der Verlauf), nimmt der Import
+unverändert auf: sie kann älter sein als das Schema und die URL-Regeln, und ein Backup darf nicht später abgelehnt werden, als es
+geschrieben wurde; der Export danach ist wieder dasselbe Dokument. Die Ausnahme gilt nur für diese beiden Regeln und nur für den Verlauf:
+
+- Ob eine Revision Verlauf ist, entscheiden allein die Zeiger im Dokument (`draftRevisionId`, `publishedRevisionId`), nie ein
+  `legacyRef`. Zeigt eine Seite auf die Revision, ist sie aktuell und wird geprüft (`422`), auch wenn dieselbe Revision als Verlauf
+  durchgegangen wäre.
+- Alles andere prüft der Import für **jede** Revision, auch im Verlauf: gültiges JSON, die Größe (je Dokument höchstens 1.000.000
+  Zeichen), Zeichen, die die Datenbank nicht speichern kann, die Form (Slug, Titel, Seitentyp, Navigation, SEO-Schlüssel, Arrays und
+  Objekte, unbekannte oder fehlende Felder), eine eindeutige `id`, die Seite der Revision (`pageId` gibt es im Dokument) und dass die
+  Zeiger einer Seite auf Revisionen derselben Seite zeigen.
+- „Wiederherstellen“ prüft eine Revision aus dem Verlauf erneut gegen das aktuelle Schema und die URL-Regeln, bevor sie zum Entwurf
+  wird; eine abgelehnte (`400`) ändert nichts: Version, Zeiger und Veröffentlichung bleiben, es entsteht keine Revision. Eine gültige
+  Revision bleibt wiederherstellbar.
+- Der Bericht der Migration nennt den Verlauf (`SCHEMA_VIOLATION_IN_HISTORY`, `URL_VIOLATION_IN_HISTORY`), ohne den Umstieg zu blockieren.
 
 **Marker und Import.** Der Export enthält Seiten, nicht die Settings, also auch nicht die Migrations-Marker
 (`system.pages.migration.sourceHash`, `system.pages.migration.mirrorState`, `system.pages.cutover`, `system.pages.legacyWriteLock`).
@@ -185,43 +220,46 @@ der alte Stand unverändert. Er schreibt einen Audit-Eintrag `PAGES_IMPORT`.
 
   Danach mit `GET …/migration/verify` prüfen: `cutover` ist `true`.
 
-### Notfall: der Import lehnt einen Export ab, weil Revisionen das Schema verletzen
+### Notfall: der Import lehnt einen Export ab, weil eine aktuelle Revision das Schema oder die URL-Regeln verletzt
 
-Der Import wendet auf **jede** Revision des Exports dieselbe Schema-Prüfung an wie das Speichern, auch auf den Verlauf, und meldet die
-erste abgelehnte Revision: `422`, `revisions[7]: 'content' verletzt das Schema der Abschnitte: /2/content/items/0/delay: …` (`7` ist
-der Index im Array `revisions`, die Stelle ein JSON-Pointer in `content`, höchstens zehn Stellen). Das kann auch bei einem Export aus
-einem gesunden System passieren:
+Der Import wendet auf die Revisionen, auf die eine Seite zeigt (Entwurf und Veröffentlichung), dieselbe Schema- und URL-Prüfung an wie
+das Speichern und meldet die erste abgelehnte Revision: `422`, `revisions[7]: 'content' verletzt das Schema der Abschnitte:
+/2/content/items/0/delay: …` oder `revisions[7]: Ungültige URL in 'content' bei /0/content/buttons/primary/href: …` (`7` ist der
+Index im Array `revisions`, die Stelle ein JSON-Pointer in dem genannten Dokument, beim Schema höchstens zehn Stellen). Das kann auch
+bei einem Export aus einem gesunden System passieren, solange noch nichts behoben ist:
 
-- Die Migration übernimmt, was in den Settings steht, auch wenn es das Schema verletzt (`SCHEMA_VIOLATION`). Das ist Absicht: die
-  Kopie bleibt vollständig, und der Umstieg bleibt gesperrt, bis es behoben ist.
-- Korrigiert ein Redakteur die Seite, entsteht eine **neue** Revision; die alte, schemawidrige bleibt im Verlauf und steht im Export.
-  `verify` prüft nur die aktuellen Revisionen (Entwurf und Veröffentlichung) der Spiegelseiten, **nicht den Verlauf**: es kann sauber
-  sein, während der Export nicht importierbar ist.
-- Dasselbe gilt für Revisionen, die vor dem Schema entstanden sind.
+- Die Migration übernimmt, was in den Settings steht, auch wenn es das Schema oder die URL-Regeln verletzt (`SCHEMA_VIOLATION`,
+  `URL_VIOLATION`). Das ist Absicht: die Kopie bleibt vollständig, und der Umstieg bleibt gesperrt, bis es behoben ist. Der Import
+  verhält sich dazu wie der Bericht: beide prüfen die aktuellen Revisionen.
+- Der Verlauf ist kein Grund mehr: eine alte Revision, die das Schema oder die URL-Regeln verletzt, steht im Export und wird
+  unverändert importiert (`verify` meldet sie als `SCHEMA_VIOLATION_IN_HISTORY` bzw. `URL_VIOLATION_IN_HISTORY`, ohne Folge für den
+  Umstieg).
 
 Wege, in dieser Reihenfolge:
 
 1. **Den Auszug der Seiten-Tabellen einspielen** (Abschnitt 5). Er enthält Seiten und alle Revisionen unverändert und geht am Import
-   vorbei, also auch an dessen Schema-Prüfung; er braucht keine laufende Anwendung. Danach `GET …/migration/verify`: Verletzungen der
-   aktuellen Revisionen stehen wieder als `SCHEMA_VIOLATION` im Bericht und blockieren weiter den Umstieg; nichts wurde stillschweigend
-   verändert. Voraussetzung: der Auszug wurde zusammen mit dem Export gezogen (Abschnitt 3).
-2. **Das Dokument korrigieren und regulär importieren.** Die Meldung nennt Revision und Stelle: den Wert in der JSON-Datei durch einen
-   gültigen ersetzen und erneut importieren, bis keine Revision mehr abgelehnt wird (jede Antwort nennt nur die erste). Beispiel für
-   `revisions[7]`, Stelle `/2/content/items/0/delay`:
+   vorbei, also auch an dessen Prüfung; er braucht keine laufende Anwendung. Danach `GET …/migration/verify`: Verletzungen der
+   aktuellen Revisionen stehen wieder als `SCHEMA_VIOLATION` bzw. `URL_VIOLATION` im Bericht und blockieren weiter den Umstieg; nichts
+   wurde stillschweigend verändert. Voraussetzung: der Auszug wurde zusammen mit dem Export gezogen (Abschnitt 3).
+2. **Das Dokument korrigieren und regulär importieren.** Die Meldung nennt Revision, Dokument und Stelle: den Wert in der JSON-Datei durch
+   einen gültigen ersetzen und erneut importieren, bis keine Revision mehr abgelehnt wird (jede Antwort nennt nur die erste). Beispiele
+   für `revisions[7]`, Stelle `/2/content/items/0/delay` im Schema bzw. `/0/content/buttons/primary/href` in `content`:
 
    ```bash
    jq '.revisions[7].content[2].content.items[0].delay = 0' pages-export.json > pages-export-fixed.json
+   jq '.revisions[7].content[0].content.buttons.primary.href = "/"' pages-export.json > pages-export-fixed.json
    ```
 
-   Das ändert den Inhalt dieser Revision im Verlauf (der abgelehnte Wert geht verloren): im Ticket festhalten, welche Revision und
+   Das ändert den Inhalt einer aktuellen Revision (der abgelehnte Wert geht verloren): im Ticket festhalten, welche Revision und
    welcher Wert. Der Import bleibt, was er ist; er prüft die korrigierte Datei wie jede andere.
 3. **Nur vor dem Umstieg und nur für Spiegelseiten:** Sind ausschließlich Spiegelseiten betroffen und gibt es keine Änderungen, die man
    behalten will, braucht es den Import nicht. Die Settings sind noch die Wahrheit; `POST …/migration/run?force=true&discardEdits=true`
    baut die Kopie neu auf (Abschnitt 1).
 
-Es gibt **bewusst keinen** Schalter, Parameter oder keine Einstellung, die die Schema-Prüfung des Imports abschwächt oder umgeht (auch
-`mode=REPLACE` nicht). Ein Import, der annimmt, was der Editor ablehnen würde, gäbe die Garantie des Schemas gerade an der Stelle auf,
-an der sie sonst ohne Ausnahme gilt; der Notfall ist mit dem Auszug (Weg 1) abgedeckt, ohne die Prüfung anzutasten.
+Es gibt **bewusst keinen** Schalter, Parameter oder keine Einstellung, die die Prüfung der aktuellen Revisionen im Import abschwächt
+oder umgeht (auch `mode=REPLACE` nicht). Ein Import, der annimmt, was der Editor ablehnen würde, gäbe die Garantie des Schemas und der
+URL-Regeln gerade für das auf, was die Website ausliefert oder ein Redakteur öffnet. Der Verlauf ist davon ausgenommen, weil er nie
+ausgeliefert wird und „Wiederherstellen“ ihn prüft; der Notfall ist mit dem Auszug (Weg 1) abgedeckt, ohne die Prüfung anzutasten.
 
 ## 5. Alternative: `pg_dump` nur der Seiten-Tabellen
 
