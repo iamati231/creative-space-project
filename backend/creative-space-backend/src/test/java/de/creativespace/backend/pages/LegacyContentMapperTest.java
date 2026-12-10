@@ -821,6 +821,13 @@ class LegacyContentMapperTest {
     }
 
     /**
+     * A text the schema offers for translation that the legacy site never had, so no legacy translation can reach it and the
+     * mapper has nothing to carry: the picture of a hero (the legacy hero has none). Listing it is a decision, and the test below
+     * fails once the complete site has the text, or the schema stops marking it: the entry is then to go.
+     */
+    private static final Set<String> ONLY_IN_THE_SCHEMA = Set.of("hero.image.alt");
+
+    /**
      * What the schema calls a translatable text and what the mapper can carry have to agree, or a legacy translation of a text
      * the editor offers for translation would silently stay behind. Every text of a complete site gets an English row; whatever
      * the schema marks must then have come out of the mapper as an entry of a snapshot.
@@ -857,12 +864,20 @@ class LegacyContentMapperTest {
         assertEquals(Set.of("hero", "about", "services", "portfolio", "blog", "contact", "custom", "blog-post"), marked.keySet());
         List<String> problems = new ArrayList<>();
         marked.forEach((type, marks) -> marks.forEach(mark -> {
-            if (exercised.getOrDefault(type, Set.of()).stream().noneMatch(path -> covers(mark, path))) {
+            boolean inTheSite = exercised.getOrDefault(type, Set.of()).stream().anyMatch(path -> covers(mark, path));
+            if (ONLY_IN_THE_SCHEMA.contains(type + "." + mark)) {
+                if (inTheSite) {
+                    problems.add(type + "." + mark + ": listed as one the legacy site never had, but the complete site has it (take it off the list)");
+                }
+            } else if (!inTheSite) {
                 problems.add(type + "." + mark + ": the complete site has no such text (complete the fixture)");
             } else if (routed.getOrDefault(type, Set.of()).stream().noneMatch(path -> covers(mark, path))) {
                 problems.add(type + "." + mark + ": a legacy translation of it reaches no snapshot");
             }
         }));
+        ONLY_IN_THE_SCHEMA.forEach(entry -> assertTrue(
+                marked.getOrDefault(entry.substring(0, entry.indexOf('.')), Set.of()).contains(entry.substring(entry.indexOf('.') + 1)),
+                entry + " is not marked as translatable any more (take it off the list)"));
         assertEquals(List.of(), problems);
     }
 

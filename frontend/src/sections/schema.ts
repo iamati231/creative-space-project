@@ -46,6 +46,10 @@ interface HeroContent extends Open {
   /** @x-translatable true */
   subtitle?: string;
   buttons?: HeroButtons;
+  /** The picture of the variants split, editorial and bento. The default layout draws none. */
+  image?: Image;
+  /** Split only: the side of the text the image is on (right when absent). On the left it comes first in the reading order, too. */
+  imagePosition?: 'left' | 'right';
 }
 
 interface Stat extends Open {
@@ -211,10 +215,10 @@ interface Envelope<T extends SectionType, V extends string, C> {
 
 /**
  * A discriminated union: `type` is a strict union without a `string` escape hatch, and a variant belongs to its type.
- * `default` is the layout every section has today; later variants (hero: split, editorial, bento) are added next to it.
+ * `default` is the layout every section has today; the other variants are added next to it (hero: split, editorial, bento).
  */
 export type Section =
-  | Envelope<'hero', 'default', HeroContent>
+  | Envelope<'hero', 'default' | 'split' | 'editorial' | 'bento', HeroContent>
   | Envelope<'about', 'default', AboutContent>
   | Envelope<'services', 'default', ServicesContent>
   | Envelope<'portfolio', 'default', PortfolioContent>

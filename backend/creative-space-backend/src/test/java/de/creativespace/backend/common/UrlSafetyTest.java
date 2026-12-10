@@ -399,7 +399,9 @@ class UrlSafetyTest {
     }
 
     /** A property of the section schema that is named like a URL but holds none. */
-    private static final Set<String> NOT_A_URL = Set.of("icon" /* a Font Awesome class */);
+    private static final Set<String> NOT_A_URL = Set.of(
+            "icon" /* a Font Awesome class */,
+            "imagePosition" /* "left" or "right": the side of a picture */);
 
     private static final Pattern NAMED_LIKE_A_URL = Pattern.compile(
             "href|link|url|uri|src|image|img|bg|poster|thumb|avatar|logo|favicon|icon|background|video|media|cover|photo|picture|banner",

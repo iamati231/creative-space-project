@@ -15,7 +15,12 @@
         },
         "variant": {
           "type": "string",
-          "const": "default"
+          "enum": [
+            "default",
+            "split",
+            "editorial",
+            "bento"
+          ]
         },
         "visible": {
           "type": "boolean"
@@ -65,6 +70,27 @@
                   }
                 }
               }
+            },
+            "image": {
+              "type": "object",
+              "properties": {
+                "src": {
+                  "type": "string"
+                },
+                "alt": {
+                  "type": "string",
+                  "x-translatable": true
+                }
+              },
+              "description": "The picture of the variants split, editorial and bento. The default layout draws none."
+            },
+            "imagePosition": {
+              "type": "string",
+              "enum": [
+                "left",
+                "right"
+              ],
+              "description": "Split only: the side of the text the image is on (right when absent). On the left it comes first in the reading order, too."
             }
           }
         }
@@ -653,6 +679,6 @@
       "additionalProperties": false
     }
   ],
-  "description": "A discriminated union: `type` is a strict union without a `string` escape hatch, and a variant belongs to its type. `default` is the layout every section has today; later variants (hero: split, editorial, bento) are added next to it.",
+  "description": "A discriminated union: `type` is a strict union without a `string` escape hatch, and a variant belongs to its type. `default` is the layout every section has today; the other variants are added next to it (hero: split, editorial, bento).",
   "definitions": {}
 }
