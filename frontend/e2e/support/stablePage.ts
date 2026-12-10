@@ -22,8 +22,9 @@ import { expect, type BrowserContext, type Page } from '@playwright/test';
 const CLOCK_START = new Date('2026-06-15T12:00:00Z');
 const PAUSE_AFTER_MS = 120_000;
 
-const STAND_IN_PHOTO =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800"><rect width="1200" height="800" fill="#9aa0a6"/></svg>';
+/** The grey of that picture: what the default hero's photo is while a spec runs. */
+export const STAND_IN_COLOUR = '#9aa0a6';
+const STAND_IN_PHOTO = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800"><rect width="1200" height="800" fill="${STAND_IN_COLOUR}"/></svg>`;
 
 /** Call once per page, before its first navigation. */
 export async function makeDeterministic(page: Page, baseURL: string): Promise<void> {
@@ -39,15 +40,19 @@ export async function makeDeterministic(page: Page, baseURL: string): Promise<vo
   );
 }
 
-/** Opens `path` and returns when the page has drawn everything and nothing moves any more. */
-export async function openSettled(page: Page, path: string): Promise<void> {
+/**
+ * Opens `path` and returns when the page has drawn everything and nothing moves any more. `sections` are the ids the page must have
+ * drawn: the home page's default order starts with the hero and ends with the contact section.
+ */
+export async function openSettled(page: Page, path: string, sections: string[] = ['hero', 'contact']): Promise<void> {
   await page.goto(path);
   await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--type-h1').trim() !== '', undefined, {
     timeout: 30_000,
   });
-  // The default order starts with the hero and ends with the contact section; a route that does not exist draws neither.
-  await expect(page.locator('section#hero'), `${path} draws no hero: does the build have the route?`).toBeAttached({ timeout: 30_000 });
-  await expect(page.locator('section#contact'), `${path} draws no contact section`).toBeAttached({ timeout: 30_000 });
+  // A route that does not exist draws none of them.
+  for (const id of sections) {
+    await expect(page.locator(`section#${id}`), `${path} draws no section#${id}: does the build have the route?`).toBeAttached({ timeout: 30_000 });
+  }
   await page.waitForLoadState('networkidle');
 
   await page.evaluate(async () => {
@@ -67,8 +72,18 @@ export async function openSettled(page: Page, path: string): Promise<void> {
       element.style.animation = 'none';
       element.classList.add('aos-animate');
     });
+    // Draw every part of the page afresh. What the browser drew while the page was loading is kept as long as nothing invalidates it, and the text
+    // of the hero (the one part that is on screen while the page loads) came out 1/8 px lower in about one load of three, nowhere else: two
+    // photographs of one page then differed in 0.27 % of the pixels on a desktop and in 0.51 % on a phone, against the 0.01 % the control allows.
+    // Taking the page out of the layout and putting it back makes the next frame draw everything from nothing: 15 loads in a row on each device,
+    // no pixel of difference (a pause, a viewport that changes by 2px and back, and a promoted `html` were tried too: none of them did).
+    const body = document.body;
+    const display = body.style.display;
+    body.style.display = 'none';
+    void body.offsetHeight;
+    body.style.display = display;
     window.scrollTo(0, 0);
-    void document.body.offsetHeight; // lay out now, before the photograph
+    void body.offsetHeight; // lay out now, before the photograph
   });
 }
 

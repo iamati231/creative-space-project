@@ -373,7 +373,7 @@ async function readComputedColor(locator: Locator): Promise<string> {
 
 /** The primary navigation affordance actually visible right now: the inline nav link on
  *  desktop Classic/Floating, or the hamburger icon everywhere else (desktop Minimal always
- *  hides the inline nav; every variant collapses to the hamburger below the 768px
+ *  hides the inline nav; every variant collapses to the hamburger up to the 992px
  *  breakpoint). Reads what a real visitor would actually see, instead of assuming one
  *  fixed selector that happens to not exist for some variant/viewport combination. */
 async function readPrimaryNavColor(page: Page): Promise<string> {
@@ -397,7 +397,7 @@ test.describe('Mobile menu keyboard', () => {
     await gotoHome(page, 'light');
 
     const menuBtn = page.locator('.mobile-menu-btn').first();
-    // Skip on viewports where hamburger is not visible (> 768px desktop, non-Minimal)
+    // Skip on viewports where hamburger is not visible (> 992px desktop, non-Minimal)
     if (!(await menuBtn.isVisible())) {
       test.skip();
       return;
