@@ -49,4 +49,24 @@ describe('SectionRenderer', () => {
     expect(error).toHaveBeenCalledWith(expect.stringContaining('carousel'));
     error.mockRestore();
   });
+
+  // Stored data names the type, and every object inherits names of its own: none of them is a section type.
+  describe('a type that every object inherits', () => {
+    const INHERITED = Object.getOwnPropertyNames(Object.prototype);
+    let error: jest.SpyInstance;
+    beforeEach(() => {
+      error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    });
+    afterEach(() => error.mockRestore());
+
+    it('includes the names a review named: constructor, toString and __proto__', () => {
+      expect(INHERITED).toEqual(expect.arrayContaining(['constructor', 'toString', '__proto__']));
+    });
+
+    it.each(INHERITED)('is as unknown as any other type: a section of the type "%s" is skipped and logged', (type) => {
+      const { container } = renderSection({ type, variant: 'default', content: {} });
+      expect(container).toBeEmptyDOMElement();
+      expect(error).toHaveBeenCalledWith(expect.stringContaining(`unknown section type "${type}"`));
+    });
+  });
 });

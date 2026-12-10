@@ -94,6 +94,19 @@ describe('PageRenderer', () => {
       expect(error).toHaveBeenCalledWith(expect.stringContaining('unknown type "carousel"'));
     });
 
+    // Stored data names the type, and every object inherits names of its own (`constructor`, `toString`, `__proto__`, ...).
+    it.each(Object.getOwnPropertyNames(Object.prototype))(
+      'of the type "%s", which every object inherits, is as unknown as any other: skipped and logged, and takes no place',
+      (type) => {
+        const { container } = render(
+          <PageRenderer mode="live" page={pageOf(section('about'), section(type, { id: 'x1', anchor: 'x1' }), section('services'))} />,
+        );
+        expect(Array.from(container.querySelectorAll('section')).map((s) => s.id)).toEqual(['about', 'services']);
+        expect(parityOf(container)).toEqual([['about', 'even'], ['services', 'odd']]);
+        expect(error).toHaveBeenCalledWith(expect.stringContaining(`unknown type "${type}"`));
+      },
+    );
+
     it('that throws is skipped and logged, and the rest of the page is still there', () => {
       const { container } = render(
         <PageRenderer mode="live" page={pageOf(section('about'), section('services', { content: { explode: true } }), section('contact'))} />,

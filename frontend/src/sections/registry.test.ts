@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { sectionRegistry } from './registry';
+import { sectionRegistry, definitionOf } from './registry';
 
 const SCHEMA_FILE = path.resolve(__dirname, '../../../backend/creative-space-backend/src/main/resources/sections/section-schema.json');
 
@@ -26,5 +26,16 @@ describe('the section registry', () => {
 
   it.each(Object.keys(sectionRegistry))('has a component for %s', (type) => {
     expect(typeof sectionRegistry[type as keyof typeof sectionRegistry].component).toBe('function');
+  });
+});
+
+describe('definitionOf', () => {
+  it.each(Object.keys(sectionRegistry))('finds the entry of %s', (type) => {
+    expect(definitionOf(type)).toBe(sectionRegistry[type as keyof typeof sectionRegistry]);
+  });
+
+  // The type is stored data: only the registry's own entries are section types, not what every object inherits.
+  it.each(['carousel', '', 'Hero', ' hero', ...Object.getOwnPropertyNames(Object.prototype)])('finds nothing for the type %j', (type) => {
+    expect(definitionOf(type)).toBeUndefined();
   });
 });

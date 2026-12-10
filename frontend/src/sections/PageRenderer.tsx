@@ -1,6 +1,6 @@
 import React from 'react';
 import { useSettings } from '../context/SettingsContext';
-import { sectionRegistry, SectionDefinition } from './registry';
+import { definitionOf } from './registry';
 import { SectionRenderer, SectionRendererProps } from './SectionRenderer';
 import SectionBoundary from './SectionBoundary';
 import type { PageModel } from './types';
@@ -26,7 +26,6 @@ export interface PageRendererProps {
 export function PageRenderer({ page, mode, loading = false }: PageRendererProps) {
   const { getFeatureEnabled } = useSettings();
 
-  const definitionOf = (type: string) => (sectionRegistry as Record<string, SectionDefinition<any> | undefined>)[type];
   const sections = page.sections.filter((section) => {
     if (!section.visible) return false;
     if (definitionOf(section.type)) return true;

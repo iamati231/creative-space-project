@@ -34,3 +34,15 @@ export const sectionRegistry: { [T in SectionType]: SectionDefinition<T> } = {
   custom: { allowedVariants: ['text', 'cards'], component: CustomSection },
   'blog-post': { allowedVariants: ['default'], component: BlogPost },
 };
+
+/**
+ * The definition of a section type, or nothing. The type comes from stored data, so only the registry's own entries count:
+ * what every object inherits (`constructor`, `toString`, `__proto__`, ...) is not a section type, and a section "of" such a
+ * type is as unknown as any other. `hasOwnProperty.call` and not `Object.hasOwn`: the build does not polyfill, and a browser
+ * that lacks `Object.hasOwn` would fail on every section.
+ */
+export function definitionOf(type: string): SectionDefinition<any> | undefined {
+  return Object.prototype.hasOwnProperty.call(sectionRegistry, type)
+    ? (sectionRegistry as Record<string, SectionDefinition<any>>)[type]
+    : undefined;
+}
