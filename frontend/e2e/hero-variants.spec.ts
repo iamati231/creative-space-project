@@ -88,6 +88,43 @@ test.describe('axe-core on the hero (WCAG 2.x A/AA)', () => {
   }
 });
 
+// ── The names that a screen reader reads out ──────────────────────────────────
+
+test.describe('the names that a screen reader reads out', () => {
+  // The interface has two languages, German and English, and the language of the browser chooses between them (the detector of i18n.js).
+  // The arrow that scrolls to the next section is only an icon, so its label is its name: in the language of the page, not always in German.
+  for (const [locale, name] of [
+    ['de-DE', 'Zum nächsten Abschnitt'],
+    ['en-US', 'Go to next section'],
+  ] as const) {
+    test.describe(`the browser is set to ${locale}`, () => {
+      test.use({ locale });
+      for (const variant of ['default', 'editorial'] as Variant[]) {
+        test(`${variant}: the arrow that scrolls to the next section is named "${name}"`, async ({ page, baseURL }) => {
+          await open(page, baseURL, variant);
+          const arrow = hero(page).getByRole('link', { name, exact: true });
+          await expect(arrow).toHaveAccessibleName(name);
+          await expect(arrow).toHaveAttribute('href', '#about');
+        });
+      }
+    });
+  }
+
+  // The icons in front of the labels are decoration. With the icon font a glyph is generated content, and generated content is part of the
+  // name that the browser computes for a link: the icon would be read out in front of the label. (Here the stylesheet of the icon font is
+  // answered by a stand-in that generates a disc, support/heroPage.ts.)
+  for (const variant of VARIANTS) {
+    test(`${variant}: the icons in the buttons are decoration, and each button is named by its label alone`, async ({ page, baseURL }) => {
+      await open(page, baseURL, variant);
+      const icons = hero(page).locator('.hero-buttons i');
+      await expect(icons).toHaveCount(2);
+      for (const icon of await icons.all()) await expect(icon).toHaveAttribute('aria-hidden', 'true');
+      await expect(hero(page).getByRole('link', { name: TEXTS.primary, exact: true })).toHaveAccessibleName(TEXTS.primary);
+      await expect(hero(page).getByRole('link', { name: TEXTS.secondary, exact: true })).toHaveAccessibleName(TEXTS.secondary);
+    });
+  }
+});
+
 // ── 320 px ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test.describe('no horizontal overflow at 320 px', () => {

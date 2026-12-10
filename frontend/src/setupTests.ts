@@ -1,1 +1,16 @@
 import '@testing-library/jest-dom';
+import i18next from 'i18next';
+import { initReactI18next } from 'react-i18next';
+import { uiResources } from './i18nUi';
+
+// The components find the i18next instance as they do in the browser (initReactI18next). Here it speaks German, as the site does by default,
+// and holds the labels that ship with the app (i18nUi.ts) and nothing from the API: a test that wants English makes an instance of its own.
+// It is an instance of its own, not the default one of i18next, which is the one that i18n.js configures (i18n.test.js loads that file).
+i18next.createInstance().use(initReactI18next).init({
+  lng: 'de',
+  fallbackLng: 'de',
+  supportedLngs: ['de', 'en'],
+  resources: uiResources,
+  interpolation: { escapeValue: false },
+  react: { useSuspense: false },
+});

@@ -991,6 +991,7 @@ exports[`hero/bento filled 1`] = `
               href="#contact"
             >
               <i
+                aria-hidden="true"
                 class="fas fa-paper-plane"
               />
               Kontakt
@@ -1000,6 +1001,7 @@ exports[`hero/bento filled 1`] = `
               href="#portfolio"
             >
               <i
+                aria-hidden="true"
                 class="fas fa-eye"
               />
               Arbeiten
@@ -1100,6 +1102,7 @@ exports[`hero/default filled 1`] = `
             href="#contact"
           >
             <i
+              aria-hidden="true"
               class="fas fa-paper-plane"
             />
             Kontakt
@@ -1109,6 +1112,7 @@ exports[`hero/default filled 1`] = `
             href="#portfolio"
           >
             <i
+              aria-hidden="true"
               class="fas fa-eye"
             />
             Arbeiten
@@ -1216,6 +1220,7 @@ exports[`hero/editorial filled 1`] = `
             href="#contact"
           >
             <i
+              aria-hidden="true"
               class="fas fa-paper-plane"
             />
             Kontakt
@@ -1225,6 +1230,7 @@ exports[`hero/editorial filled 1`] = `
             href="#portfolio"
           >
             <i
+              aria-hidden="true"
               class="fas fa-eye"
             />
             Arbeiten
@@ -1332,6 +1338,7 @@ exports[`hero/split filled 1`] = `
               href="#contact"
             >
               <i
+                aria-hidden="true"
                 class="fas fa-paper-plane"
               />
               Kontakt
@@ -1341,6 +1348,7 @@ exports[`hero/split filled 1`] = `
               href="#portfolio"
             >
               <i
+                aria-hidden="true"
                 class="fas fa-eye"
               />
               Arbeiten

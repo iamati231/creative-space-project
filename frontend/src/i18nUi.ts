@@ -1,0 +1,14 @@
+/**
+ * The labels that ship with the app, in German and English (the two languages of the site: `supportedLngs` of i18n.js).
+ *
+ * They are the namespace "ui" of i18next, apart from the namespace "translation", which the API answers (the translations table of the
+ * backend). These are the names that a screen reader reads out, and they must be right from the first paint and when the API does not answer;
+ * they are not text of the site that an editor changes. A namespace that is bundled for a language is never asked of the backend, so they must
+ * not be put into "translation": the translations of the API would not be loaded any more.
+ *
+ * A component asks for one with `useTranslation('ui')`; i18n.js bundles them, and so does the setup of the Jest tests.
+ */
+export const uiResources = {
+  de: { ui: { hero: { scrollDown: 'Zum nächsten Abschnitt' } } },
+  en: { ui: { hero: { scrollDown: 'Go to next section' } } },
+};

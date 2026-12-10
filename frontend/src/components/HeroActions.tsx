@@ -17,6 +17,9 @@ interface HeroActionsProps {
  * height, side by side where the room of the container allows it and stacked where it does not (the grid there fits as many columns
  * as the container has room for, so it answers to the container, not to the screen).
  *
+ * The icon in front of a label is decoration: it is hidden from a screen reader (with the icon font its glyph is generated content, which the
+ * browser would put into the name of the link), and the label alone is the name of the button.
+ *
  * A button without a label is not drawn: an outlined pill with nothing in it is no call to action. Both links go through `safeHref`,
  * like every URL a page holds.
  */
@@ -26,13 +29,13 @@ const HeroActions: React.FC<HeroActionsProps> = ({ primary, secondary }) => {
     <div className="hero-buttons">
       {primary?.label && (
         <a href={safeHref(primary.href)} className="btn btn-primary">
-          <i className="fas fa-paper-plane"></i>
+          <i className="fas fa-paper-plane" aria-hidden="true"></i>
           {primary.label}
         </a>
       )}
       {secondary?.label && (
         <a href={safeHref(secondary.href)} className="btn btn-secondary">
-          <i className="fas fa-eye"></i>
+          <i className="fas fa-eye" aria-hidden="true"></i>
           {secondary.label}
         </a>
       )}

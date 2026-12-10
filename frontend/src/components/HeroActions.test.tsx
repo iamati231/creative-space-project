@@ -23,8 +23,14 @@ describe('HeroActions', () => {
     const [primary, secondary] = Array.from(container.querySelectorAll('.hero-buttons > a'));
     expect(primary.firstElementChild).toHaveClass('fas', 'fa-paper-plane');
     expect(secondary.firstElementChild).toHaveClass('fas', 'fa-eye');
-    // the accessible name is the label alone
-    expect(screen.getByRole('link', { name: 'Kontakt' })).toBeInTheDocument();
+    // Both icons are decoration: the label beside each of them says all there is to say. Every icon of the buttons, not only these two.
+    const icons = Array.from(container.querySelectorAll('.hero-buttons i'));
+    expect(icons).toHaveLength(2);
+    icons.forEach((icon) => expect(icon).toHaveAttribute('aria-hidden', 'true'));
+    // The names are the labels alone, and nothing that is read out is hidden: not the links, not the labels.
+    expect(screen.getByRole('link', { name: 'Kontakt' })).toHaveAccessibleName('Kontakt');
+    expect(screen.getByRole('link', { name: 'Arbeiten' })).toHaveAccessibleName('Arbeiten');
+    container.querySelectorAll('.hero-buttons > a').forEach((link) => expect(link).not.toHaveAttribute('aria-hidden'));
   });
 
   it.each([

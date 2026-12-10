@@ -3,8 +3,11 @@
  * pinned here at the DOM; its colours and its behaviour in every theme are pinned by Hero.css.test.js and hero-variants.spec.ts.
  */
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
+import i18next from 'i18next';
+import { I18nextProvider, initReactI18next } from 'react-i18next';
 import Hero from './Hero';
+import { uiResources } from '../i18nUi';
 
 jest.mock('aos', () => ({ init: jest.fn(), refresh: jest.fn() }));
 
@@ -171,6 +174,51 @@ describe('the arrow that scrolls to the next section', () => {
   it.each(['default', 'editorial'] as Variant[])('has a name of its own in %s, for a screen reader (the arrow is only an icon)', (variant) => {
     draw(variant);
     expect(screen.getByRole('link', { name: 'Zum nächsten Abschnitt' })).toHaveAttribute('href', '#about');
+  });
+});
+
+describe('the name of the arrow is in the language of the page (German and English)', () => {
+  const inLanguage = async (lng: 'de' | 'en') => {
+    const instance = i18next.createInstance();
+    await instance.use(initReactI18next).init({
+      lng,
+      fallbackLng: 'de',
+      supportedLngs: ['de', 'en'],
+      resources: uiResources,
+      interpolation: { escapeValue: false },
+      react: { useSuspense: false },
+    });
+    return instance;
+  };
+  const inside = (instance: Awaited<ReturnType<typeof inLanguage>>, variant: Variant) =>
+    render(
+      <I18nextProvider i18n={instance}>
+        <Hero variant={variant} content={content as any} />
+      </I18nextProvider>,
+    );
+
+  it.each([
+    ['de', 'default', 'Zum nächsten Abschnitt'],
+    ['de', 'editorial', 'Zum nächsten Abschnitt'],
+    ['en', 'default', 'Go to next section'],
+    ['en', 'editorial', 'Go to next section'],
+  ] as const)('%s, %s: the link has the accessible name "%s" and still scrolls to the next section', async (lng, variant, name) => {
+    inside(await inLanguage(lng), variant);
+    const arrow = screen.getByRole('link', { name });
+    expect(arrow).toHaveAccessibleName(name);
+    expect(arrow).toHaveAttribute('href', '#about');
+  });
+
+  it('follows the language when the visitor switches it, without a new page', async () => {
+    const instance = await inLanguage('de');
+    inside(instance, 'default');
+    expect(screen.getByRole('link', { name: 'Zum nächsten Abschnitt' })).toBeInTheDocument();
+
+    await act(async () => {
+      await instance.changeLanguage('en');
+    });
+    expect(screen.getByRole('link', { name: 'Go to next section' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Zum nächsten Abschnitt' })).toBeNull();
   });
 });
 

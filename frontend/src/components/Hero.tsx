@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { FaChevronDown } from 'react-icons/fa';
 import { prefersReducedMotion } from '../utils/aosConfig';
 import { safeMediaSrc } from '../utils/safeUrl';
@@ -18,6 +19,7 @@ import type { SectionProps } from '../sections/types';
  */
 const Hero: React.FC<SectionProps<'hero'>> = ({ content, variant, anchor = 'hero' }) => {
   const { title, subtitle, buttons, image, imagePosition } = content;
+  const { t } = useTranslation('ui');
 
   const handleScrollDown = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
@@ -27,9 +29,9 @@ const Hero: React.FC<SectionProps<'hero'>> = ({ content, variant, anchor = 'hero
   const heading = <h1 className="hero-title">{title}</h1>;
   const lead = <p className="hero-subtitle">{subtitle}</p>;
   const actions = <HeroActions primary={buttons?.primary} secondary={buttons?.secondary} />;
-  // The arrow is an icon: the label is its name (German, like the other labels of the public components, "Menü öffnen" for one).
+  // The arrow is an icon: the label is its name, in the language of the page (the labels that ship with the app, i18nUi.ts).
   const scrollDown = (
-    <a href="#about" className="scroll-down" aria-label="Zum nächsten Abschnitt" onClick={handleScrollDown}>
+    <a href="#about" className="scroll-down" aria-label={t('hero.scrollDown')} onClick={handleScrollDown}>
       <FaChevronDown aria-hidden="true" focusable="false" />
     </a>
   );
