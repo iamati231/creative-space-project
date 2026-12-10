@@ -116,7 +116,11 @@ test.describe('no horizontal overflow at 320 px', () => {
 
 // ── Reading order ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The focusable elements of the hero in the order Tab visits them, with where they are on the page. */
+/**
+ * The focusable elements of the hero in the order Tab visits them, with where they are on the page. A focused button is scrolled into view
+ * (smoothly, as the whole page scrolls), so this is where they are on the page and not on the screen: a scroll that is still running after
+ * one press must not move an element that is compared with the one that was measured after the press before it.
+ */
 async function tabOrderInHero(page: Page) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   const visited: { text: string; top: number; left: number }[] = [];
@@ -126,7 +130,7 @@ async function tabOrderInHero(page: Page) {
       const element = document.activeElement as HTMLElement | null;
       if (!element || element === document.body) return null;
       const box = element.getBoundingClientRect();
-      return { inside: !!element.closest('section#hero'), text: (element.textContent || '').trim(), top: box.top, left: box.left };
+      return { inside: !!element.closest('section#hero'), text: (element.textContent || '').trim(), top: box.top + window.scrollY, left: box.left + window.scrollX };
     });
     if (focused?.inside) visited.push(focused);
     else if (visited.length > 0) break; // it has left the hero
@@ -146,9 +150,16 @@ test.describe('the reading order is the order on the page', () => {
       const visual = [...visited].sort((a, b) => (Math.abs(a.top - b.top) > 4 ? a.top - b.top : a.left - b.left));
       expect(visited.map((entry) => entry.text)).toEqual(visual.map((entry) => entry.text));
 
-      const heading = await box(hero(page).locator('h1'));
-      const subtitle = await box(hero(page).locator('.hero-subtitle'));
-      const picture = await box(hero(page).locator('img'));
+      // One measurement of all three, as the page is after the last press: Tab has scrolled the second button into view, smoothly, and the
+      // scroll is still running when a box is asked for, so that three requests would measure three different pages (in the CI: the heading
+      // 222px from the top and the picture 163px, the next attempt 96px).
+      const { heading, subtitle, picture } = await page.evaluate(() => {
+        const rect = (selector: string) => {
+          const { x, y, right, bottom } = document.querySelector(`section#hero ${selector}`)!.getBoundingClientRect();
+          return { x, y, right, bottom };
+        };
+        return { heading: rect('h1'), subtitle: rect('.hero-subtitle'), picture: rect('img') };
+      });
       expect(heading.bottom, 'the heading is over everything else').toBeLessThanOrEqual(subtitle.y + 1);
       expect(heading.bottom).toBeLessThanOrEqual(picture.y + 1);
       // The picture is after the text in the DOM, so it must be after it on the page: beside it (to the right) or below it.
