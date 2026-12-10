@@ -1,70 +1,84 @@
+import fs from 'fs';
+import path from 'path';
 import { isHashLink, safeCssUrl, safeHref, safeMailto, safeMediaSrc } from './safeUrl';
 
-// The same table is in the backend's UrlSafetyTest (UrlSafety.java applies these rules when a value is written):
-// a case added here belongs there too.
-describe('safeHref (links: relative, #anchor, http, https, mailto, tel)', () => {
-  test.each([
-    '#hero',
-    '#',
-    '/',
-    '/impressum',
-    '/api/public/assets/logo.png',
-    './seite',
-    '../seite',
-    'seite/unterseite',
-    '?x=1',
-    'https://example.org/a?b=1&c=2#d',
-    'http://example.org',
-    'HTTPS://EXAMPLE.ORG/Pfad',
-    '//cdn.example.org/x',
-    'mailto:hallo@example.org',
-    'mailto:hallo@example.org?subject=Guten%20Tag',
-    'tel:+4930123456',
-    'tel:+49 30 123 456',
-  ])('keeps %j as written', (value) => {
-    expect(safeHref(value)).toBe(value);
-  });
+// What a URL may be is decided by shared/url-safety-vectors.json. The backend's UrlSafetyTest reads the same file
+// (UrlSafety.java applies these rules when a value is written), so both sides give the same answer for every case:
+// a case is added to that file, not to this one.
 
-  test('trims surrounding whitespace and returns the trimmed value', () => {
-    expect(safeHref('  https://example.org/  ')).toBe('https://example.org/');
-  });
+type Outcome = 'ok' | 'empty' | 'refuse';
+type VectorCase = { value: string | null; both?: Outcome; link?: Outcome; media?: Outcome; returns?: string };
+type Vectors = {
+  forbiddenCodePointRanges: Array<[string, string, string]>;
+  groups: Array<{ name: string; cases: VectorCase[] }>;
+};
 
-  test.each([
-    ['javascript:alert(1)', 'the plain script scheme'],
-    ['JaVaScRiPt:alert(1)', 'mixed case'],
-    ['  javascript:alert(1)', 'leading spaces, which a browser strips'],
-    ['java\tscript:alert(1)', 'a tab inside the scheme, which a browser drops'],
-    ['java\nscript:alert(1)', 'a newline inside the scheme'],
-    ['java\rscript:alert(1)', 'a carriage return inside the scheme'],
-    ['\u0000javascript:alert(1)', 'a leading NUL'],
-    ['\u0001javascript:alert(1)', 'a leading control character'],
-    ['java\u200bscript:alert(1)', 'a zero-width space inside the scheme'],
-    ['\u202ejavascript:alert(1)', 'a right-to-left override'],
-    ['vbscript:msgbox(1)', 'vbscript'],
-    ['data:text/html,<script>alert(1)</script>', 'data: HTML'],
-    ['data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==', 'base64 data: HTML'],
-    ['data:image/png;base64,iVBORw0KGgo=', 'data: is not allowed even for an image'],
-    ['file:///etc/passwd', 'file:'],
-    ['blob:https://example.org/3f2a', 'blob:'],
-    ['ftp://example.org/a', 'ftp:'],
-    ['about:blank', 'about:'],
-    ['view-source:https://example.org', 'view-source:'],
-    ['intent://example.org#Intent;scheme=https;end', 'intent:'],
-    ['https:\\\\example.org', 'a backslash, which a browser reads as a slash'],
-    ['/\\example.org', 'a backslash after a slash'],
-    ['http://', 'a host that is missing'],
-    ['https://[::1', 'an unterminated IPv6 host'],
-    [`https://example.org/${'a'.repeat(2100)}`, 'longer than 2048 characters'],
-    ['', 'empty'],
-    ['   ', 'only whitespace'],
-  ])('rejects %j (%s)', (value) => {
-    expect(safeHref(value)).toBeUndefined();
-  });
+const vectors: Vectors = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../shared/url-safety-vectors.json'), 'utf8'));
 
+/** `{U+XXXX}` in the file stands for one code point, so invisible characters stay visible there. */
+const expand = (text: string) => text.replace(/\{U\+([0-9A-Fa-f]{4,6})\}/g, (_match, hex: string) => String.fromCodePoint(parseInt(hex, 16)));
+
+const sharedCases = vectors.groups.flatMap((group) =>
+  group.cases.map((c) => ({
+    group: group.name,
+    value: c.value === null ? null : expand(c.value),
+    link: (c.link ?? c.both) as Outcome,
+    media: (c.media ?? c.both) as Outcome,
+    returns: c.returns === undefined ? undefined : expand(c.returns),
+  })),
+);
+
+describe.each([
+  ['link', safeHref, 'link'],
+  ['media', safeMediaSrc, 'media'],
+] as const)('the shared cases, as %s', (_context, check, key) => {
+  test.each(sharedCases.map((c) => [c.group, c.value, c[key], c.returns] as const))('%s: %j is %s', (_group, value, outcome, returns) => {
+    const result = check(value);
+    if (outcome === 'ok') {
+      expect(result).toBe(returns ?? (value as string).replace(/^ +| +$/g, ''));
+    } else {
+      expect(result).toBeUndefined();
+    }
+  });
+});
+
+describe('characters that are never allowed in a URL', () => {
+  const ranges = vectors.forbiddenCodePointRanges.map(([from, to]) => [parseInt(from, 16), parseInt(to, 16)] as const);
+  const listedAsForbidden = (codePoint: number) => ranges.some(([from, to]) => codePoint >= from && codePoint <= to);
+  // The ends of every listed range, the middle, and the code point on each side of it.
+  const probes = Array.from(new Set(ranges.flatMap(([from, to]) => [from - 1, from, Math.floor((from + to) / 2), to, to + 1])))
+    .filter((codePoint) => codePoint >= 0)
+    .sort((a, b) => a - b);
+
+  test.each(probes.map((codePoint) => [codePoint.toString(16).toUpperCase().padStart(4, '0'), codePoint] as const))(
+    'U+%s is refused exactly when the vectors file lists it',
+    (_hex, codePoint) => {
+      const character = String.fromCodePoint(codePoint);
+      const forbidden = listedAsForbidden(codePoint);
+      [safeHref, safeMediaSrc].forEach((check) => {
+        expect(check(`https://example.org/a${character}b`) !== undefined).toBe(!forbidden);
+        if (forbidden) {
+          // not removed as if it were a space: around a value it is refused as well
+          expect(check(`${character}https://example.org/`)).toBeUndefined();
+          expect(check(`https://example.org/${character}`)).toBeUndefined();
+        }
+      });
+    },
+  );
+});
+
+describe('what only the frontend decides', () => {
   test('rejects values that are not strings', () => {
     [undefined, null, 42, true, {}, ['https://example.org']].forEach((value) => {
       expect(safeHref(value)).toBeUndefined();
+      expect(safeMediaSrc(value)).toBeUndefined();
     });
+  });
+
+  test('rejects a value longer than 2048 characters, and the spaces around it do not count', () => {
+    expect(safeHref(`https://example.org/${'a'.repeat(2100)}`)).toBeUndefined();
+    expect(safeHref(`https://example.org/${'a'.repeat(2000)}`)).toBeDefined();
+    expect(safeHref(`${' '.repeat(100)}https://example.org/${'a'.repeat(2000)}${' '.repeat(100)}`)).toBe(`https://example.org/${'a'.repeat(2000)}`);
   });
 
   test('an HTML-entity spelling of the scheme stays a relative value: React does not decode entities in attributes', () => {
@@ -73,35 +87,6 @@ describe('safeHref (links: relative, #anchor, http, https, mailto, tel)', () => 
     const a = document.createElement('a');
     a.setAttribute('href', '&#106;avascript:alert(1)');
     expect(new URL(a.href).origin).toBe(window.location.origin); // resolved as a path of the page, not as a script URL
-  });
-});
-
-describe('safeMediaSrc (media: relative, http, https)', () => {
-  test.each([
-    '/api/public/assets/foto.png',
-    'bilder/foto.png',
-    '//cdn.example.org/foto.png',
-    'http://example.org/foto.png',
-    'https://images.unsplash.com/photo-1?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-  ])('keeps %j as written', (value) => {
-    expect(safeMediaSrc(value)).toBe(value);
-  });
-
-  test.each([
-    'javascript:alert(1)',
-    'JAVASCRIPT:alert(1)',
-    ' \tjavascript:alert(1)',
-    'data:image/png;base64,iVBORw0KGgo=',
-    'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>',
-    'data:text/html,<script>alert(1)</script>',
-    'blob:https://example.org/3f2a',
-    'file:///C:/Windows/win.ini',
-    'mailto:hallo@example.org',
-    'tel:+4930123456',
-    '',
-    '\u0000/foto.png',
-  ])('rejects %j', (value) => {
-    expect(safeMediaSrc(value)).toBeUndefined();
   });
 
   test('mailto and tel are links, not media: the allowed schemes depend on the usage', () => {
@@ -151,6 +136,8 @@ describe('safeMailto', () => {
     'anna@example.org#x',
     'anna example@example.org',
     'anna@example.org\nBcc: evil@example.org',
+    'anna@example.org\n', // a control character is refused before the spaces around the address are removed
+    '\tanna@example.org',
     'ohne-at-zeichen',
     '',
     undefined,

@@ -9,17 +9,70 @@ Werten, die schon vor den Regeln gespeichert wurden.
 
 | Verwendung | Felder (Beispiele) | Erlaubt |
 |---|---|---|
-| **Link** | `href`, `link`, `url` | relativ (`/impressum`, `seite`), `#anker`, `http`, `https`, `mailto`, `tel` |
-| **Bild** | `src`, `image`, `bg`, `logoUrl`, `faviconUrl`, `ogImage` | relativ, `http`, `https` |
+| **Link** | `href`, `link`, `url`, `uri`, `canonicalUrl`, `site.url` | relativ (`/impressum`, `seite`), `#anker`, `http`, `https`, `mailto`, `tel` |
+| **Bild** | `src`, `image`, `bg`, `logoUrl`, `faviconUrl`, `ogImage`, `url` in einem Logo oder Bild | relativ, `http`, `https` |
 
-Alles andere ist verboten: `javascript:`, `data:`, `vbscript:`, `file:`, `blob:` und jedes weitere Schema; dazu Steuerzeichen,
-Backslash, unsichtbare Zeichen (der Browser ignoriert einen Tab in `java<TAB>script:` und führt das Skript trotzdem aus, darum
-wird so ein Wert nicht „gesäubert“, sondern abgelehnt) und Adressen über 2048 Zeichen. Ein leerer Wert ist erlaubt: die Website
+`http` bleibt aus Kompatibilitätsgründen erlaubt (bestehende Inhalte, `http://localhost` im Seed); `https` ist die bevorzugte
+Form. Eine Umstellung auf „nur https“ wäre eine eigene Entscheidung.
+
+Alles andere ist verboten: `javascript:`, `data:`, `vbscript:`, `file:`, `blob:` und jedes weitere Schema, Steuerzeichen,
+Backslash, unsichtbare Zeichen und Adressen über 2048 Zeichen. Der Browser ignoriert einen Tab in `java<TAB>script:` und führt
+das Skript trotzdem aus, darum wird so ein Wert nicht „gesäubert“, sondern abgelehnt. Ein leerer Wert ist erlaubt: die Website
 zeigt dann nichts an.
+
+### Reihenfolge der Prüfung (Backend und Frontend gleich)
+
+1. Der **ganze Wert** wird auf Steuerzeichen, Backslash und unsichtbare Zeichen geprüft, bevor etwas entfernt wird. Ein solches
+   Zeichen ist auch vor oder hinter der Adresse ein Fehler: ein Zeilenumbruch am Ende ist kein Leerzeichen, das man entfernen
+   darf. Die Zeichen stehen als Bereiche in `shared/url-safety-vectors.json` (`forbiddenCodePointRanges`): C0- und
+   C1-Steuerzeichen, Backslash, geschützte und weitere Leerzeichen (U+00A0, U+2000 bis U+200F, U+2028 bis U+202F, U+205F bis
+   U+206F, U+3000, ...), Soft Hyphen, Zero-Width- und Richtungszeichen, Variation Selectors, BOM, Tag-Zeichen.
+2. Danach werden **nur normale Leerzeichen** (U+0020) am Anfang und Ende entfernt. Bleibt nichts übrig, gibt es nichts
+   anzuzeigen (erlaubt). Über 2048 Zeichen: abgelehnt.
+3. Das **Schema** (`name:`) muss zur Verwendung passen; ohne Schema ist der Wert relativ.
+4. Bei `http`, `https` und `//host/...` wird die **Adresse** geprüft:
+   - Host: Namen aus Buchstaben, Ziffern, `-`, `_` und beliebigen Nicht-ASCII-Zeichen, keine leeren Teile (`a..b`), ein
+     abschließender Punkt ist erlaubt. Der Host wird vorher Unicode-normalisiert (NFKC): ein Fullwidth-Schrägstrich oder
+     -`@` kann so keinen anderen Host vortäuschen.
+   - IPv4: genau vier Zahlen bis 255 ohne führende Null. `2130706433`, `0x7f.0.0.1` und `1.2.3` sind keine Adresse.
+   - IPv6 in eckigen Klammern: acht Gruppen oder höchstens ein `::`, optional mit IPv4 am Ende, ohne Zone-ID.
+   - Port: leer oder eine Zahl bis 65535.
+
+   Ein Fehler heißt „die Adresse hat keinen Host“, „der Host ist ungültig“ oder „der Port ist ungültig“. Das Frontend
+   prüft zusätzlich mit dem URL-Parser des Browsers, auf was ein Klick navigieren würde.
+
+### Eine Liste der Testfälle für beide Seiten
+
+`shared/url-safety-vectors.json` ist die einzige Liste der Fälle: `UrlSafetyTest` (Backend) und `safeUrl.test.ts` (Frontend)
+lesen sie, und je ein Test prüft die Zeichen an den Rändern der Bereiche (genau dann abgelehnt, wenn die Datei sie nennt). Ein
+neuer Fall kommt in diese Datei, nicht in einen der Tests; so können Frontend und Backend nicht auseinanderlaufen.
+
+## Welche Felder URLs sind
 
 Ob ein Wert eine URL ist, entscheidet der **Feldname** (die Inhalte sind freies JSON). Bei einer Übersetzung ist das letzte
 Segment des Schlüssels das Feld (`content.hero.buttons.primary.href`). Freitext (Titel, Absätze) ist keine URL und wird nicht
 geprüft; React maskiert ihn beim Rendern.
+
+| Wo | Feld | Wofür | Verwendung |
+|---|---|---|---|
+| Setting | `site.url` | `og:url` und `canonical`-Link der Website | Link |
+| Setting | `seo.canonicalUrl` | SEO-Vorschau im Admin; bei der Migration die kanonische URL der Seite | Link |
+| Setting | `seo.ogImage` | Open-Graph-Bild | Bild |
+| Setting | `branding.logoUrl`, `branding.faviconUrl` | Logo, Favicon | Bild |
+| JSON-Wert | `href` | Navigation, Footer, Social-Links, Buttons, eigene Sections | Link |
+| JSON-Wert | `src` | Bild im About-Bereich (`{src, alt}`) | Bild |
+| JSON-Wert | `bg` | Hintergrund der Portfolio-Slides | Bild |
+| JSON-Wert | `image` | Beitragsbilder, Karten in eigenen Sections | Bild |
+| JSON-Wert | `url` in `logo` | Logo aus dem Theme | Bild |
+
+Ein allgemeines `url` oder `uri` gehört zu dem, was es enthält: der nächste Name davor entscheidet (`logo`, `image`, `gallery`,
+`favicon`, ... sind Bilder; `link`, `button`, `cta`, ... sind Links; sonst Link). So ist `logo.url` ein Bild und
+`buttons.primary.url` ein Link. `icon` ist eine Font-Awesome-Klasse, keine URL.
+
+Zwei Tests sorgen dafür, dass kein Feld unbemerkt fehlt: der **Schema-Test** (`UrlSafetyTest`) schlägt fehl, wenn eine Property
+des Section-Schemas (`sections/section-schema.json`) wie eine URL heißt und nicht geprüft wird, und der **Seed-Test**
+(`UrlSafetySeedCoverageIntegrationTest`), wenn ein geseedeter Wert wie eine URL aussieht und in einem ungeprüften Feld steht.
+Bekommt ein Seed oder eine Section ein neues URL-Feld, lernt `UrlSafety.contextOfField` seinen Namen.
 
 ## Wo es greift
 
@@ -51,6 +104,11 @@ Jeder Eintrag hat `source` (`SETTING` oder `TRANSLATION`), `key`, `langCode` (nu
 (`LINK` oder `MEDIA`), `reason` und einen gekürzten, druckbaren `value`. Ein Entwurf steht unter `<key>.draft`. Beim Start
 schreibt das Backend, wenn es Funde gibt, eine Warnung ins Log (höchstens 50 Zeilen, dazu die Gesamtzahl).
 
+Der Bericht nutzt dieselben Regeln wie das Schreiben, also finden sich dort auch Werte, die erst seit der Prüfung der
+Adresse und der Zeichen vor dem Entfernen von Leerzeichen auffallen: ein Zeilenumbruch oder geschütztes Leerzeichen am Ende,
+ein Host wie `https://[::1` oder ein Port über 65535, und eine `seo.canonicalUrl` mit unerlaubtem Schema. Die Website rendert
+solche Werte nicht mehr.
+
 **Beheben:** den Wert im Admin-Bereich korrigieren (Inhalte bzw. Übersetzungen) oder per `PUT` mit einer erlaubten Adresse
 ersetzen. Ein Wert, den ein Redakteur bewusst braucht (z. B. ein `ftp:`-Link), ist mit diesen Regeln nicht speicherbar: auf
 `https` ausweichen. Eine Datenbank-Bereinigung per SQL ist nicht vorgesehen; vor einem solchen Eingriff gilt das Backup aus
@@ -58,11 +116,14 @@ ersetzen. Ein Wert, den ein Redakteur bewusst braucht (z. B. ein `ftp:`-Link), i
 
 ## Nicht Teil dieser Änderung
 
-- **Die neue Seiten-API** (`/api/pages`, Issue #34a): ihre Section-Inhalte werden noch nicht gegen diese Regeln geprüft, solange
-  sie nicht auf `dev` ist. Folge-Schritt: dieselbe Prüfung in `PageService.validated` bzw. im `SectionSchemaValidator`, und
-  jede neue Section-Komponente im Frontend nutzt die Helfer (der Test `urlSinks.test.ts` erzwingt das).
+- **Die neue Seiten-API** (`/api/pages`, #34a): ihre Section-Inhalte werden noch nicht gegen diese Regeln geprüft. Das ist der
+  nächste, eigene Security-Schritt: Prüfung bei Anlegen, Entwurf speichern, Veröffentlichen, Wiederherstellen, Import,
+  Section-Inhalten, Übersetzungs-Snapshots und SEO-Metadaten; unsichere Altwerte werden gemeldet und halten den Cutover an,
+  historische Revisionen werden nicht verändert. Die Renderer prüfen schon heute selbst (`urlSinks.test.ts`), die
+  Frontend-Sicherheit hängt nicht allein an der Backend-Prüfung.
 - **Rich Text mit HTML** gibt es heute nicht. Kommt es mit den Section-Typen aus #35–#40, braucht es eine eigene
   Bereinigung (Allowlist für Tags und Attribute); Text wird bis dahin nur maskiert ausgegeben.
 - **Content-Security-Policy:** der nginx des Frontends setzt keine. Eine CSP wäre eine zusätzliche Verteidigungslinie, ist aber
-  ein eigener, auf Schriftarten, CDN-Bilder und Inline-Styles abzustimmender Schritt.
+  ein eigener, auf Schriftarten, CDN-Bilder und Inline-Styles abzustimmender Schritt (zuerst Report-Only), siehe das
+  eigenständige Security-Issue.
 - **Uploads:** SVG ist als Upload bereits ausgeschlossen (`AssetsService`: nur `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.ico`).

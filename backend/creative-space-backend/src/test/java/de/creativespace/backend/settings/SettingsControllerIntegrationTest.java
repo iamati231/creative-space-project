@@ -277,6 +277,52 @@ class SettingsControllerIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void update_refusesAnUnsafeOrMalformedAddress_ofTheSiteAndTheCanonicalLink_andStoresNothing() throws Exception {
+        for (String label : List.of("url", "canonicalUrl")) { // the last part of site.url and seo.canonicalUrl
+            String key = uniqueKey(label);
+
+            putValue(key, "javascript:alert(1)").andExpect(status().isBadRequest());
+            putValue(key, "https://[::1").andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value(containsString("Host")));
+            putValue(key, "https://example.org:99999/").andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value(containsString("Port")));
+            putValue(key, "https://example.org/\n").andExpect(status().isBadRequest()); // a control character, not a space to trim
+
+            assertNull(settingsService.getOrNull(key), label);
+        }
+    }
+
+    @Test
+    void update_checksANestedGenericUrlByWhatItBelongsTo_aLogoIsAnImage_aButtonIsALink() throws Exception {
+        String header = uniqueKey("header");
+        String buttons = uniqueKey("buttons");
+
+        putValue(header, "{\"logo\":{\"url\":\"mailto:hallo@example.org\",\"alt\":\"Logo\"}}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("bei /logo/url")));
+        assertNull(settingsService.getOrNull(header));
+
+        putValue(buttons, "{\"primary\":{\"label\":\"A\",\"url\":\"mailto:hallo@example.org\"}}").andExpect(status().isOk());
+        assertEquals("{\"primary\":{\"label\":\"A\",\"url\":\"mailto:hallo@example.org\"}}", settingsService.getOrNull(buttons));
+    }
+
+    @Test
+    void update_storesTheKindsOfAddressTheSeedAndOldContentUse() throws Exception {
+        String site = uniqueKey("url");
+        String canonical = uniqueKey("canonicalUrl");
+        String slides = uniqueKey("slides");
+        String untrimmed = uniqueKey("href");
+
+        putValue(site, "http://localhost").andExpect(status().isOk()); // the value of the seed: http stays allowed
+        putValue(canonical, "https://www.example.org:8443/de/").andExpect(status().isOk());
+        putValue(slides, "[{\"bg\":\"https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80\"}]")
+                .andExpect(status().isOk());
+        putValue(untrimmed, "  /kontakt  ").andExpect(status().isOk()); // normal spaces around a value are fine
+
+        assertEquals("http://localhost", settingsService.getOrNull(site));
+        assertEquals("https://www.example.org:8443/de/", settingsService.getOrNull(canonical));
+    }
+
+    @Test
     void updateBulk_refusesAnUnsafeUrl_andStoresNoneOfTheKeys() throws Exception {
         String fine = uniqueKey("fine");
         String buttons = uniqueKey("buttons");
