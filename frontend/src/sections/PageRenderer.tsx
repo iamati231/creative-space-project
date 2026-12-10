@@ -1,0 +1,63 @@
+import React from 'react';
+import { useSettings } from '../context/SettingsContext';
+import { definitionOf } from './registry';
+import { SectionRenderer, SectionRendererProps } from './SectionRenderer';
+import SectionBoundary from './SectionBoundary';
+import type { PageModel } from './types';
+
+export interface PageRendererProps {
+  page: PageModel;
+  /**
+   * `live` is the site: it honours the feature flags of the Settings. `preview` is the editor's: it shows every visible
+   * section whatever the site's flags say, and it writes nothing global (no storage, cookie, title or root attribute;
+   * the providers that do are not mounted around it).
+   */
+  mode: 'live' | 'preview';
+  /** The page is still loading: sections with a status line show it. */
+  loading?: boolean;
+}
+
+/**
+ * Draws the sections of a page one below the other, the way the site always has: the sections that are `visible`, in
+ * order, each in a wrapper that alternates the background (`data-section-parity`); the hero keeps its own background, so it
+ * has no wrapper and does not count. A section whose feature flag is off renders nothing but keeps its place in the
+ * alternation, which the site has always done and the pixel check depends on.
+ */
+export function PageRenderer({ page, mode, loading = false }: PageRendererProps) {
+  const { getFeatureEnabled } = useSettings();
+
+  const sections = page.sections.filter((section) => {
+    if (!section.visible) return false;
+    if (definitionOf(section.type)) return true;
+    // Stored data can name a type this build does not know; it is skipped, and it takes no place in the alternation.
+    console.error(`PageRenderer: section "${section.id}" has the unknown type "${section.type}" and is skipped`);
+    return false;
+  });
+
+  let place = 0;
+  const parity = new Map<string, 'even' | 'odd'>();
+  sections.forEach((section) => {
+    if (section.type !== 'hero') parity.set(section.id, place++ % 2 === 0 ? 'even' : 'odd');
+  });
+
+  const rendered = sections.map((section) => {
+    const feature = definitionOf(section.type)!.feature;
+    if (mode === 'live' && feature && !getFeatureEnabled(feature, true)) return null;
+
+    const props = { type: section.type, variant: section.variant, anchor: section.anchor, content: section.content, loading } as SectionRendererProps;
+    const element = (
+      <SectionBoundary label={`section "${section.id}" (${section.type})`} resetKey={section.content}>
+        <SectionRenderer {...props} />
+      </SectionBoundary>
+    );
+    const slot = parity.get(section.id);
+    if (!slot) return <React.Fragment key={section.id}>{element}</React.Fragment>;
+    return (
+      <div key={section.id} data-section-parity={slot}>
+        {element}
+      </div>
+    );
+  });
+
+  return mode === 'preview' ? <div className="page-preview">{rendered}</div> : <>{rendered}</>;
+}

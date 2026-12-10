@@ -15,6 +15,8 @@ export interface SectionDefinition<T extends SectionType> {
   allowedVariants: readonly [VariantOf<T>, ...VariantOf<T>[]];
   /** Renders a section of the type. It gets the section's content and its variant, nothing of the page around it. */
   component: ComponentType<SectionProps<T>>;
+  /** The Settings flag that switches the section off on the live site (decision 10); `preview` ignores it. */
+  feature?: string;
 }
 
 /**
@@ -26,9 +28,21 @@ export const sectionRegistry: { [T in SectionType]: SectionDefinition<T> } = {
   hero: { allowedVariants: ['default'], component: Hero },
   about: { allowedVariants: ['default'], component: About },
   services: { allowedVariants: ['default'], component: Services },
-  portfolio: { allowedVariants: ['default'], component: Portfolio },
-  blog: { allowedVariants: ['default'], component: Blog },
+  portfolio: { allowedVariants: ['default'], component: Portfolio, feature: 'feature.portfolio.enabled' },
+  blog: { allowedVariants: ['default'], component: Blog, feature: 'feature.blog.enabled' },
   contact: { allowedVariants: ['default'], component: Contact },
   custom: { allowedVariants: ['text', 'cards'], component: CustomSection },
   'blog-post': { allowedVariants: ['default'], component: BlogPost },
 };
+
+/**
+ * The definition of a section type, or nothing. The type comes from stored data, so only the registry's own entries count:
+ * what every object inherits (`constructor`, `toString`, `__proto__`, ...) is not a section type, and a section "of" such a
+ * type is as unknown as any other. `hasOwnProperty.call` and not `Object.hasOwn`: the build does not polyfill, and a browser
+ * that lacks `Object.hasOwn` would fail on every section.
+ */
+export function definitionOf(type: string): SectionDefinition<any> | undefined {
+  return Object.prototype.hasOwnProperty.call(sectionRegistry, type)
+    ? (sectionRegistry as Record<string, SectionDefinition<any>>)[type]
+    : undefined;
+}

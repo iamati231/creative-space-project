@@ -50,8 +50,32 @@ describe('api 429 handling', () => {
     await expect(api.login('user', 'wrong')).rejects.toThrow('Login fehlgeschlagen');
   });
 
+  describe('fetchPage', () => {
+    it('returns the page the API serves', async () => {
+      const page = { slug: 'home', title: 'Start', content: [] };
+      global.fetch = jest.fn().mockResolvedValue(mockResponse({ status: 200, body: { success: true, data: page } }));
+
+      await expect(api.fetchPage('home')).resolves.toEqual(page);
+      expect(global.fetch).toHaveBeenCalledWith('/api/pages/home');
+    });
+
+    it('encodes the slug into the path', async () => {
+      global.fetch = jest.fn().mockResolvedValue(mockResponse({ status: 200, body: { data: {} } }));
+
+      await api.fetchPage('a/b?c');
+      expect(global.fetch).toHaveBeenCalledWith('/api/pages/a%2Fb%3Fc');
+    });
+
+    it('answers null for a page that does not exist or is not published (the API does not tell them apart)', async () => {
+      global.fetch = jest.fn().mockResolvedValue(mockResponse({ status: 404 }));
+
+      await expect(api.fetchPage('entwurf')).resolves.toBeNull();
+    });
+  });
+
   describe.each([
     ['fetchContent', () => api.fetchContent('de')],
+    ['fetchPage', () => api.fetchPage('home')],
     ['fetchBranding', () => api.fetchBranding()],
     ['fetchSettings', () => api.fetchSettings()],
     ['fetchUiSettings', () => api.fetchUiSettings()],

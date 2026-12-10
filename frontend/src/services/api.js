@@ -64,6 +64,20 @@ const api = {
     return response.json();
   },
 
+  // Eine veröffentlichte Seite (nur sie ist öffentlich lesbar). null: es gibt sie nicht oder sie ist nicht veröffentlicht -
+  // die Antwort unterscheidet beides absichtlich nicht.
+  fetchPage: async (slug) => {
+    const response = await fetch(`${API_BASE}/pages/${encodeURIComponent(slug)}`);
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      if (response.status === 429) {
+        throw new Error(rateLimitMessage(response, await response.json().catch(() => null)));
+      }
+      throw new Error('Seite konnte nicht geladen werden: ' + response.status);
+    }
+    return (await response.json()).data;
+  },
+
   fetchBranding: async () => {
     const response = await fetch(`${API_BASE}/public/branding`);
     if (!response.ok) {

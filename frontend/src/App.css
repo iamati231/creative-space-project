@@ -1953,3 +1953,12 @@ footer {
     font-size: 1.1rem;
   }
 }
+
+/* PageRenderer in `preview` mode (the editor's): AOS reveals only what AOS.init() has seen, and a preview never calls it
+   (that would touch the page it sits in), so every animated element would stay invisible and unclickable. */
+.page-preview [data-aos] {
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+  pointer-events: auto !important;
+}
