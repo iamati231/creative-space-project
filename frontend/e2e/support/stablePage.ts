@@ -72,11 +72,21 @@ export async function openSettled(page: Page, path: string, sections: string[] =
       element.style.animation = 'none';
       element.classList.add('aos-animate');
     });
-    // Draw every part of the page afresh. What the browser drew while the page was loading is kept as long as nothing invalidates it, and the text
-    // of the hero (the one part that is on screen while the page loads) came out 1/8 px lower in about one load of three, nowhere else: two
-    // photographs of one page then differed in 0.27 % of the pixels on a desktop and in 0.51 % on a phone, against the 0.01 % the control allows.
-    // Taking the page out of the layout and putting it back makes the next frame draw everything from nothing: 15 loads in a row on each device,
-    // no pixel of difference (a pause, a viewport that changes by 2px and back, and a promoted `html` were tried too: none of them did).
+  });
+  await redrawPage(page);
+}
+
+/**
+ * Draws every part of the page afresh, for a photograph. What the browser drew while the page was loading is kept as long as nothing
+ * invalidates it, and the text of the hero (the one part that is on screen while the page loads) comes out a fraction of a pixel off in some
+ * loads, depending on when the photo behind it arrives: two photographs of one home page differed in 0.27 % of the pixels on a desktop and in
+ * 0.51 % on a phone, against the 0.01 % the control of home-page-pixels allows, and the hero of the typography baselines at 320 px failed in
+ * 7 of 200 loads. Taking the page out of the layout and putting it back makes the next frame draw everything from nothing: 40 loads in a row,
+ * the photo arriving at ten different moments, are one picture (16 different ones without it). A pause, a viewport that changes by 2px and
+ * back, and a promoted `html` were tried too: none of them did.
+ */
+export async function redrawPage(page: Page): Promise<void> {
+  await page.evaluate(() => {
     const body = document.body;
     const display = body.style.display;
     body.style.display = 'none';
