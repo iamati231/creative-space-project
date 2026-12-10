@@ -33,7 +33,8 @@ import java.util.Set;
  * database that already has pages or, with {@code replace}, empties the tables first. The document is checked
  * completely before the first write, with the rules a page write follows ({@link PageService#validated}) and the
  * invariants the tables keep (pointers, the published slug, one home page); a document that is not a consistent
- * export changes nothing.
+ * export changes nothing. The two rules about what the sections say (the section schema, the URLs) apply to the
+ * revisions the pages point at; the ones that are only history are taken over as they are.
  * <p>
  * Plain JDBC on purpose: the entities take their ids from the database, and a copy of the rows needs none of
  * the page rules. The tables are locked in {@code EXCLUSIVE} mode as the first statement: readers (the public
@@ -237,9 +238,22 @@ public class PagesTransfer {
         for (int i = 0; i < pageNodes.size(); i++) {
             pages.add(pageRow(pageNodes.get(i), "pages[" + i + "]"));
         }
+        // What a page points at is current: the site serves it or an editor opens it, so the import checks it like any write.
+        // A revision that is only history is taken over as it is: it may predate the section schema and the URL rules (the
+        // migration copies what the Settings hold and reports it), and a backup must not be refused later than it was written.
+        // A restore checks a revision again before it becomes the draft.
+        Set<Long> current = new HashSet<>();
+        for (PageRow page : pages) {
+            if (page.draftRevisionId() != null) {
+                current.add(page.draftRevisionId());
+            }
+            if (page.publishedRevisionId() != null) {
+                current.add(page.publishedRevisionId());
+            }
+        }
         List<RevisionRow> revisions = new ArrayList<>();
         for (int i = 0; i < revisionNodes.size(); i++) {
-            revisions.add(revisionRow(revisionNodes.get(i), "revisions[" + i + "]"));
+            revisions.add(revisionRow(revisionNodes.get(i), "revisions[" + i + "]", current));
         }
         crossCheck(pages, revisions);
         return new Parsed(pages, revisions);
@@ -279,7 +293,7 @@ public class PagesTransfer {
         return new PageRow(id, legacyRef, version, draft, published, publishedAt, activeSlug, activeIsHome, createdAt, updatedAt);
     }
 
-    private static RevisionRow revisionRow(JsonNode node, String path) {
+    private static RevisionRow revisionRow(JsonNode node, String path, Set<Long> current) {
         if (!node.isObject()) {
             throw reject(path + ": ein JSON-Objekt wird erwartet.");
         }
@@ -309,7 +323,7 @@ public class PagesTransfer {
                 bool(node, "home", path), type, bool(node, "navVisible", path), navOrder.intValue(),
                 node.get("seo"), node.get("content"), node.get("translationsSnapshot"));
         try {
-            draft = PageService.validated(draft);
+            draft = PageService.validated(draft, current.contains(id));
         } catch (PageValidationException e) {
             throw reject(path + ": " + e.getMessage());
         }

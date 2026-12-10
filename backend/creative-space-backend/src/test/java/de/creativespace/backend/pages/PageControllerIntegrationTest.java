@@ -478,6 +478,57 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aUrlThatMayNotBeUsed_isRefusedWith400_inTheSections_theSeoFields_andTheSnapshot_namingWhere_andChangesNothing() throws Exception {
+        String keep = PageTestJson.sections("keep").toString();
+        JsonNode page = create("about", "About", keep);
+        long version = page.path("version").asLong();
+        String link = "[" + PageTestJson.section("a", "{\"buttons\":{\"primary\":{\"href\":\"javascript:alert(1)\"}}}") + "]";
+        String[][] unsafe = {
+                {"\"content\":" + link, "'content' bei /0/content/buttons/primary/href"},
+                {"\"content\":[],\"seo\":{\"canonicalUrl\":\"javascript:alert(1)\"}", "'seo' bei /canonicalUrl"},
+                {"\"content\":[],\"seo\":{\"ogImage\":\"data:text/html,x\"}", "'seo' bei /ogImage"},
+                {"\"content\":[],\"translationsSnapshot\":{\"en\":{\"section.a.buttons.primary.href\":\"vbscript:x\"}}",
+                        "'translationsSnapshot' bei /en/section.a.buttons.primary.href"},
+        };
+
+        for (String[] body : unsafe) {
+            JsonNode onCreate = sendRaw(post(ADMIN_PAGES), "{\"slug\":\"other\",\"title\":\"Other\"," + body[0] + "}", 400);
+            JsonNode onSave = sendRaw(put(ADMIN_PAGES + "/" + id(page) + "/draft"), "{\"expectedVersion\":" + version
+                    + ",\"slug\":\"about\",\"title\":\"T\"," + body[0] + "}", 400);
+
+            for (JsonNode error : List.of(onCreate, onSave)) {
+                assertFalse(error.path("success").asBoolean(), body[0]);
+                assertTrue(error.path("message").asText().contains(body[1]), error.toString());
+                assertNoInternals(error.toString(), body[0]);
+            }
+        }
+
+        assertEquals(1, pageCount(), "nothing may have been written");
+        JsonNode unchanged = send(admin(get(ADMIN_PAGES + "/" + id(page))), 200).path("data");
+        assertEquals(version, unchanged.path("version").asLong());
+        assertEquals(objectMapper.readTree(keep), unchanged.path("draft").path("content"));
+    }
+
+    @Test
+    void publishOfADraftWithAUrlThatMayNotBeUsed_returns400_namingWhere_andChangesNothing() throws Exception {
+        JsonNode page = create("about", "About", PageTestJson.sections("keep").toString());
+        // a draft written before the rule existed
+        jdbc.update("UPDATE page_revisions SET content = ?::jsonb WHERE id = ?",
+                "[" + PageTestJson.section("a", "{\"buttons\":{\"primary\":{\"href\":\"javascript:alert(1)\"}}}") + "]",
+                page.path("draftRevisionId").asLong());
+
+        JsonNode refused = adminPost(page, "publish", 400);
+
+        assertFalse(refused.path("success").asBoolean(), refused.toString());
+        assertTrue(refused.path("message").asText().contains("'content' bei /0/content/buttons/primary/href"), refused.toString());
+        assertNoInternals(refused.toString(), "publish");
+        JsonNode unchanged = send(admin(get(ADMIN_PAGES + "/" + id(page))), 200).path("data");
+        assertEquals(page.path("version").asLong(), unchanged.path("version").asLong());
+        assertEquals("DRAFT", unchanged.path("state").asText());
+        send(get("/api/pages/about"), 404);
+    }
+
+    @Test
     void versionOnlyEndpoints_answerAnUnreadableBodyWithAControlledMessage() throws Exception {
         JsonNode page = create("about", "About", "[]");
         String publish = ADMIN_PAGES + "/" + id(page) + "/publish";

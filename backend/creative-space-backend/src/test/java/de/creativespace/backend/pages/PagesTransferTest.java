@@ -485,6 +485,50 @@ class PagesTransferTest extends AbstractLegacyMigrationTest {
         assertEquals(audits, importAudits());
     }
 
+    /** A revision no page points at: only history is left of it. */
+    private static ObjectNode aRevisionOnlyHistoryIsLeftOf(JsonNode document) {
+        Set<Long> current = new HashSet<>();
+        for (JsonNode page : document.get("pages")) {
+            for (String pointer : List.of("draftRevisionId", "publishedRevisionId")) {
+                if (!page.get(pointer).isNull()) {
+                    current.add(page.get(pointer).longValue());
+                }
+            }
+        }
+        for (JsonNode revision : document.get("revisions")) {
+            if (!current.contains(revision.get("id").longValue())) {
+                return (ObjectNode) revision;
+            }
+        }
+        throw new AssertionError("the rich state has a revision that is only history");
+    }
+
+    /**
+     * What a page points at is checked like any write; a revision that is only history is taken over as it is. It may predate the
+     * section schema and the URL rules (the migration copies what the Settings hold and reports it), and a backup must not be
+     * refused later than it was written. A restore checks such a revision again before it becomes the draft.
+     */
+    @Test
+    void aRevisionThatIsOnlyHistory_isImportedAsItWas_evenWhenItBreaksTheSchemaOrHoldsAnUnsafeUrl_aCurrentOneIsRefused() {
+        richState();
+        ObjectNode document = (ObjectNode) transfer.export();
+        JsonNode oldContent = json("[{\"id\":\"old\"},{\"id\":\"x\",\"type\":\"custom\",\"variant\":\"text\",\"visible\":true,"
+                + "\"anchor\":\"x\",\"content\":{\"href\":\"javascript:alert(1)\"}}]");
+        ObjectNode history = aRevisionOnlyHistoryIsLeftOf(document);
+        history.set("content", oldContent);
+        long id = history.get("id").longValue();
+
+        // the same content in a revision a page points at is refused ...
+        ObjectNode current = (ObjectNode) transfer.export();
+        revision(current, page(current, "home").get("draftRevisionId").longValue()).set("content", oldContent);
+        assertThrows(ImportRejectedException.class, () -> transfer.importDocument(current, true));
+
+        // ... and as history it is taken over, unchanged
+        transfer.importDocument(document, true);
+
+        assertEquals(oldContent, revision(transfer.export(), id).get("content"));
+    }
+
     private static final Set<String> PAGE_FIELDS = Set.of("id", "legacyRef", "version", "draftRevisionId", "publishedRevisionId",
             "publishedAt", "activeSlug", "activeIsHome", "createdAt", "updatedAt");
     private static final Set<String> REVISION_FIELDS = Set.of("id", "pageId", "slug", "title", "home", "pageType", "navVisible",

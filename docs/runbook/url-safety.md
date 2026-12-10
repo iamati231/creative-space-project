@@ -89,7 +89,24 @@ Bekommt ein Seed oder eine Section ein neues URL-Feld, lernt `UrlSafety.contextO
    ```
 
    `bei /primary/href` ist der JSON-Pointer in den gespeicherten Wert.
-3. **Bericht über Bestandswerte** (`settings/UrlSafetyAudit`): siehe unten. Es wird nichts gelöscht oder umgeschrieben.
+3. **Backend, Seiten-API** (`pages/PageUrls`): jeder Schreibweg, der eine Revision zur aktuellen macht, prüft deren drei Dokumente
+   mit denselben Regeln: die Abschnitte (`content`), die SEO-Felder (`seo`: `ogImage` ist ein Bild, `canonicalUrl` ein Link) und den
+   Übersetzungs-Snapshot (`translationsSnapshot`; ein Schlüssel mit Punkten ist ein Pfad, sein letzter Teil nennt das Feld:
+   `section.hero.logo.url` ist ein Bild). Das sind `POST /api/admin/pages` (Anlegen), `PUT …/{id}/draft` (Entwurf speichern),
+   `POST …/{id}/publish` (ein Entwurf kann älter sein als die Prüfung), `POST …/{id}/revisions/{revisionId}/restore` (eine alte
+   Revision kommt nicht ungeprüft zurück) und `POST …/import`. Die Antwort ist **400** (beim Import **422** mit der Revision), die Seite
+   bleibt unverändert:
+
+   ```
+   Ungültige URL in 'content' bei /0/content/buttons/primary/href: das Schema 'javascript:' ist hier nicht erlaubt (erlaubt: http, https, mailto, tel oder ein relativer Link)
+   ```
+
+   Zwei Wege schreiben ohne diese Prüfung, mit Absicht: die **Migration** aus den Settings kopiert, was dort steht, und meldet es
+   (siehe unten), und der **Import** nimmt eine Revision, auf die keine Seite zeigt (den Verlauf), unverändert auf. Ein Backup darf
+   nicht später abgelehnt werden, als es geschrieben wurde; eine solche Revision kommt über „Wiederherstellen“ nur zurück, wenn sie
+   die Prüfung besteht. Was eine Seite als Entwurf oder Veröffentlichung hat, prüft der Import wie jedes Speichern.
+4. **Bericht über Bestandswerte** (`settings/UrlSafetyAudit` für Settings und Übersetzungen, `pages/PageUrlAudit` für Seiten):
+   siehe unten. Es wird nichts gelöscht oder umgeschrieben.
 
 ## Bestandswerte finden
 
@@ -114,13 +131,33 @@ ersetzen. Ein Wert, den ein Redakteur bewusst braucht (z. B. ein `ftp:`-Link), i
 `https` ausweichen. Eine Datenbank-Bereinigung per SQL ist nicht vorgesehen; vor einem solchen Eingriff gilt das Backup aus
 `docs/DATABASE.md`.
 
+### Bestandswerte in Seiten
+
+Der Bericht der Migration (`GET /api/admin/pages/migration/verify`, auch die Antwort von `POST …/migration/run`) liest **jede**
+gespeicherte Revision, die Spiegelseiten der Migration wie die Seiten der Redakteure, einzeln aus der Datenbank (der Speicher
+wächst nicht mit dem Verlauf) und prüft Abschnitte, SEO und Übersetzungs-Snapshot mit denselben Regeln. In `report.findings`:
+
+| Code | Wo | Folge |
+|---|---|---|
+| `URL_VIOLATION` | eine Revision, auf die eine Seite zeigt (Entwurf oder Veröffentlichung) | **blockiert den Umstieg** (`cutoverBlockers`); die Website lässt die URL beim Rendern aus |
+| `URL_VIOLATION_IN_HISTORY` | eine Revision, auf die keine Seite mehr zeigt, eine Meldung je Seite | meldet nur; der Verlauf wird nie verändert oder gelöscht, und „Wiederherstellen“ lehnt die Revision mit `400` ab |
+
+`subject` ist die Spiegelseite (`home`, `blog-post:3`, bei abweichendem Entwurf mit „(Entwurf)“ oder „(veröffentlicht)“) oder
+`Seite <id> (<slug>)` für eine Seite aus dem Editor; `message` nennt Dokument und Stelle (höchstens drei Stellen je Revision, drei
+Revisionen je Seite im Verlauf). Beim Start schreibt das Backend jeden `URL_VIOLATION` als Warnung ins Log, **bei jedem Start**, bis
+er behoben ist; die übrigen Hinweise nur, wenn ein Lauf etwas geändert hat.
+
+**Beheben:** eine Spiegelseite durch Korrektur der Einstellung und erneuten Lauf (`POST …/migration/run?force=true`, die
+Schreibsperre dazu kurz aufheben, siehe `pages-cutover.md`), eine Seite aus dem Editor durch Korrigieren und Speichern des Entwurfs, bei
+einer unsicheren Veröffentlichung auch durch Veröffentlichen: die neue, saubere Revision wird zur aktuellen, und die alte bleibt im
+Verlauf (`URL_VIOLATION_IN_HISTORY`, ohne Folge für den Umstieg). Eine Datenbank-Bereinigung per SQL ist auch hier nicht vorgesehen.
+
 ## Nicht Teil dieser Änderung
 
-- **Die neue Seiten-API** (`/api/pages`, #34a): ihre Section-Inhalte werden noch nicht gegen diese Regeln geprüft. Das ist der
-  nächste, eigene Security-Schritt: Prüfung bei Anlegen, Entwurf speichern, Veröffentlichen, Wiederherstellen, Import,
-  Section-Inhalten, Übersetzungs-Snapshots und SEO-Metadaten; unsichere Altwerte werden gemeldet und halten den Cutover an,
-  historische Revisionen werden nicht verändert. Die Renderer prüfen schon heute selbst (`urlSinks.test.ts`), die
-  Frontend-Sicherheit hängt nicht allein an der Backend-Prüfung.
+- **Die Renderer der Seiten-API** (34b, 34c): im Frontend gibt es noch keinen Verbraucher der Seiten-API. Sie kommen mit ihren
+  eigenen Änderungen und müssen `safeHref`, `safeMediaSrc`, `safeCssUrl` und `safeMailto` benutzen; `urlSinks.test.ts` lässt den
+  Build sonst scheitern. Die Frontend-Sicherheit hängt damit nicht allein an der Backend-Prüfung: auch ein Bestandswert oder eine
+  Revision aus dem Verlauf wird beim Rendern geprüft.
 - **Rich Text mit HTML** gibt es heute nicht. Kommt es mit den Section-Typen aus #35–#40, braucht es eine eigene
   Bereinigung (Allowlist für Tags und Attribute); Text wird bis dahin nur maskiert ausgegeben.
 - **Content-Security-Policy:** der nginx des Frontends setzt keine. Eine CSP wäre eine zusätzliche Verteidigungslinie, ist aber

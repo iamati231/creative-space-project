@@ -136,8 +136,9 @@ public class PageService {
 
     /**
      * {@code legacyRef} marks a page the Settings migration owns (#33); it is null for every page an editor creates. The
-     * migration copies what the Settings hold and does not fail on content that breaks the section schema: the pages keep
-     * every other rule, and {@code verify} reports the violations and holds the cutover back (#34).
+     * migration copies what the Settings hold and does not fail on content that breaks the section schema or holds a URL
+     * that may not be used: the pages keep every other rule, and {@code verify} reports the violations and holds the
+     * cutover back (#34, #83).
      */
     @Transactional
     PageView createPage(PageDraft draft, String legacyRef) {
@@ -163,9 +164,10 @@ public class PageService {
     }
 
     /**
-     * Publishing is a write like any other: the draft is checked against the section schema (#34) first, so a draft that
-     * predates the schema, or was written when it was looser, is refused with the reason (400) and the page stays as it
-     * was. Only the Settings migration publishes without the check, see {@link #publishMigratedCopy}.
+     * Publishing is a write like any other: the draft is checked against the section schema (#34) and for URLs that may
+     * not be used (#83) first, so a draft that predates the rules, or was written when they were looser, is refused with the
+     * reason (400) and the page stays as it was. Only the Settings migration publishes without the check, see
+     * {@link #publishMigratedCopy}.
      */
     @Transactional
     public PageView publish(Long pageId, long expectedVersion) {
@@ -174,24 +176,24 @@ public class PageService {
 
     /**
      * The Settings migration's own publish of the copy it has just made (#33). The copy carries what the Settings hold,
-     * whatever the section schema thinks of it (see {@link #createPage(PageDraft, String)}): {@code verify} reports it and
-     * the cutover gate holds back until it is fixed. Nothing else calls this; an editor's publish always checks, and a
-     * {@code legacy_ref} on the page is no exemption.
+     * whatever the section schema or the URL rules think of it (see {@link #createPage(PageDraft, String)}): {@code verify}
+     * reports it and the cutover gate holds back until it is fixed. Nothing else calls this; an editor's publish always
+     * checks, and a {@code legacy_ref} on the page is no exemption.
      */
     @Transactional
     PageView publishMigratedCopy(Long pageId, long expectedVersion) {
         return publish(pageId, expectedVersion, false);
     }
 
-    private PageView publish(Long pageId, long expectedVersion, boolean checkSchema) {
+    private PageView publish(Long pageId, long expectedVersion, boolean checkContent) {
         Page page = load(pageId, expectedVersion);
         Long draftId = page.getDraftRevisionId();
         if (draftId == null || draftId.equals(page.getPublishedRevisionId())) {
             throw conflict("Es gibt keinen unveröffentlichten Entwurf, der veröffentlicht werden könnte.", page);
         }
         PageRevision draft = revisionOf(page, draftId);
-        if (checkSchema) {
-            SECTIONS.check(draft.getContent());
+        if (checkContent) {
+            requireValidContent(draft);
         }
         if (pages.existsOtherWithActiveSlug(draft.getSlug(), page.getId())) {
             throw conflict("Der Slug '" + draft.getSlug() + "' wird bereits von einer anderen veröffentlichten Seite verwendet.", page);
@@ -252,8 +254,8 @@ public class PageService {
         Page page = load(pageId, expectedVersion);
         PageRevision source = revisions.findByIdAndPageId(revisionId, pageId)
                 .orElseThrow(() -> new PageNotFoundException("Revision " + revisionId + " gehört nicht zu Seite " + pageId));
-        // A restore is a write: an old revision that the schema no longer accepts is refused with the reason, not brought back.
-        SECTIONS.check(source.getContent());
+        // A restore is a write: an old revision that the schema or the URL rules no longer accept is refused with the reason, not brought back.
+        requireValidContent(source);
         // Copies of the trees, so the draft and the (possibly published) source never share a node.
         writeDraft(page, new PageDraft(source.getSlug(), source.getTitle(), source.isHome(), source.getPageType(),
                 source.isNavVisible(), source.getNavOrder(), copy(source.getSeo()), source.getContent().deepCopy(),
@@ -451,7 +453,13 @@ public class PageService {
         return validated(draft, true);
     }
 
-    private static PageDraft validated(PageDraft draft, boolean againstSectionSchema) {
+    /**
+     * Every rule of a page write. {@code checkContent} false leaves out the two that judge what the sections say, the section
+     * schema (#34) and the URLs (#83), for the writers that carry content over as it is: the Settings migration, which reports
+     * it instead, and the import of a revision that is only history. What is current (see {@link #requireValidContent}) is
+     * always checked.
+     */
+    static PageDraft validated(PageDraft draft, boolean checkContent) {
         if (draft == null) {
             throw new PageValidationException("Seitendaten fehlen.");
         }
@@ -474,16 +482,29 @@ public class PageService {
         if (draft.navOrder() < 0) {
             throw new PageValidationException("'navOrder' darf nicht negativ sein.");
         }
-        return new PageDraft(slug, title, draft.home(), draft.type(), draft.navVisible(), draft.navOrder(),
-                seo(draft.seo()), content(draft.content(), againstSectionSchema), translations(draft.translationsSnapshot()));
+        PageDraft valid = new PageDraft(slug, title, draft.home(), draft.type(), draft.navVisible(), draft.navOrder(),
+                seo(draft.seo()), content(draft.content(), checkContent), translations(draft.translationsSnapshot()));
+        if (checkContent) {
+            PageUrls.require(valid.seo(), valid.content(), valid.translationsSnapshot());
+        }
+        return valid;
+    }
+
+    /**
+     * What a stored revision must satisfy before it becomes the draft (restore) or what the site serves (publish): the section
+     * schema and the URL rules, which a revision can predate. The first violation is the answer (400), with its place in it.
+     */
+    private static void requireValidContent(PageRevision revision) {
+        SECTIONS.check(revision.getContent());
+        PageUrls.require(revision.getSeo(), revision.getContent(), revision.getTranslationsSnapshot());
     }
 
     /**
      * The ordered list of sections: a JSON array; absent or null means no sections yet. Checked for the shape (array, size,
-     * storability) first and then, unless the migration is the writer, against the section schema (#34). The check only
-     * accepts or refuses: the node that comes back is the node that went in.
+     * storability) first and then, when {@code checkContent}, against the section schema (#34). The check only accepts or
+     * refuses: the node that comes back is the node that went in.
      */
-    private static JsonNode content(JsonNode raw, boolean againstSectionSchema) {
+    private static JsonNode content(JsonNode raw, boolean checkContent) {
         if (raw == null || raw.isNull()) {
             return JsonNodeFactory.instance.arrayNode();
         }
@@ -491,7 +512,7 @@ public class PageService {
             throw new PageValidationException("'content' muss ein JSON-Array (die Liste der Abschnitte) sein.");
         }
         JsonNode content = storable(raw, "content");
-        if (againstSectionSchema) {
+        if (checkContent) {
             SECTIONS.check(content);
         }
         return content;

@@ -112,11 +112,12 @@ public class LegacyPagesMigration implements CutoverGate {
     private final AuditLogService auditLogService;
     private final EntityManager entityManager;
     private final LegacyWriteLock legacyWriteLock;
+    private final PageUrlAudit urlAudit;
 
     public LegacyPagesMigration(PageService pageService, PageRepository pages, PageRevisionRepository revisions,
                                 SettingsService settings, TranslationRepository translations,
                                 AuditLogService auditLogService, EntityManager entityManager,
-                                LegacyWriteLock legacyWriteLock) {
+                                LegacyWriteLock legacyWriteLock, PageUrlAudit urlAudit) {
         this.pageService = pageService;
         this.pages = pages;
         this.revisions = revisions;
@@ -125,6 +126,7 @@ public class LegacyPagesMigration implements CutoverGate {
         this.auditLogService = auditLogService;
         this.entityManager = entityManager;
         this.legacyWriteLock = legacyWriteLock;
+        this.urlAudit = urlAudit;
     }
 
     /** What stands in the way of the cutover (see {@link CutoverGate}); the same list {@link #verify()} shows. */
@@ -228,7 +230,7 @@ public class LegacyPagesMigration implements CutoverGate {
         }
         stored.keySet().forEach(ref -> deviations.add(ref + ": Seite wird aus den Einstellungen nicht mehr erzeugt"));
 
-        Report report = withSchemaViolations(expected.report(), mirror, revisionsById);
+        Report report = withStoredFindings(expected.report(), mirror, revisionsById);
 
         boolean hashMatches = fingerprint(expected.pages()).equals(settings.getOrNull(HASH_KEY));
         boolean cutover = isCutOver();
@@ -245,19 +247,24 @@ public class LegacyPagesMigration implements CutoverGate {
         return byId;
     }
 
-    /** What a run and {@link #verify()} both show: the mapper's report and the schema violations of the mirror as it is stored. */
+    /**
+     * What a run and {@link #verify()} both show: the mapper's report, the schema violations of the mirror as it is stored, and
+     * the URLs that may not be used in any stored page (#83).
+     */
     private Report storedReport(Result mapped) {
         List<Page> mirror = pages.findByLegacyRefIsNotNullOrderById();
-        return withSchemaViolations(mapped.report(), mirror, revisionsOf(mirror));
+        return withStoredFindings(mapped.report(), mirror, revisionsOf(mirror));
     }
 
-    private static Report withSchemaViolations(Report mapped, List<Page> mirror, Map<Long, PageRevision> revisionsById) {
-        List<Finding> violations = schemaViolations(mirror, revisionsById);
-        if (violations.isEmpty()) {
+    private Report withStoredFindings(Report mapped, List<Page> mirror, Map<Long, PageRevision> revisionsById) {
+        List<Finding> stored = new ArrayList<>(schemaViolations(mirror, revisionsById));
+        entityManager.flush();   // the audit reads the rows themselves, not the entities
+        stored.addAll(urlAudit.findings());
+        if (stored.isEmpty()) {
             return mapped;
         }
         List<Finding> findings = new ArrayList<>(mapped.findings());
-        findings.addAll(violations);
+        findings.addAll(stored);
         return new Report(List.copyOf(findings), mapped.translations(), mapped.baseLanguageRows());
     }
 
@@ -433,6 +440,12 @@ public class LegacyPagesMigration implements CutoverGate {
         if (!violating.isEmpty()) {
             blockers.add("Abschnitte verletzen das Schema (die Einstellungen korrigieren und die Migration erneut ausführen, oder die "
                     + "Seite im Editor korrigieren): " + listed(violating) + ".");
+        }
+        List<String> unsafeUrls = report.findings().stream().filter(finding -> finding.code().equals(PageUrlAudit.UNSAFE_URL))
+                .map(finding -> finding.subject() + ": " + finding.message()).toList();
+        if (!unsafeUrls.isEmpty()) {
+            blockers.add("Seiten enthalten URLs, die nicht verwendet werden dürfen (die Einstellungen korrigieren und die Migration "
+                    + "erneut ausführen, oder die Seite im Editor korrigieren und veröffentlichen): " + listed(unsafeUrls) + ".");
         }
         List<String> uncarried = report.findings().stream()
                 .filter(finding -> finding.code().equals(LegacyContentMapper.TEXT_NOT_CARRIED)).map(Finding::subject).toList();

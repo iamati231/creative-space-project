@@ -40,10 +40,10 @@ class LegacyPagesMigrationRunner implements CommandLineRunner {
             RunResult result = migration.run(false);
             log.info("Legacy pages migration: {} ({} pages, {} published, {} drafts, {} findings)", result.outcome(),
                     result.pages(), result.published(), result.drafts(), result.report().findings().size());
-            if (result.outcome() != Outcome.UNCHANGED) {
-                result.report().findings().forEach(finding ->
-                        log.warn("Legacy pages migration [{}] {}: {}", finding.code(), finding.subject(), finding.message()));
-            }
+            boolean changed = result.outcome() != Outcome.UNCHANGED;
+            // A URL that may not be used in a page stays a warning at every start until it is fixed (#83), the rest only when a run changed something.
+            result.report().findings().stream().filter(finding -> changed || finding.code().equals(PageUrlAudit.UNSAFE_URL)).forEach(finding ->
+                    log.warn("Legacy pages migration [{}] {}: {}", finding.code(), finding.subject(), finding.message()));
         } catch (LegacyPagesMigration.MigrationRefusedException e) {
             // Not a failure: the operator has to decide (the next start asks again), and the mirror is left as it is.
             log.warn("Legacy pages migration not run: {}", e.getMessage());

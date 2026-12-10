@@ -35,6 +35,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class UrlSafetyTest {
 
+    /** A backslash, so the source needs no escape that Java reads as a unicode escape. */
+    private static final String BS = String.valueOf((char) 92);
+
     // ── the shared cases ────────────────────────────────────────────────────
 
     private static final JsonNode VECTORS = readVectors();
@@ -414,6 +417,52 @@ class UrlSafetyTest {
         assertEquals(List.of(), unchecked,
                 "a section property that may hold a URL is not checked: add it to UrlSafety, or to NOT_A_URL when it holds none");
         NOT_A_URL.forEach(name -> assertNull(UrlSafety.contextOfField(name), name + " is listed as none, so it is not checked"));
+    }
+
+    // ── documents: the sections, the SEO fields and the translation snapshot of a page ─────────
+
+    private static JsonNode json(String text) {
+        return JsonMapper.builder().build().readTree(text);
+    }
+
+    private static List<String> pointers(List<Violation> violations) {
+        return violations.stream().map(Violation::pointer).toList();
+    }
+
+    @Test
+    void aDocument_isWalkedLikeASetting_andTheViolationNamesTheJsonPointerIntoIt() {
+        List<Violation> v = UrlSafety.inDocument(json("[{\"id\":\"hero\",\"content\":{\"buttons\":{\"primary\":{\"href\":\"javascript:x\"}},"
+                + "\"image\":{\"src\":\"data:text/html,x\"},\"title\":\"javascript:not a url field\"}}]"));
+
+        assertEquals(List.of("/0/content/buttons/primary/href", "/0/content/image/src"), pointers(v));
+        assertEquals(List.of(Context.LINK, Context.MEDIA), v.stream().map(Violation::context).toList());
+    }
+
+    @Test
+    void noDocument_andAnEmptyOne_holdNoViolation() {
+        assertEquals(List.of(), UrlSafety.inDocument(null));
+        assertEquals(List.of(), UrlSafety.inDocument(json("{}")));
+        assertEquals(List.of(), UrlSafety.inDocument(json("[]")));
+    }
+
+    @Test
+    void aKeyWithDots_isAPath_itsLastPartNamesTheField_andTheOthersOwnIt() {
+        // the key of a translation row names the field, and mailto: tells a link from an image
+        assertEquals(List.of("/en/section.hero.bg"), pointers(UrlSafety.inDocument(json("{\"en\":{\"section.hero.bg\":\"javascript:x\"}}"))));
+        assertEquals(List.of(), pointers(UrlSafety.inDocument(json("{\"en\":{\"section.hero.buttons.primary.url\":\"mailto:a@b.c\"}}"))));
+        assertEquals(List.of("/en/section.hero.logo.url"), pointers(UrlSafety.inDocument(json("{\"en\":{\"section.hero.logo.url\":\"mailto:a@b.c\"}}"))));
+        // no field, or a key that only looks like a path
+        assertEquals(List.of(), pointers(UrlSafety.inDocument(json("{\"en\":{\"section.hero.title\":\"javascript:x\",\"a.\":\"javascript:x\","
+                + "\"\":\"javascript:x\",\".\":\"javascript:x\"}}"))));
+    }
+
+    @Test
+    void aPointer_isPrintableAndShort_aKeyComesFromStoredContent() {
+        List<Violation> controls = UrlSafety.inDocument(json("{\"a" + BS + "nb" + BS + "u200bc\":{\"href\":\"javascript:x\"}}"));
+        List<Violation> long_ = UrlSafety.inDocument(json("{\"" + "k".repeat(200) + "\":{\"href\":\"javascript:x\"}}"));
+
+        assertEquals("/a" + BS + "u000ab" + BS + "u200bc/href", controls.get(0).pointer(), "no real line break in a log line");
+        assertEquals("/" + "k".repeat(80) + "…/href", long_.get(0).pointer());
     }
 
     // ── messages and excerpts ───────────────────────────────────────────────
