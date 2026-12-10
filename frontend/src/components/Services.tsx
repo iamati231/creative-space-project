@@ -1,14 +1,12 @@
 import React from 'react';
-import { useContent } from '../context/ContentContext';
 import SectionStatus from './SectionStatus';
+import type { SectionProps } from '../sections/types';
 
-const Services: React.FC = () => {
-  const content = useContent() as any;
-  const { sectionTitle, items = [] } = content.services || {};
-  const { isLoading } = content;
+const Services: React.FC<SectionProps<'services'>> = ({ content, loading: isLoading, anchor = 'services' }) => {
+  const { sectionTitle, items = [] } = content;
 
   return (
-    <section id="services" className="services">
+    <section id={anchor} className="services">
       <div className="container">
         <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>
         <SectionStatus

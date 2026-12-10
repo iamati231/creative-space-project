@@ -1,17 +1,17 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { useContent } from '../context/ContentContext';
+import { useBlogPosts } from '../sections/useBlogPosts';
 import { slugify } from '../utils/slug';
 import ResponsiveImage from './ResponsiveImage';
 import SectionStatus from './SectionStatus';
+import type { SectionProps } from '../sections/types';
 
-const Blog: React.FC = () => {
-  const content = useContent() as any;
-  const { sectionTitle, posts = [], readMoreLabel } = content.blog || {};
-  const { isLoading } = content;
+const Blog: React.FC<SectionProps<'blog'>> = ({ content, anchor = 'blog' }) => {
+  const { sectionTitle, readMoreLabel } = content;
+  const { posts, loading: isLoading } = useBlogPosts();
 
   return (
-    <section id="blog" className="blog">
+    <section id={anchor} className="blog">
       <div className="container">
         <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>
 

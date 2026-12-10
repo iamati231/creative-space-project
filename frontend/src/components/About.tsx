@@ -1,14 +1,13 @@
 import React from 'react';
-import { useContent } from '../context/ContentContext';
 import ResponsiveImage from './ResponsiveImage';
 import { safeHref } from '../utils/safeUrl';
+import type { SectionProps } from '../sections/types';
 
-const About: React.FC = () => {
-  const content = useContent() as any;
-  const { sectionTitle, heading, paragraphs = [], stats = [], badge, button, image } = content.about || {};
+const About: React.FC<SectionProps<'about'>> = ({ content, anchor = 'about' }) => {
+  const { sectionTitle, heading, paragraphs = [], stats = [], badge, button, image } = content;
 
   return (
-    <section id="about" className="about">
+    <section id={anchor} className="about">
       <div className="container">
         <div className="about-content">
           <div className="about-text" data-aos="fade-right" data-aos-delay="100">

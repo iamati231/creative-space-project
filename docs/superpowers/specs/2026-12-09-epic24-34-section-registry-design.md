@@ -2,7 +2,8 @@
 
 Status: **architecture agreed in principle (2026-12-09)** · 34a implemented on its branch: the frontend half (schema, generator, drift
 check, registry data) and the backend half (validation on every writer, migration findings and cutover blocker, contract tests); its PR
-waits for #32 (PR #76) and #33, whose code the backend half sits on · 34b and 34c are not started · builds on #32 and on the section
+waits for #33, whose code the backend half sits on · 34b (props refactor, `SectionRenderer`, snapshots) is implemented on its branch and
+waits for 34a · 34c is not started · builds on #32 and on the section
 shapes #33 writes · feeds 24.2.4 (hero variants), 24.3.x (page editor), 24.3.1 (cutover).
 
 Agreed on 2026-12-09 (binding for 34a to 34c):
@@ -74,6 +75,27 @@ direction against the generated schema: no type and no variant of the schema may
 field is added by the slice that reads it (`component` in 34b, `feature` and `dynamic` in 34c; `defaultVariant` would only repeat the
 first of `allowedVariants`, `defaultContent` belongs to the editor of 24.3.x). `contentSchema` of the plan is the generated JSON Schema
 node of the type; the editor of 24.3.x reads it from there.
+
+**As built in 34b.** Every component takes `SectionProps<T>`: `content` (typed by the schema), `variant`, and two things only the
+renderer knows, `anchor` and `loading`. ⚑ The rest is my call and stands unless corrected:
+
+- `anchor` is the element id of the section (`id={anchor}`), and each built-in falls back to the id it always had (`hero`, `about`, ...),
+  so the markup of the migrated site does not change: #33 writes the type name as the anchor of a built-in and the custom id as the
+  anchor of a custom section. `blog-post` has no id: it is the body of a page, not a target of the navigation.
+- `loading` replaces the `isLoading` the components read from the context. Only the three sections with a status line use it
+  (`services`, `portfolio`; `blog` gets its loading state from its data hook together with its posts, `useBlogPosts`).
+- `Contact` reads the upload flag (`feature.contact.upload.enabled`) from the Settings itself instead of from a prop of `MainSite`.
+  Like `portfolio` and `blog`, it is a Settings flag (decision 10), but it hides a field, not a section, so it does not belong to the
+  registry.
+- `SectionRenderer` skips a section of a type this build does not know and logs it. A section that throws is `PageRenderer`'s job (§6).
+- `MainSite` already renders through `SectionRenderer` (one call per block, same data, same wrappers) and `BlogDetailPage` renders
+  its article through `type="blog-post"`; everything else of `MainSite` (order, flags, parity) moves in 34c.
+- The proof that nothing changed is `sections.snapshot.test.tsx`: 18 snapshots (every type and variant, filled and empty) were written
+  against the components before the refactor and are untouched by it; the refactor changed only the helper that hands a content to a
+  component, and the context stays empty in that test, so a component that still read it would fail.
+- The empty snapshots found one real defect before it could reach a page: `Contact` read `info.address` and `form.*` without a default.
+  The legacy provider always filled both, but the schema makes them optional, so a page without them would have thrown. Both
+  default to `{}` now (`a contact content without info and form renders instead of throwing`).
 
 ## 4. Backend validation
 
