@@ -930,6 +930,99 @@ exports[`custom/text filled 1`] = `
 </div>
 `;
 
+exports[`hero/bento empty 1`] = `
+<div>
+  <section
+    class="hero hero-bento"
+    id="hero-bento"
+  >
+    <div
+      class="container"
+    >
+      <h1
+        class="hero-title"
+      />
+      <div
+        class="hero-bento__grid"
+      >
+        <div
+          class="hero-bento__tile"
+        >
+          <p
+            class="hero-subtitle"
+          />
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`hero/bento filled 1`] = `
+<div>
+  <section
+    class="hero hero-bento"
+    id="hero-bento"
+  >
+    <div
+      class="container"
+    >
+      <h1
+        class="hero-title"
+      >
+        Hallo Welt
+      </h1>
+      <div
+        class="hero-bento__grid"
+      >
+        <div
+          class="hero-bento__tile"
+        >
+          <p
+            class="hero-subtitle"
+          >
+            Wir bauen Webseiten
+          </p>
+          <div
+            class="hero-buttons"
+          >
+            <a
+              class="btn btn-primary"
+              href="#contact"
+            >
+              <i
+                class="fas fa-paper-plane"
+              />
+              Kontakt
+            </a>
+            <a
+              class="btn btn-secondary"
+              href="#portfolio"
+            >
+              <i
+                class="fas fa-eye"
+              />
+              Arbeiten
+            </a>
+          </div>
+        </div>
+        <div
+          class="hero-bento__tile hero-bento__tile--media"
+        >
+          <img
+            alt="Das Büro"
+            class="hero-bento__image"
+            fetchpriority="high"
+            loading="eager"
+            src="/img/hero.jpg"
+          />
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
 exports[`hero/default empty 1`] = `
 <div>
   <section
@@ -949,32 +1042,17 @@ exports[`hero/default empty 1`] = `
         <p
           class="hero-subtitle"
         />
-        <div
-          class="hero-buttons"
-        >
-          <a
-            class="btn btn-primary"
-          >
-            <i
-              class="fas fa-paper-plane"
-            />
-          </a>
-          <a
-            class="btn btn-secondary"
-          >
-            <i
-              class="fas fa-eye"
-            />
-          </a>
-        </div>
       </div>
     </div>
     <a
+      aria-label="Zum nächsten Abschnitt"
       class="scroll-down"
       href="#about"
     >
       <svg
+        aria-hidden="true"
         fill="currentColor"
+        focusable="false"
         height="1em"
         stroke="currentColor"
         stroke-width="0"
@@ -1039,11 +1117,14 @@ exports[`hero/default filled 1`] = `
       </div>
     </div>
     <a
+      aria-label="Zum nächsten Abschnitt"
       class="scroll-down"
       href="#about"
     >
       <svg
+        aria-hidden="true"
         fill="currentColor"
+        focusable="false"
         height="1em"
         stroke="currentColor"
         stroke-width="0"
@@ -1056,6 +1137,218 @@ exports[`hero/default filled 1`] = `
         />
       </svg>
     </a>
+  </section>
+</div>
+`;
+
+exports[`hero/editorial empty 1`] = `
+<div>
+  <section
+    class="hero hero-editorial hero-editorial--plain"
+    id="hero-editorial"
+  >
+    <div
+      class="container"
+    >
+      <div
+        class="hero-content"
+      >
+        <h1
+          class="hero-title"
+        />
+        <p
+          class="hero-subtitle"
+        />
+      </div>
+    </div>
+    <a
+      aria-label="Zum nächsten Abschnitt"
+      class="scroll-down"
+      href="#about"
+    >
+      <svg
+        aria-hidden="true"
+        fill="currentColor"
+        focusable="false"
+        height="1em"
+        stroke="currentColor"
+        stroke-width="0"
+        viewBox="0 0 448 512"
+        width="1em"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path
+          d="M207.029 381.476L12.686 187.132c-9.373-9.373-9.373-24.569 0-33.941l22.667-22.667c9.357-9.357 24.522-9.375 33.901-.04L224 284.505l154.745-154.021c9.379-9.335 24.544-9.317 33.901.04l22.667 22.667c9.373 9.373 9.373 24.569 0 33.941L240.971 381.476c-9.373 9.372-24.569 9.372-33.942 0z"
+        />
+      </svg>
+    </a>
+  </section>
+</div>
+`;
+
+exports[`hero/editorial filled 1`] = `
+<div>
+  <section
+    class="hero hero-editorial"
+    id="hero-editorial"
+  >
+    <div
+      class="container"
+    >
+      <div
+        class="hero-content"
+      >
+        <h1
+          class="hero-title"
+        >
+          Hallo Welt
+        </h1>
+        <p
+          class="hero-subtitle"
+        >
+          Wir bauen Webseiten
+        </p>
+        <div
+          class="hero-buttons"
+        >
+          <a
+            class="btn btn-primary"
+            href="#contact"
+          >
+            <i
+              class="fas fa-paper-plane"
+            />
+            Kontakt
+          </a>
+          <a
+            class="btn btn-secondary"
+            href="#portfolio"
+          >
+            <i
+              class="fas fa-eye"
+            />
+            Arbeiten
+          </a>
+        </div>
+      </div>
+    </div>
+    <img
+      alt="Das Büro"
+      class="hero-editorial__image"
+      fetchpriority="high"
+      loading="eager"
+      src="/img/hero.jpg"
+    />
+    <a
+      aria-label="Zum nächsten Abschnitt"
+      class="scroll-down"
+      href="#about"
+    >
+      <svg
+        aria-hidden="true"
+        fill="currentColor"
+        focusable="false"
+        height="1em"
+        stroke="currentColor"
+        stroke-width="0"
+        viewBox="0 0 448 512"
+        width="1em"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path
+          d="M207.029 381.476L12.686 187.132c-9.373-9.373-9.373-24.569 0-33.941l22.667-22.667c9.357-9.357 24.522-9.375 33.901-.04L224 284.505l154.745-154.021c9.379-9.335 24.544-9.317 33.901.04l22.667 22.667c9.373 9.373 9.373 24.569 0 33.941L240.971 381.476c-9.373 9.372-24.569 9.372-33.942 0z"
+        />
+      </svg>
+    </a>
+  </section>
+</div>
+`;
+
+exports[`hero/split empty 1`] = `
+<div>
+  <section
+    class="hero hero-split"
+    id="hero-split"
+  >
+    <div
+      class="container"
+    >
+      <div
+        class="hero-split__layout"
+      >
+        <div
+          class="hero-content hero-split__text"
+        >
+          <h1
+            class="hero-title"
+          />
+          <p
+            class="hero-subtitle"
+          />
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`hero/split filled 1`] = `
+<div>
+  <section
+    class="hero hero-split"
+    id="hero-split"
+  >
+    <div
+      class="container"
+    >
+      <div
+        class="hero-split__layout"
+      >
+        <img
+          alt="Das Büro"
+          class="hero-split__image"
+          fetchpriority="high"
+          loading="eager"
+          src="/img/hero.jpg"
+        />
+        <div
+          class="hero-content hero-split__text"
+        >
+          <h1
+            class="hero-title"
+          >
+            Hallo Welt
+          </h1>
+          <p
+            class="hero-subtitle"
+          >
+            Wir bauen Webseiten
+          </p>
+          <div
+            class="hero-buttons"
+          >
+            <a
+              class="btn btn-primary"
+              href="#contact"
+            >
+              <i
+                class="fas fa-paper-plane"
+              />
+              Kontakt
+            </a>
+            <a
+              class="btn btn-secondary"
+              href="#portfolio"
+            >
+              <i
+                class="fas fa-eye"
+              />
+              Arbeiten
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 </div>
 `;

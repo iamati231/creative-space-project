@@ -37,17 +37,19 @@ const POSTS = [
   { title: 'Zweiter Post', excerpt: 'Noch ein Auszug', date: '2026-02-02', author: 'Bob' },
 ];
 
+const HERO = {
+  title: 'Hallo Welt',
+  subtitle: 'Wir bauen Webseiten',
+  buttons: { primary: { label: 'Kontakt', href: '#contact' }, secondary: { label: 'Arbeiten', href: '#portfolio' } },
+};
+const HERO_PICTURE = { src: '/img/hero.jpg', alt: 'Das Büro' };
+
 const FILLED: Record<string, { variant: string; anchor: string; content: Record<string, any> }[]> = {
   hero: [
-    {
-      variant: 'default',
-      anchor: 'hero',
-      content: {
-        title: 'Hallo Welt',
-        subtitle: 'Wir bauen Webseiten',
-        buttons: { primary: { label: 'Kontakt', href: '#contact' }, secondary: { label: 'Arbeiten', href: '#portfolio' } },
-      },
-    },
+    { variant: 'default', anchor: 'hero', content: HERO },
+    { variant: 'split', anchor: 'hero-split', content: { ...HERO, image: HERO_PICTURE, imagePosition: 'left' } },
+    { variant: 'editorial', anchor: 'hero-editorial', content: { ...HERO, image: HERO_PICTURE } },
+    { variant: 'bento', anchor: 'hero-bento', content: { ...HERO, image: HERO_PICTURE } },
   ],
   about: [
     {
