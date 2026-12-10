@@ -790,4 +790,39 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
     private int pageCount() {
         return jdbc.queryForObject("SELECT COUNT(*) FROM pages", Integer.class);
     }
+
+    /**
+     * An old revision may predate the section schema or the URL rules. A restore is a write and checks it again: such a revision does
+     * not become the draft (400, naming where), and the page, its version and what the site serves stay as they were.
+     */
+    @Test
+    void restoreOfAnOldRevisionThatBreaksTheSchemaOrTheUrlRules_returns400_namingWhere_andChangesNothing() throws Exception {
+        JsonNode v1 = adminPost(create("about", "About", PageTestJson.sections("v1").toString()), "publish", 200).path("data");
+        long old = v1.path("publishedRevisionId").asLong();
+        JsonNode d2 = send(admin(put(ADMIN_PAGES + "/" + id(v1) + "/draft"),
+                draftBody(v1, "about", "v2", PageTestJson.sections("v2").toString())), 200).path("data");
+        JsonNode v2 = adminPost(d2, "publish", 200).path("data");   // v1 is history now
+        JsonNode before = send(admin(get(ADMIN_PAGES + "/" + id(v2))), 200).path("data");
+        String[][] stored = {
+                {"[{\"id\":\"s\",\"type\":\"carousel\",\"variant\":\"default\",\"visible\":true,\"anchor\":\"s\",\"content\":{}}]",
+                        "verletzt das Schema der Abschnitte"},
+                {"[" + PageTestJson.section("s", "{\"buttons\":{\"primary\":{\"href\":\"javascript:alert(1)\"}}}") + "]",
+                        "'content' bei /0/content/buttons/primary/href"},
+        };
+
+        for (String[] content : stored) {
+            // written past the API, the way it was before the rules existed
+            jdbc.update("UPDATE page_revisions SET content = ?::jsonb WHERE id = ?", content[0], old);
+
+            JsonNode refused = send(admin(post(ADMIN_PAGES + "/" + id(v2) + "/revisions/" + old + "/restore"),
+                    Map.of("expectedVersion", v2.path("version").asLong())), 400);
+
+            assertFalse(refused.path("success").asBoolean(), refused.toString());
+            assertTrue(refused.path("message").asText().contains(content[1]), refused.toString());
+            assertNoInternals(refused.toString(), content[1]);
+            assertEquals(before, send(admin(get(ADMIN_PAGES + "/" + id(v2))), 200).path("data"),
+                    "version, revision pointers, state and the revisions themselves are as they were");
+            assertEquals("v2", send(get("/api/pages/about"), 200).path("data").path("title").asText());
+        }
+    }
 }

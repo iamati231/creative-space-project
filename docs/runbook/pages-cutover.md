@@ -58,25 +58,27 @@ curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/admin/pages/migration/verif
     migrierten Übersetzungen. Abhilfe: die Zeile korrigieren oder löschen (die Schreibsperre dazu kurz aufheben), dann erneut
     ausführen. Die übrigen nicht abgebildeten Zeilen (`report.translations.<sprache>.unmapped`) zeigt die Website heute nicht;
     sie sind eine Bestandsliste und blockieren nicht.
-  - `SCHEMA_VIOLATION` (Teil von `report.findings`, nur in `verify`): eine gespeicherte Seitenrevision verletzt das Schema der
-    Abschnitte (#34), z. B. `delay` als Text statt als Zahl. Die Migration kopiert, was in den Einstellungen steht, und bricht deshalb
-    nicht ab; `verify` nennt die Stelle (`home (Entwurf): /2/content/items/0/delay: …`, höchstens drei je Revision). Er **blockiert den
-    Umstieg**: kein Umstieg mit Seiten, die der Editor und der Import nicht annehmen würden. Abhilfe: die Einstellung korrigieren (die
-    Schreibsperre dazu kurz aufheben) und erneut ausführen, oder die Seite im Editor korrigieren. Ein Entwurf, der das Schema verletzt,
-    lässt sich im Editor **nicht veröffentlichen**: `POST …/{id}/publish` antwortet `400` und nennt die Stelle, die Seite bleibt
-    unverändert (Version, Zeiger, Veröffentlichung); erst den Entwurf korrigieren und speichern (auch das prüft), dann veröffentlichen.
-    Das gilt für jede Seite, auch für eine Spiegelseite (`legacyRef`) und für Entwürfe, die vor dem Schema entstanden sind. Nur die
-    Migration selbst veröffentlicht ihre Kopien unverändert.
-  - `URL_VIOLATION` (Teil von `report.findings`, in `run` und `verify`) und `URL_VIOLATION_IN_HISTORY` (#83): eine gespeicherte Revision
-    enthält eine URL, die nicht verwendet werden darf (`javascript:`, `data:`, Steuerzeichen, ungültiger Host, ...; die Regeln stehen
-    im Runbook `url-safety.md`). Das gilt für **jede** Seite, Spiegelseite wie Seite aus dem Editor, und für Abschnitte, SEO-Felder und
-    Übersetzungs-Snapshot. `subject` nennt die Seite (bei abweichendem Entwurf mit „(Entwurf)“ oder „(veröffentlicht)“), `message` das
-    Dokument und die Stelle (`'content' bei /0/content/buttons/primary/href: …`, höchstens drei je Revision). `URL_VIOLATION` meint
-    eine Revision, auf die eine Seite zeigt (Entwurf oder Veröffentlichung): er **blockiert den Umstieg**. Abhilfe: die Einstellung
-    korrigieren (die Schreibsperre dazu kurz aufheben) und erneut ausführen, oder die Seite im Editor korrigieren, den Entwurf
-    speichern und veröffentlichen. `URL_VIOLATION_IN_HISTORY` meint eine Revision, auf die keine Seite mehr zeigt (eine Meldung je
-    Seite): sie **blockiert nicht**, der Verlauf wird nie verändert oder gelöscht, und „Wiederherstellen“ lehnt eine solche Revision
-    mit `400` ab. Das Backend schreibt jeden `URL_VIOLATION` bei **jedem Start** als Warnung ins Log, bis er behoben ist.
+  - `SCHEMA_VIOLATION` und `URL_VIOLATION` (Teil von `report.findings`, in `run` und `verify`): eine gespeicherte Revision, auf die eine
+    Seite zeigt (Entwurf oder Veröffentlichung), verletzt das Schema der Abschnitte (#34, z. B. `delay` als Text statt als Zahl) oder
+    enthält eine URL, die nicht verwendet werden darf (#83: `javascript:`, `data:`, Steuerzeichen, ungültiger Host, ...; die Regeln
+    stehen im Runbook `url-safety.md`). Die Migration kopiert, was in den Einstellungen steht, und bricht deshalb nicht ab, und die
+    Seiten der Redakteure können Revisionen aus der Zeit vor den Regeln halten. Der Bericht prüft **jede** Seite nach dem, was sie
+    enthält, die Spiegelseite (`legacyRef`) wie die Seite aus dem Editor, ohne Ausnahme: Abschnitte, SEO-Felder und
+    Übersetzungs-Snapshot. `subject` nennt die Seite (bei abweichendem Entwurf mit „(Entwurf)“ oder „(veröffentlicht)“, eine Seite aus
+    dem Editor als `Seite <id> (<slug>)`), `message` die Stelle (`/2/content/items/0/delay: …` bzw.
+    `'content' bei /0/content/buttons/primary/href: …`, höchstens drei je Revision). Beide **blockieren den Umstieg**: kein Umstieg
+    mit Seiten, die der Editor und der Import nicht annehmen würden. Abhilfe: die Einstellung korrigieren (die Schreibsperre dazu
+    kurz aufheben) und erneut ausführen, oder die Seite im Editor korrigieren, den Entwurf speichern und veröffentlichen. Ein Entwurf,
+    der das Schema oder die URL-Regeln verletzt, lässt sich im Editor **nicht veröffentlichen**: `POST …/{id}/publish` antwortet `400`
+    und nennt die Stelle, die Seite bleibt unverändert (Version, Zeiger, Veröffentlichung); erst den Entwurf korrigieren und
+    speichern (auch das prüft), dann veröffentlichen. Das gilt für jede Seite und für Entwürfe, die vor den Regeln entstanden sind.
+    Nur die Migration selbst veröffentlicht ihre Kopien unverändert. Das Backend schreibt beide bei **jedem Start** als Warnung ins
+    Log, bis sie behoben sind.
+  - `SCHEMA_VIOLATION_IN_HISTORY` und `URL_VIOLATION_IN_HISTORY`: dieselben Verstöße in einer Revision, auf die keine Seite mehr zeigt (der
+    Verlauf), eine Meldung je Seite und Regel mit `Revision <id>: <Stelle>` (höchstens drei Revisionen). Sie **blockieren nicht**: der
+    Verlauf wird nie ausgeliefert und nie verändert oder gelöscht, und „Wiederherstellen“ prüft die Revision erneut und lehnt sie mit
+    `400` ab. Was der Import als Verlauf unverändert aufgenommen hat, steht so im Bericht. Zeigt eine Seite auf die Revision (etwa
+    nach dem Einspielen eines Auszugs), ist sie aktuell und blockiert.
   - `SLUG_COLLISION` und `SLUG_TRUNCATED`: siehe „Slugs und Weiterleitungen“ unten.
 - `data.cutover` ist `false`, solange nicht umgestellt wurde.
 
@@ -180,7 +182,19 @@ zeigt (Entwurf und Veröffentlichung), wie beim Speichern: das Schema der Abschn
 Variante, falsch getyptem Inhalt oder doppelter `id` lehnt den Import ab) und die URL-Regeln aus `url-safety.md`. Die Meldung nennt die
 Revision und die Stelle, z. B. `/2/content/items/0/delay`. Eine Revision, auf die keine Seite zeigt (der Verlauf), nimmt der Import
 unverändert auf: sie kann älter sein als das Schema und die URL-Regeln, und ein Backup darf nicht später abgelehnt werden, als es
-geschrieben wurde. „Wiederherstellen“ prüft eine solche Revision, bevor sie zum Entwurf wird.
+geschrieben wurde; der Export danach ist wieder dasselbe Dokument. Die Ausnahme gilt nur für diese beiden Regeln und nur für den Verlauf:
+
+- Ob eine Revision Verlauf ist, entscheiden allein die Zeiger im Dokument (`draftRevisionId`, `publishedRevisionId`), nie ein
+  `legacyRef`. Zeigt eine Seite auf die Revision, ist sie aktuell und wird geprüft (`422`), auch wenn dieselbe Revision als Verlauf
+  durchgegangen wäre.
+- Alles andere prüft der Import für **jede** Revision, auch im Verlauf: gültiges JSON, die Größe (je Dokument höchstens 1.000.000
+  Zeichen), Zeichen, die die Datenbank nicht speichern kann, die Form (Slug, Titel, Seitentyp, Navigation, SEO-Schlüssel, Arrays und
+  Objekte, unbekannte oder fehlende Felder), eine eindeutige `id`, die Seite der Revision (`pageId` gibt es im Dokument) und dass die
+  Zeiger einer Seite auf Revisionen derselben Seite zeigen.
+- „Wiederherstellen“ prüft eine Revision aus dem Verlauf erneut gegen das aktuelle Schema und die URL-Regeln, bevor sie zum Entwurf
+  wird; eine abgelehnte (`400`) ändert nichts: Version, Zeiger und Veröffentlichung bleiben, es entsteht keine Revision. Eine gültige
+  Revision bleibt wiederherstellbar.
+- Der Bericht der Migration nennt den Verlauf (`SCHEMA_VIOLATION_IN_HISTORY`, `URL_VIOLATION_IN_HISTORY`), ohne den Umstieg zu blockieren.
 
 **Marker und Import.** Der Export enthält Seiten, nicht die Settings, also auch nicht die Migrations-Marker
 (`system.pages.migration.sourceHash`, `system.pages.migration.mirrorState`, `system.pages.cutover`, `system.pages.legacyWriteLock`).
@@ -213,7 +227,8 @@ bei einem Export aus einem gesunden System passieren, solange noch nichts behobe
   `URL_VIOLATION`). Das ist Absicht: die Kopie bleibt vollständig, und der Umstieg bleibt gesperrt, bis es behoben ist. Der Import
   verhält sich dazu wie der Bericht: beide prüfen die aktuellen Revisionen.
 - Der Verlauf ist kein Grund mehr: eine alte Revision, die das Schema oder die URL-Regeln verletzt, steht im Export und wird
-  unverändert importiert (`verify` meldet eine URL darin als `URL_VIOLATION_IN_HISTORY`, ohne Folge für den Umstieg).
+  unverändert importiert (`verify` meldet sie als `SCHEMA_VIOLATION_IN_HISTORY` bzw. `URL_VIOLATION_IN_HISTORY`, ohne Folge für den
+  Umstieg).
 
 Wege, in dieser Reihenfolge:
 

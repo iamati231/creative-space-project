@@ -104,9 +104,11 @@ Bekommt ein Seed oder eine Section ein neues URL-Feld, lernt `UrlSafety.contextO
    Zwei Wege schreiben ohne diese Prüfung, mit Absicht: die **Migration** aus den Settings kopiert, was dort steht, und meldet es
    (siehe unten), und der **Import** nimmt eine Revision, auf die keine Seite zeigt (den Verlauf), unverändert auf. Ein Backup darf
    nicht später abgelehnt werden, als es geschrieben wurde; eine solche Revision kommt über „Wiederherstellen“ nur zurück, wenn sie
-   die Prüfung besteht. Was eine Seite als Entwurf oder Veröffentlichung hat, prüft der Import wie jedes Speichern.
-4. **Bericht über Bestandswerte** (`settings/UrlSafetyAudit` für Settings und Übersetzungen, `pages/PageUrlAudit` für Seiten):
-   siehe unten. Es wird nichts gelöscht oder umgeschrieben.
+   die Prüfung besteht. Was eine Seite als Entwurf oder Veröffentlichung hat, prüft der Import wie jedes Speichern; ob eine Revision
+   Verlauf ist, entscheiden allein die Zeiger im Dokument, nie ein `legacyRef`. Alles andere (Fremdschlüssel, Größe, speicherbare
+   Zeichen, Form) prüft er für jede Revision.
+4. **Bericht über Bestandswerte** (`settings/UrlSafetyAudit` für Settings und Übersetzungen, `pages/PageContentAudit` für Seiten, dort
+   zusammen mit dem Schema der Abschnitte): siehe unten. Es wird nichts gelöscht oder umgeschrieben.
 
 ## Bestandswerte finden
 
@@ -144,8 +146,10 @@ wächst nicht mit dem Verlauf) und prüft Abschnitte, SEO und Übersetzungs-Snap
 
 `subject` ist die Spiegelseite (`home`, `blog-post:3`, bei abweichendem Entwurf mit „(Entwurf)“ oder „(veröffentlicht)“) oder
 `Seite <id> (<slug>)` für eine Seite aus dem Editor; `message` nennt Dokument und Stelle (höchstens drei Stellen je Revision, drei
-Revisionen je Seite im Verlauf). Beim Start schreibt das Backend jeden `URL_VIOLATION` als Warnung ins Log, **bei jedem Start**, bis
-er behoben ist; die übrigen Hinweise nur, wenn ein Lauf etwas geändert hat.
+Revisionen je Seite im Verlauf). Dieselbe Prüfung meldet auch Abschnitte, die das Schema verletzen (`SCHEMA_VIOLATION`,
+`SCHEMA_VIOLATION_IN_HISTORY`, siehe `pages-cutover.md`). Beim Start schreibt das Backend jeden `URL_VIOLATION` und jeden
+`SCHEMA_VIOLATION` als Warnung ins Log, **bei jedem Start**, bis er behoben ist; die übrigen Hinweise nur, wenn ein Lauf etwas
+geändert hat.
 
 **Beheben:** eine Spiegelseite durch Korrektur der Einstellung und erneuten Lauf (`POST …/migration/run?force=true`, die
 Schreibsperre dazu kurz aufheben, siehe `pages-cutover.md`), eine Seite aus dem Editor durch Korrigieren und Speichern des Entwurfs, bei

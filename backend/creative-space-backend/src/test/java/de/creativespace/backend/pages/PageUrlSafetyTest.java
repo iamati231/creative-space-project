@@ -237,7 +237,7 @@ class PageUrlSafetyTest extends AbstractLegacyMigrationTest {
 
         String copied = pageService.get(idOf("home")).draft().content().toString();
         assertTrue(copied.contains(UNSAFE), "carried over as it was, nothing repaired or dropped: " + copied);
-        List<Finding> found = findings(result.report(), PageUrlAudit.UNSAFE_URL);
+        List<Finding> found = findings(result.report(), PageContentAudit.UNSAFE_URL);
         assertEquals(1, found.size(), found.toString());
         assertEquals("home", found.get(0).subject());
         assertTrue(found.get(0).message().contains("Ungültige URL in 'content' bei /") && found.get(0).message().contains("/href: "), found.get(0).message());
@@ -257,7 +257,7 @@ class PageUrlSafetyTest extends AbstractLegacyMigrationTest {
 
         RunResult fixed = migration.run(false);
 
-        assertEquals(List.of(), findings(fixed.report(), PageUrlAudit.UNSAFE_URL));
+        assertEquals(List.of(), findings(fixed.report(), PageContentAudit.UNSAFE_URL));
         assertFalse(blockedByUrls(migration.verify()));
     }
 
@@ -269,7 +269,7 @@ class PageUrlSafetyTest extends AbstractLegacyMigrationTest {
 
         VerifyResult verified = migration.verify();
 
-        List<Finding> found = findings(verified.report(), PageUrlAudit.UNSAFE_URL);
+        List<Finding> found = findings(verified.report(), PageContentAudit.UNSAFE_URL);
         assertEquals(1, found.size(), found.toString());
         assertEquals("Seite " + mine.id() + " (mine)", found.get(0).subject());
         assertTrue(blockedByUrls(verified), verified.cutoverBlockers().toString());
@@ -277,7 +277,7 @@ class PageUrlSafetyTest extends AbstractLegacyMigrationTest {
         PageView fixed = pageService.saveDraft(mine.id(), pageService.get(mine.id()).version(), draft("mine", null, sections("x"), null));
         assertFalse(blockedByUrls(migration.verify()), "a draft that is fixed is enough while nothing is published");
         pageService.publish(fixed.id(), fixed.version());
-        assertEquals(List.of(), findings(migration.verify().report(), PageUrlAudit.UNSAFE_URL));
+        assertEquals(List.of(), findings(migration.verify().report(), PageContentAudit.UNSAFE_URL));
     }
 
     @Test
@@ -287,7 +287,7 @@ class PageUrlSafetyTest extends AbstractLegacyMigrationTest {
         PageView editing = pageService.saveDraft(page.id(), page.version(), draft("mine", null, sections("z"), null));
         storeOldContent(editing.publishedRevisionId(), "content", contentWithHref(UNSAFE).toString());
 
-        List<Finding> found = findings(migration.verify().report(), PageUrlAudit.UNSAFE_URL);
+        List<Finding> found = findings(migration.verify().report(), PageContentAudit.UNSAFE_URL);
 
         assertEquals(1, found.size(), found.toString());
         assertEquals("Seite " + page.id() + " (mine) (veröffentlicht)", found.get(0).subject());
@@ -304,11 +304,11 @@ class PageUrlSafetyTest extends AbstractLegacyMigrationTest {
         VerifyResult verified = migration.verify();
         migration.run(true);   // a rebuild of the mirror: the pages of the editors are not part of it
 
-        List<Finding> old = findings(verified.report(), PageUrlAudit.UNSAFE_URL_IN_HISTORY);
+        List<Finding> old = findings(verified.report(), PageContentAudit.UNSAFE_URL_IN_HISTORY);
         assertEquals(1, old.size(), old.toString());
         assertEquals("Seite " + twice.page().id() + " (mine)", old.get(0).subject());
         assertTrue(old.get(0).message().contains("Revision " + twice.history() + ": Ungültige URL in 'content' bei /0/content/"), old.get(0).message());
-        assertEquals(List.of(), findings(verified.report(), PageUrlAudit.UNSAFE_URL));
+        assertEquals(List.of(), findings(verified.report(), PageContentAudit.UNSAFE_URL));
         assertFalse(blockedByUrls(verified), "history is never served, and a restore refuses it: it does not hold the cutover back");
         assertEquals(before, contentOf(twice.history()), "nothing rewritten");
         assertEquals(revisions, jdbc.queryForObject("SELECT count(*) FROM page_revisions WHERE page_id = ?", Long.class, twice.page().id()),

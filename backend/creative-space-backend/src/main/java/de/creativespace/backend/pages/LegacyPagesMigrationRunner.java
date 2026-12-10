@@ -1,5 +1,6 @@
 package de.creativespace.backend.pages;
 
+import de.creativespace.backend.pages.LegacyContentMapper.Finding;
 import de.creativespace.backend.pages.LegacyPagesMigration.Outcome;
 import de.creativespace.backend.pages.LegacyPagesMigration.RunResult;
 import org.slf4j.Logger;
@@ -30,6 +31,10 @@ class LegacyPagesMigrationRunner implements CommandLineRunner {
         this.migration = migration;
     }
 
+    private static boolean isCurrentViolation(Finding finding) {
+        return finding.code().equals(PageContentAudit.SCHEMA_VIOLATION) || finding.code().equals(PageContentAudit.UNSAFE_URL);
+    }
+
     @Override
     public void run(String... args) {
         try {
@@ -41,8 +46,9 @@ class LegacyPagesMigrationRunner implements CommandLineRunner {
             log.info("Legacy pages migration: {} ({} pages, {} published, {} drafts, {} findings)", result.outcome(),
                     result.pages(), result.published(), result.drafts(), result.report().findings().size());
             boolean changed = result.outcome() != Outcome.UNCHANGED;
-            // A URL that may not be used in a page stays a warning at every start until it is fixed (#83), the rest only when a run changed something.
-            result.report().findings().stream().filter(finding -> changed || finding.code().equals(PageUrlAudit.UNSAFE_URL)).forEach(finding ->
+            // A revision a page points at that breaks the section schema or holds a URL that may not be used (#34, #83) stays a warning at
+            // every start until it is fixed, whatever the page; the rest (history included) only when a run changed something.
+            result.report().findings().stream().filter(finding -> changed || isCurrentViolation(finding)).forEach(finding ->
                     log.warn("Legacy pages migration [{}] {}: {}", finding.code(), finding.subject(), finding.message()));
         } catch (LegacyPagesMigration.MigrationRefusedException e) {
             // Not a failure: the operator has to decide (the next start asks again), and the mirror is left as it is.

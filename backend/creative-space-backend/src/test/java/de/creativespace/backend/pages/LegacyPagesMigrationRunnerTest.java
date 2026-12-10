@@ -101,19 +101,31 @@ class LegacyPagesMigrationRunnerTest {
 
     @Test
     void aUrlThatMayNotBeUsed_isLoggedAtEveryStart_evenWhenNothingChanged() {
-        Finding unsafe = new Finding(PageUrlAudit.UNSAFE_URL, "home", "Ungültige URL in 'content' bei /0/content/href: das Schema 'javascript:' ist hier nicht erlaubt");
+        Finding unsafe = new Finding(PageContentAudit.UNSAFE_URL, "home", "Ungültige URL in 'content' bei /0/content/href: das Schema 'javascript:' ist hier nicht erlaubt");
 
         List<ILoggingEvent> logged = loggedByRunning(unchangedWith(unsafe));
 
         assertEquals(1, logged.stream().filter(event -> event.getLevel() == Level.WARN).count(), logged.toString());
-        assertTrue(logged.stream().anyMatch(event -> event.getFormattedMessage().contains(PageUrlAudit.UNSAFE_URL)
+        assertTrue(logged.stream().anyMatch(event -> event.getFormattedMessage().contains(PageContentAudit.UNSAFE_URL)
                 && event.getFormattedMessage().contains("home") && event.getFormattedMessage().contains("javascript:")), logged.toString());
     }
 
     @Test
-    void otherFindings_andUrlsInTheHistory_arePartOfTheReportButNotRepeatedAtEveryStart() {
+    void aSectionThatBreaksTheSchema_isLoggedAtEveryStart_evenWhenNothingChanged() {
+        Finding broken = new Finding(PageContentAudit.SCHEMA_VIOLATION, "Seite 7 (mine)", "/0/type: unbekannter Typ 'carousel'");
+
+        List<ILoggingEvent> logged = loggedByRunning(unchangedWith(broken));
+
+        assertEquals(1, logged.stream().filter(event -> event.getLevel() == Level.WARN).count(), logged.toString());
+        assertTrue(logged.stream().anyMatch(event -> event.getFormattedMessage().contains(PageContentAudit.SCHEMA_VIOLATION)
+                && event.getFormattedMessage().contains("Seite 7 (mine)") && event.getFormattedMessage().contains("/0/type")), logged.toString());
+    }
+
+    @Test
+    void otherFindings_andTheHistory_arePartOfTheReportButNotRepeatedAtEveryStart() {
         List<ILoggingEvent> logged = loggedByRunning(unchangedWith(new Finding("SANITIZED", "home", "ersetzt"),
-                new Finding(PageUrlAudit.UNSAFE_URL_IN_HISTORY, "home", "Revision 1: ...")));
+                new Finding(PageContentAudit.UNSAFE_URL_IN_HISTORY, "home", "Revision 1: ..."),
+                new Finding(PageContentAudit.SCHEMA_VIOLATION_IN_HISTORY, "home", "Revision 1: /0/type: ...")));
 
         assertEquals(List.of(), logged.stream().filter(event -> event.getLevel() == Level.WARN).toList());
     }
