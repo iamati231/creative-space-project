@@ -25,8 +25,9 @@ import java.util.Map;
  * {@link #SCHEMA_VIOLATION_IN_HISTORY} or {@link #UNSAFE_URL_IN_HISTORY}, one finding per page and rule: it is never served and
  * a restore checks it again before it becomes a draft, so it is reported and does not hold anything back.
  * <p>
- * shortcut: every revision is read and checked at every start and every verify (linear in the stored JSON, one row at a time, so the
- * memory does not grow with the history); fine for the pages of a site, upgrade to checking only the revisions newer than the last
+ * shortcut: every revision is read and checked at every start and every verify (linear in the stored JSON, one row at a time; per
+ * page and rule only the first three violating revisions are kept as text and the rest are counted, so the memory
+ * does not grow with the history); fine for the pages of a site, upgrade to checking only the revisions newer than the last
  * clean audit when a history gets big enough to be felt at startup.
  */
 @Component
@@ -70,13 +71,44 @@ class PageContentAudit {
         }
     }
 
+    /**
+     * The old revisions of one page that break one rule: the first ones are kept as text and the rest are only counted, so what
+     * the audit holds per page and rule stays the same however long the history is.
+     */
+    static final class History {
+
+        private final List<String> kept = new ArrayList<>(REVISIONS_SHOWN);
+        private int total;
+
+        void add(long revisionId, String problems) {
+            total++;
+            if (kept.size() < REVISIONS_SHOWN) {
+                kept.add("Revision " + revisionId + ": " + problems);
+            }
+        }
+
+        /** How many revisions are held as text. */
+        int kept() {
+            return kept.size();
+        }
+
+        /** How many revisions were found, held or not. */
+        int total() {
+            return total;
+        }
+
+        String message() {
+            return shown(kept, total, "Revisionen");
+        }
+    }
+
     /** What one rule found: a revision a page points at is a finding of its own, the old ones are one finding per page. */
     private static final class Rule {
 
         private final String currentCode;
         private final String historyCode;
         private final List<Finding> current = new ArrayList<>();
-        private final Map<Long, List<String>> history = new LinkedHashMap<>();
+        private final Map<Long, History> history = new LinkedHashMap<>();
 
         Rule(String currentCode, String historyCode) {
             this.currentCode = currentCode;
@@ -87,13 +119,13 @@ class PageContentAudit {
             if (page.isCurrent(revisionId)) {
                 current.add(new Finding(currentCode, page.subject(revisionId), problems));
             } else {
-                history.computeIfAbsent(pageId, id -> new ArrayList<>()).add("Revision " + revisionId + ": " + problems);
+                history.computeIfAbsent(pageId, id -> new History()).add(revisionId, problems);
             }
         }
 
         List<Finding> historyFindings(Map<Long, StoredPage> pages) {
             return history.entrySet().stream()
-                    .map(entry -> new Finding(historyCode, pages.get(entry.getKey()).name(), shown(entry.getValue(), REVISIONS_SHOWN, "Revisionen")))
+                    .map(entry -> new Finding(historyCode, pages.get(entry.getKey()).name(), entry.getValue().message()))
                     .toList();
         }
     }
@@ -139,7 +171,8 @@ class PageContentAudit {
             }
             List<PageUrls.Problem> urlProblems = PageUrls.problems(parse(rs.getString(3)), content, parse(rs.getString(5)));
             if (!urlProblems.isEmpty()) {
-                urlRule.found(pageId, page, id, shown(urlProblems.stream().map(PageUrls.Problem::message).toList(), PROBLEMS_SHOWN, "Stellen"));
+                List<String> places = urlProblems.stream().limit(PROBLEMS_SHOWN).map(PageUrls.Problem::message).toList();
+                urlRule.found(pageId, page, id, shown(places, urlProblems.size(), "Stellen"));
             }
         });
 
@@ -150,9 +183,10 @@ class PageContentAudit {
         return findings;
     }
 
-    private static String shown(List<String> items, int limit, String plural) {
-        return items.size() <= limit ? String.join("; ", items)
-                : String.join("; ", items.subList(0, limit)) + "; … und " + (items.size() - limit) + " weitere " + plural;
+    /** The items that were kept, and how many more there were of them in all. */
+    private static String shown(List<String> kept, int total, String plural) {
+        return total <= kept.size() ? String.join("; ", kept)
+                : String.join("; ", kept) + "; … und " + (total - kept.size()) + " weitere " + plural;
     }
 
     private static JsonNode parse(String json) {

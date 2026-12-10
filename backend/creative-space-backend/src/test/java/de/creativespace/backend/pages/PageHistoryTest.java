@@ -437,4 +437,21 @@ class PageHistoryTest extends AbstractLegacyMigrationTest {
         assertEquals(1, findings(after, PageContentAudit.SCHEMA_VIOLATION_IN_HISTORY).size(), "the history is still reported");
         assertEquals(PageState.DRAFT, pageService.get(fixed.id()).state());
     }
+
+    @Test
+    void aLongHistoryThatBreaksTheRules_isOneFindingPerPage_namingTheNewestRevisions_andCountingTheRest() {
+        migration.run(false);
+        Paged mine = publishedAgain("mine", 7);
+        mine.old().forEach(revision -> store(revision, SCHEMA));
+        List<Long> newestFirst = new ArrayList<>(mine.old().reversed());
+
+        List<Finding> history = findings(migration.verify(), PageContentAudit.SCHEMA_VIOLATION_IN_HISTORY);
+
+        assertEquals(1, history.size(), history.toString());
+        String message = history.get(0).message();
+        assertTrue(message.startsWith("Revision " + newestFirst.get(0) + ": /0/"), message);
+        assertTrue(message.contains("Revision " + newestFirst.get(1) + ": /0/") && message.contains("Revision " + newestFirst.get(2) + ": /0/"), message);
+        assertFalse(message.contains("Revision " + newestFirst.get(3) + ":"), "only the newest three are named: " + message);
+        assertTrue(message.endsWith("4 weitere Revisionen"), "the other four are counted: " + message);
+    }
 }

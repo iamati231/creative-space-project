@@ -15,6 +15,11 @@ import org.springframework.stereotype.Component;
  * (TranslationSeeder is order 4, SettingsSeeder 10). A failure is logged and swallowed: until the cutover
  * the site does not read the page tables, so the app is fine without them, and the next start retries.
  * {@code app.pages.legacy-migration.enabled=false} switches it off (the integration tests do).
+ * <p>
+ * shortcut: the start-up warnings about what the stored pages hold (see {@link PageContentAudit}) come out of this run, so they are
+ * missing at a start where it does not run (switched off, after the cutover, refused, failed); the report of {@code verify} stays the
+ * way to see them then. Upgrade to an own start-up runner for the audit, independent of the migration, before the cutover is
+ * switched on (#33).
  */
 @Component
 @Order(LegacyPagesMigrationRunner.ORDER)

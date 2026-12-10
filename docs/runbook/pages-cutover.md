@@ -73,7 +73,12 @@ curl -s -H "Authorization: Bearer $TOKEN" "$BASE/api/admin/pages/migration/verif
     und nennt die Stelle, die Seite bleibt unverändert (Version, Zeiger, Veröffentlichung); erst den Entwurf korrigieren und
     speichern (auch das prüft), dann veröffentlichen. Das gilt für jede Seite und für Entwürfe, die vor den Regeln entstanden sind.
     Nur die Migration selbst veröffentlicht ihre Kopien unverändert. Das Backend schreibt beide bei **jedem Start** als Warnung ins
-    Log, bis sie behoben sind.
+    Log, bis sie behoben sind, solange die Migration beim Start läuft: die Warnung kommt aus ihrem Lauf
+    (`LegacyPagesMigrationRunner`) und fehlt an einem Start ohne Lauf, also bei `app.pages.legacy-migration.enabled=false`, nach dem
+    Umstieg, bei einem abgelehnten Lauf (die Settings haben sich geändert und Spiegelseiten wurden bearbeitet) und bei einem
+    fehlgeschlagenen. Der Bericht (`GET …/migration/verify`, auch nach dem Umstieg) bleibt dann der Weg. **Folgeverbesserung für den
+    späteren Umstieg** (nicht Teil dieser Änderung): den Audit beim Start unabhängig von der Migration laufen lassen (eigener Runner,
+    der die aktuellen Verstöße meldet), damit die Warnung auch nach dem Umstieg bleibt.
   - `SCHEMA_VIOLATION_IN_HISTORY` und `URL_VIOLATION_IN_HISTORY`: dieselben Verstöße in einer Revision, auf die keine Seite mehr zeigt (der
     Verlauf), eine Meldung je Seite und Regel mit `Revision <id>: <Stelle>` (höchstens drei Revisionen). Sie **blockieren nicht**: der
     Verlauf wird nie ausgeliefert und nie verändert oder gelöscht, und „Wiederherstellen“ prüft die Revision erneut und lehnt sie mit

@@ -149,7 +149,8 @@ wächst nicht mit dem Verlauf) und prüft Abschnitte, SEO und Übersetzungs-Snap
 Revisionen je Seite im Verlauf). Dieselbe Prüfung meldet auch Abschnitte, die das Schema verletzen (`SCHEMA_VIOLATION`,
 `SCHEMA_VIOLATION_IN_HISTORY`, siehe `pages-cutover.md`). Beim Start schreibt das Backend jeden `URL_VIOLATION` und jeden
 `SCHEMA_VIOLATION` als Warnung ins Log, **bei jedem Start**, bis er behoben ist; die übrigen Hinweise nur, wenn ein Lauf etwas
-geändert hat.
+geändert hat. Die Warnung kommt aus dem Lauf der Migration beim Start: wann sie fehlt und was als Folgeverbesserung für den
+späteren Umstieg vorgemerkt ist, steht in `pages-cutover.md`.
 
 **Beheben:** eine Spiegelseite durch Korrektur der Einstellung und erneuten Lauf (`POST …/migration/run?force=true`, die
 Schreibsperre dazu kurz aufheben, siehe `pages-cutover.md`), eine Seite aus dem Editor durch Korrigieren und Speichern des Entwurfs, bei
