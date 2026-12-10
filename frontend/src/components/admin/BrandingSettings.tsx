@@ -8,6 +8,7 @@ import { TOP_THEME_TEMPLATES, mergePresetsWithBuiltins, resolveActivePresetValue
 import { THEME_OVERRIDE_KEYS, FONT_DEFAULTS, resolvePalette } from '../../utils/themePalette';
 import { toBulkPayload, mergeVersions, VersionMap } from '../../utils/settingsVersions';
 import MediaPickerModal from './MediaPickerModal';
+import { safeMediaSrc } from '../../utils/safeUrl';
 import ThemePresetPicker from './ThemePresetPicker';
 import './BrandingSettings.css';
 
@@ -498,7 +499,7 @@ function BrandingSettings() {
           <div className="logo-preview">
             {settings['branding.logoUrl'] && !logoBroken ? (
               <img 
-                src={resolveAssetUrl(settings['branding.logoUrl'])}
+                src={safeMediaSrc(resolveAssetUrl(settings['branding.logoUrl']))}
                 alt="Logo" 
                 className="preview-image"
                 onError={() => setLogoBroken(true)}
@@ -617,7 +618,7 @@ function BrandingSettings() {
           <div className="favicon-preview">
             {settings['branding.faviconUrl'] && !faviconBroken ? (
               <img 
-                src={resolveAssetUrl(settings['branding.faviconUrl'])}
+                src={safeMediaSrc(resolveAssetUrl(settings['branding.faviconUrl']))}
                 alt="Favicon" 
                 className="preview-favicon"
                 onError={() => setFaviconBroken(true)}

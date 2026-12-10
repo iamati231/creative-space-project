@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useContent } from '../context/ContentContext';
 import SectionStatus from './SectionStatus';
+import { safeCssUrl } from '../utils/safeUrl';
 
 const Portfolio: React.FC = () => {
   const content = useContent() as any;
@@ -44,7 +45,7 @@ const Portfolio: React.FC = () => {
                 role="img"
                 aria-label={slide.title || slide.subtitle || `Portfolio item ${index + 1}`}
                 className={`slide ${index === currentSlide ? 'active' : ''}`}
-                style={index === currentSlide ? { backgroundImage: `url(${slide.bg})` } : undefined}
+                style={index === currentSlide ? { backgroundImage: safeCssUrl(slide.bg) } : undefined}
               >
                 <div className="slide-content">
                   <span className="slide-tag">{slide.tag}</span>

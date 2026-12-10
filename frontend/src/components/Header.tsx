@@ -5,6 +5,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useTranslation } from 'react-i18next';
 import { useSettings } from '../context/SettingsContext';
 import { prefersReducedMotion } from '../utils/aosConfig';
+import { isHashLink, safeHref, safeMediaSrc } from '../utils/safeUrl';
 
 type HeaderVariant = 'classic' | 'floating' | 'minimal';
 
@@ -157,7 +158,7 @@ const Header: React.FC = () => {
           <span className={`logo-combo logo-pos-${logoPosition}`}>
             {showLogoImage && (
               <img
-                src={logo.url}
+                src={safeMediaSrc(logo.url)}
                 alt={logo.text}
                 className="logo-image"
                 style={{ width: `${logoSize}px`, height: `${logoSize}px`, objectFit: 'contain' }}
@@ -180,8 +181,9 @@ const Header: React.FC = () => {
             {visibleNavLinks.map((link: any, i: number) => (
               <li key={i}>
                 <a
-                  href={link.href}
+                  href={safeHref(link.href)}
                   onClick={(e) => {
+                    if (!isHashLink(link.href)) return; // https:, mailto:, /seite ...: the browser follows the link itself
                     e.preventDefault();
                     scrollTo(link.href);
                   }}

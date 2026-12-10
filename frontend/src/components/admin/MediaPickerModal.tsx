@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
+import { safeMediaSrc } from '../../utils/safeUrl';
 import './MediaPickerModal.css';
 
 interface Asset {
@@ -127,7 +128,7 @@ const MediaPickerModal: React.FC<MediaPickerModalProps> = ({
                   title={`${asset.filename} · ${formatBytes(asset.size)}`}
                 >
                   <div className="mpm-card-img">
-                    <img src={resolve(asset.url)} alt={asset.filename} loading="lazy" />
+                    <img src={safeMediaSrc(resolve(asset.url))} alt={asset.filename} loading="lazy" />
                     <div className="mpm-card-overlay">
                       <i className="fas fa-check-circle"></i>
                       <span>Auswählen</span>

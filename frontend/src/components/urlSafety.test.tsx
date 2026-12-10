@@ -1,0 +1,233 @@
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import Hero from './Hero';
+import About from './About';
+import Contact from './Contact';
+import CustomSection from './CustomSection';
+import Footer from './Footer';
+import Portfolio from './Portfolio';
+import Blog from './Blog';
+import BlogDetailPage from './BlogDetailPage';
+import ResponsiveImage from './ResponsiveImage';
+
+// Stored content is not trusted at render time (#XSS): hrefs, image sources and CSS backgrounds that come from
+// settings, translations or pages go through utils/safeUrl before they reach an element. The values below are what an
+// attacker (or a careless edit) could have stored.
+
+let mockContent: any = {};
+let mockFooterVariant = 'minimal';
+
+jest.mock('../services/api', () => ({ submitContact: jest.fn() }));
+jest.mock('../context/ContentContext', () => ({ useContent: () => mockContent }));
+jest.mock('../context/SettingsContext', () => ({
+  useSettings: () => ({
+    getContactNumber: (_key: string, fallback: number) => fallback,
+    getUiSetting: (_group: string, key: string, fallback: string) => (key === 'footer.variant' ? mockFooterVariant : fallback),
+    getFeatureEnabled: (_key: string, fallback: boolean) => fallback,
+  }),
+}));
+
+const SCRIPT = 'javascript:window.__xss=1';
+const OBFUSCATED = '  JaVa\tScRiPt:window.__xss=1';
+const DATA_HTML = 'data:text/html,<script>window.__xss=1</script>';
+const VBSCRIPT = 'vbscript:msgbox(1)';
+
+/** What a browser would follow or fetch from this tree, with the characters its URL parser drops removed. */
+function urlsIn(root: ParentNode): string[] {
+  return Array.from(root.querySelectorAll('*'))
+    .flatMap((el) => ['href', 'src', 'srcset', 'poster', 'action', 'formaction', 'style'].map((name) => el.getAttribute(name)))
+    .filter((value): value is string => Boolean(value))
+    .map((value) => value.replace(/[\s\u0000-\u001f\u200b-\u200f]/g, '').toLowerCase());
+}
+
+function expectNoScriptUrls(root: ParentNode) {
+  expect(urlsIn(root).filter((url) => /(javascript|vbscript|data|blob|file):/.test(url))).toEqual([]);
+}
+
+describe('Hero', () => {
+  const content = (primary: string, secondary: string) => ({
+    hero: { title: 'Titel', subtitle: 'Untertitel', buttons: { primary: { label: 'Kontakt aufnehmen', href: primary }, secondary: { label: 'Mehr sehen', href: secondary } } },
+  });
+
+  test('buttons with a script URL are rendered without a link target', () => {
+    mockContent = content(SCRIPT, OBFUSCATED);
+    const { container } = render(<Hero />);
+    expectNoScriptUrls(container);
+    expect(screen.getByText('Kontakt aufnehmen').closest('a')).not.toHaveAttribute('href');
+    expect(screen.getByText('Mehr sehen').closest('a')).not.toHaveAttribute('href');
+  });
+
+  test('valid targets are kept as written: anchor, https, mailto, tel, relative', () => {
+    for (const href of ['#contact', 'https://example.org/start?a=1', 'mailto:hallo@example.org', 'tel:+4930123456', '/impressum']) {
+      mockContent = content(href, '#portfolio');
+      const { unmount } = render(<Hero />);
+      expect(screen.getByText('Kontakt aufnehmen').closest('a')).toHaveAttribute('href', href);
+      unmount();
+    }
+  });
+});
+
+describe('About', () => {
+  const content = (href: string, src: string) => ({
+    about: { sectionTitle: 'Über uns', heading: 'Wir', badge: '10', paragraphs: [], stats: [], button: { label: 'Mehr erfahren', href }, image: { src, alt: 'Team' } },
+  });
+
+  test('a script URL falls back to "#" for the button and leaves the image without a source', () => {
+    mockContent = content(SCRIPT, DATA_HTML);
+    const { container } = render(<About />);
+    expectNoScriptUrls(container);
+    expect(screen.getByText('Mehr erfahren')).toHaveAttribute('href', '#');
+    expect(screen.getByAltText('Team')).not.toHaveAttribute('src');
+  });
+
+  test('valid values are kept', () => {
+    mockContent = content('https://example.org/team', '/api/public/assets/team.jpg');
+    render(<About />);
+    expect(screen.getByText('Mehr erfahren')).toHaveAttribute('href', 'https://example.org/team');
+    expect(screen.getByAltText('Team')).toHaveAttribute('src', '/api/public/assets/team.jpg');
+  });
+});
+
+describe('Contact', () => {
+  const content = (socials: any[]) => ({
+    contact: { sectionTitle: 'Kontakt', heading: 'Hallo', subtext: '', info: {}, socials, form: {} },
+  });
+
+  test('social links with a script URL are rendered without a link target, the others stay', () => {
+    mockContent = content([
+      { icon: 'fab fa-facebook-f', href: SCRIPT },
+      { icon: 'fab fa-twitter', href: OBFUSCATED },
+      { icon: 'fab fa-instagram', href: 'https://instagram.com/creativespace' },
+      { icon: 'fab fa-linkedin-in', href: 'mailto:hallo@example.org' },
+    ]);
+    const { container } = render(<Contact />);
+    expectNoScriptUrls(container);
+    const links = Array.from(container.querySelectorAll('.social-links a'));
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([null, null, 'https://instagram.com/creativespace', 'mailto:hallo@example.org']);
+  });
+});
+
+describe('CustomSection', () => {
+  test('a card image and a button with script URLs are neutralised', () => {
+    const { container, rerender } = render(
+      <CustomSection section={{ id: 'x', title: 'T', template: 'cards', cards: [{ title: 'Karte', text: 't', image: DATA_HTML }] }} />,
+    );
+    expectNoScriptUrls(container);
+    expect(screen.queryByAltText('Karte')).toBeNull();
+
+    rerender(<CustomSection section={{ id: 'x', title: 'T', template: 'text', text: 't', button: { label: 'Los', href: VBSCRIPT } }} />);
+    expectNoScriptUrls(container);
+    expect(screen.getByText('Los')).toHaveAttribute('href', '#contact');
+  });
+
+  test('valid card images and buttons are kept', () => {
+    const { container, rerender } = render(
+      <CustomSection section={{ id: 'x', title: 'T', template: 'cards', cards: [{ title: 'Karte', text: 't', image: 'https://example.org/k.png' }] }} />,
+    );
+    expect(screen.getByAltText('Karte')).toHaveAttribute('src', 'https://example.org/k.png');
+    rerender(<CustomSection section={{ id: 'x', title: 'T', template: 'text', text: 't', button: { label: 'Los', href: 'tel:+4930123456' } }} />);
+    expect(screen.getByText('Los')).toHaveAttribute('href', 'tel:+4930123456');
+    expect(container.querySelector('img')).toBeNull();
+  });
+});
+
+describe('Footer', () => {
+  const content = (href: string) => ({
+    footer: {
+      brand: 'CS',
+      tagline: 'Claim',
+      copyright: '©',
+      navLinks: [
+        { label: 'Home', href: '#hero' },
+        { label: 'Kontakt', href: '#contact' },
+        { label: 'Böse', href },
+      ],
+      socials: [{ icon: 'fab fa-twitter', href }],
+    },
+  });
+
+  (['minimal', 'multi-column', 'large-cta'] as const).forEach((variant) => {
+    test(`${variant}: links and social links with a script URL have no target, valid ones are kept`, () => {
+      mockFooterVariant = variant;
+      mockContent = content(SCRIPT);
+      const { container, unmount } = render(<Footer />);
+      expectNoScriptUrls(container);
+      expect(container.querySelector('a[href="#contact"]')).not.toBeNull();
+      unmount();
+
+      mockContent = content('https://example.org/ok');
+      const ok = render(<Footer />);
+      expect(ok.container.querySelector('a[href="https://example.org/ok"]')).not.toBeNull();
+    });
+  });
+});
+
+describe('Portfolio', () => {
+  const slides = (bg: string) => [{ title: 'Projekt', subtitle: 's', bg, tag: 'Design' }];
+
+  test('a slide background with a script scheme is not set', () => {
+    mockContent = { portfolio: { sectionTitle: 'P', slides: slides(DATA_HTML) } };
+    const { container } = render(<Portfolio />);
+    expectNoScriptUrls(container);
+    expect(container.querySelector('.slide.active')?.getAttribute('style') ?? '').not.toContain('background-image');
+  });
+
+  test('a valid background is set', () => {
+    mockContent = { portfolio: { sectionTitle: 'P', slides: slides('https://images.example.org/a.jpg') } };
+    const { container } = render(<Portfolio />);
+    expect(container.querySelector('.slide.active')?.getAttribute('style')).toContain('https://images.example.org/a.jpg');
+  });
+});
+
+describe('Blog', () => {
+  const posts = (image: string) => [{ title: 'Beitrag', excerpt: 'e', date: 'd', author: 'a', image }];
+
+  test('the list renders a post image only for an allowed URL', () => {
+    mockContent = { blog: { sectionTitle: 'B', readMoreLabel: 'Mehr', posts: posts(SCRIPT) } };
+    const { container, unmount } = render(<MemoryRouter><Blog /></MemoryRouter>);
+    expectNoScriptUrls(container);
+    expect(screen.getByAltText('Beitrag')).not.toHaveAttribute('src');
+    unmount();
+
+    mockContent = { blog: { sectionTitle: 'B', readMoreLabel: 'Mehr', posts: posts('/api/public/assets/b.jpg') } };
+    render(<MemoryRouter><Blog /></MemoryRouter>);
+    expect(screen.getByAltText('Beitrag')).toHaveAttribute('src', '/api/public/assets/b.jpg');
+  });
+
+  test('the post page does the same for the main and the related images', () => {
+    mockContent = {
+      blog: {
+        posts: [
+          { title: 'Eins', excerpt: 'e', date: 'd', author: 'a', image: DATA_HTML },
+          { title: 'Zwei', excerpt: 'e', date: 'd', author: 'a', image: SCRIPT },
+        ],
+      },
+    };
+    const { container } = render(
+      <MemoryRouter initialEntries={['/blog/eins']}>
+        <Routes>
+          <Route path="/blog/:slug" element={<BlogDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expectNoScriptUrls(container);
+    expect(container.querySelectorAll('img').length).toBeGreaterThan(0);
+    container.querySelectorAll('img').forEach((img) => expect(img).not.toHaveAttribute('src'));
+  });
+});
+
+describe('ResponsiveImage', () => {
+  test.each([SCRIPT, OBFUSCATED, DATA_HTML, 'data:image/svg+xml,<svg onload=alert(1)/>', 'blob:https://example.org/x'])(
+    'drops the source %j',
+    (src) => {
+      render(<ResponsiveImage src={src} alt="Bild" aspectRatio="1 / 1" />);
+      expect(screen.getByAltText('Bild')).not.toHaveAttribute('src');
+    },
+  );
+
+  test.each(['/api/public/assets/a.png', 'https://images.example.org/a.png?w=800&q=80', 'http://example.org/a.png'])('keeps %j', (src) => {
+    render(<ResponsiveImage src={src} alt="Bild" aspectRatio="1 / 1" />);
+    expect(screen.getByAltText('Bild')).toHaveAttribute('src', src);
+  });
+});

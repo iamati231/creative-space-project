@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
+import { safeMailto } from '../../utils/safeUrl';
 import './ContactInbox.css';
 
 function ContactInbox() {
@@ -191,7 +192,7 @@ function ContactInbox() {
                   </div>
                   <div className="inbox-detail-meta">
                     <h2>{selected.name}</h2>
-                    <a href={`mailto:${selected.email}`} className="inbox-detail-email">
+                    <a href={safeMailto(selected.email)} className="inbox-detail-email">
                       <i className="fas fa-envelope"></i> {selected.email}
                     </a>
                     <span className="inbox-detail-date">
@@ -200,7 +201,7 @@ function ContactInbox() {
                   </div>
                   <div className="inbox-detail-actions">
                     <a
-                      href={`mailto:${selected.email}?subject=Re: ${selected.subject || ''}`}
+                      href={safeMailto(selected.email, `Re: ${selected.subject || ''}`)}
                       className="btn-reply"
                       data-testid="reply-btn"
                     >

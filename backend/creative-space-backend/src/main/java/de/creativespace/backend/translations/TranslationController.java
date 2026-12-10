@@ -1,6 +1,7 @@
 package de.creativespace.backend.translations;
 
 import de.creativespace.backend.common.ApiResponse;
+import de.creativespace.backend.common.UrlSafety;
 import de.creativespace.backend.settings.LegacyWriteLock;
 import de.creativespace.backend.settings.SettingsService;
 import de.creativespace.backend.settings.UnpublishedPosts;
@@ -75,6 +76,10 @@ public class TranslationController {
         if (legacyWriteLock.blocks(request.getKey())) {
             return legacyWriteLock.refusal();
         }
+        String urlError = UrlSafety.firstError(request.getKey(), UrlSafety.inTranslation(request.getKey(), request.getValue()));
+        if (urlError != null) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(urlError));
+        }
 
         Translation translation = legacyWriteLock.write(request.getKey(), () -> translationService.createOrUpdateTranslation(
                 request.getKey(),
@@ -118,6 +123,10 @@ public class TranslationController {
         // was switched on in the meantime still refuses the result (nothing is written).
         String translated = translationService.translateStoredText(
                 request.getKey(), request.getSourceLang(), request.getTargetLang());
+        String urlError = UrlSafety.firstError(request.getKey(), UrlSafety.inTranslation(request.getKey(), translated));
+        if (urlError != null) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(urlError));
+        }
         Translation translation = legacyWriteLock.write(request.getKey(), () -> translationService.saveAutoTranslation(
                 request.getKey(), request.getTargetLang(), translated, request.getCategory()));
 

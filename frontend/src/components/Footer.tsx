@@ -3,6 +3,7 @@ import { useContent } from '../context/ContentContext';
 import { useSettings } from '../context/SettingsContext';
 import { prefersReducedMotion } from '../utils/aosConfig';
 import { socialLabel } from '../utils/socialLabel';
+import { isHashLink, safeHref } from '../utils/safeUrl';
 
 type FooterVariant = 'minimal' | 'multi-column' | 'large-cta';
 
@@ -19,6 +20,7 @@ const Footer: React.FC = () => {
   });
 
   const scrollTo = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (!isHashLink(href)) return; // https:, mailto:, /seite ...: the browser follows the link itself
     e.preventDefault();
     document.querySelector(href)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   };
@@ -26,7 +28,7 @@ const Footer: React.FC = () => {
   const socialLinks = (
     <div className="social-links">
       {socials.map((s: any, i: number) => (
-        <a key={i} href={s.href} className="social-link" aria-label={socialLabel(s)}>
+        <a key={i} href={safeHref(s.href)} className="social-link" aria-label={socialLabel(s)}>
           <i className={s.icon} aria-hidden="true"></i>
         </a>
       ))}
@@ -46,7 +48,7 @@ const Footer: React.FC = () => {
             <nav className="footer-col footer-col-nav" aria-label="Footer-Navigation">
               <h4>Navigation</h4>
               {visibleNavLinks.map((link: any, i: number) => (
-                <a key={i} href={link.href} onClick={(e) => scrollTo(e, link.href)}>
+                <a key={i} href={safeHref(link.href)} onClick={(e) => scrollTo(e, link.href)}>
                   {link.label}
                 </a>
               ))}
@@ -79,7 +81,7 @@ const Footer: React.FC = () => {
             <div className="footer-cta-banner">
               <h3>{tagline}</h3>
               <a
-                href={ctaLink.href}
+                href={safeHref(ctaLink.href)}
                 className="btn btn-primary"
                 onClick={(e) => scrollTo(e, ctaLink.href)}
               >
@@ -111,7 +113,7 @@ const Footer: React.FC = () => {
 
           <nav className="footer-nav" aria-label="Footer-Navigation">
             {visibleNavLinks.map((link: any, i: number) => (
-              <a key={i} href={link.href} onClick={(e) => scrollTo(e, link.href)}>
+              <a key={i} href={safeHref(link.href)} onClick={(e) => scrollTo(e, link.href)}>
                 {link.label}
               </a>
             ))}

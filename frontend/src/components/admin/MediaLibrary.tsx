@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
+import { safeHref, safeMediaSrc } from '../../utils/safeUrl';
 import './MediaLibrary.css';
 
 interface Asset {
@@ -215,7 +216,7 @@ const MediaLibrary: React.FC = () => {
 
                 {/* Vorschau */}
                 <div className="ml-card-preview">
-                  <img src={asset.url} alt={asset.filename} loading="lazy" />
+                  <img src={safeMediaSrc(asset.url)} alt={asset.filename} loading="lazy" />
                   <span className="ml-card-ext">{getExt(asset.filename)}</span>
                 </div>
 
@@ -252,7 +253,7 @@ const MediaLibrary: React.FC = () => {
                       </button>
                       <a
                         className="ml-btn-open"
-                        href={asset.url}
+                        href={safeHref(asset.url)}
                         target="_blank"
                         rel="noreferrer"
                         title="In neuem Tab öffnen"

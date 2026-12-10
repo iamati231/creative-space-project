@@ -1,0 +1,255 @@
+{
+  "about": "Test vectors for the URL rules. The backend (UrlSafetyTest) and the frontend (safeUrl.test.ts) both read this file, so both sides give the same answer for every case: a case belongs here, not in one of the two test files. In a value, {U+XXXX} stands for one code point, so invisible characters stay visible in this file. Outcomes: ok = the URL is used as written (normal spaces around it removed), empty = there is nothing to follow (not an error), refuse = not allowed. A case with 'both' has the same outcome for links and for media. 'returns' is what the frontend gives back when it differs from the value.",
+  "forbiddenCodePointRanges": [
+    ["0000", "001F", "C0 controls: NUL, tab, line feed, carriage return, ..."],
+    ["005C", "005C", "backslash: a browser reads it as a slash"],
+    ["007F", "009F", "DEL and the C1 controls"],
+    ["00A0", "00A0", "no-break space"],
+    ["00AD", "00AD", "soft hyphen"],
+    ["034F", "034F", "combining grapheme joiner"],
+    ["061C", "061C", "Arabic letter mark"],
+    ["115F", "1160", "Hangul fillers"],
+    ["1680", "1680", "Ogham space mark"],
+    ["17B4", "17B5", "Khmer inherent vowels (invisible)"],
+    ["180B", "180F", "Mongolian variation selectors and vowel separator"],
+    ["2000", "200F", "typographic spaces, zero-width characters, direction marks"],
+    ["2028", "202F", "line and paragraph separator, direction overrides, narrow no-break space"],
+    ["205F", "206F", "medium math space, word joiner, invisible operators, direction isolates, deprecated formatting"],
+    ["3000", "3000", "ideographic space"],
+    ["3164", "3164", "Hangul filler"],
+    ["FE00", "FE0F", "variation selectors"],
+    ["FEFF", "FEFF", "zero-width no-break space (byte order mark)"],
+    ["FFA0", "FFA0", "halfwidth Hangul filler"],
+    ["FFF9", "FFFC", "interlinear annotation, object replacement"],
+    ["E0000", "E007F", "tag characters"]
+  ],
+  "groups": [
+    {
+      "name": "relative",
+      "cases": [
+        { "value": "/", "both": "ok" },
+        { "value": "/impressum", "both": "ok" },
+        { "value": "/api/public/assets/logo.png", "both": "ok" },
+        { "value": "./seite", "both": "ok" },
+        { "value": "../seite", "both": "ok" },
+        { "value": "seite/unterseite", "both": "ok" },
+        { "value": "bilder/foto.png", "both": "ok" },
+        { "value": "www.example.org/x", "both": "ok", "note": "no scheme: a path of the page" },
+        { "value": "?x=1", "both": "ok" },
+        { "value": "#hero", "both": "ok" },
+        { "value": "#", "both": "ok" },
+        { "value": "&#106;avascript:alert(1)", "both": "ok", "note": "an HTML-entity spelling is no scheme to the URL parser, and React does not decode entities in attributes" }
+      ]
+    },
+    {
+      "name": "http and https",
+      "cases": [
+        { "value": "https://example.org/a?b=1&c=2#d", "both": "ok" },
+        { "value": "http://example.org", "both": "ok", "note": "http stays allowed for compatibility, https is preferred" },
+        { "value": "HTTPS://EXAMPLE.ORG/Pfad", "both": "ok" },
+        { "value": "//cdn.example.org/x", "both": "ok" },
+        { "value": "http://example.org/foto.png", "both": "ok" },
+        { "value": "https://images.unsplash.com/photo-1?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", "both": "ok" },
+        { "value": "https://example.org/mein Bild.png", "both": "ok", "note": "a space in the path is encoded by the browser" },
+        { "value": "http:///example.org", "both": "ok", "note": "a browser ignores extra slashes after http:" },
+        { "value": "https://user:pass@example.org/", "both": "ok" },
+        { "value": "https://user@example.org", "both": "ok" },
+        { "value": "https://a@b@example.org/", "both": "ok", "note": "the last @ ends the credentials" },
+        { "value": "https://@example.org/", "both": "ok" }
+      ]
+    },
+    {
+      "name": "mailto and tel are links, not media",
+      "cases": [
+        { "value": "mailto:hallo@example.org", "link": "ok", "media": "refuse" },
+        { "value": "mailto:hallo@example.org?subject=Guten%20Tag", "link": "ok", "media": "refuse" },
+        { "value": "tel:+4930123456", "link": "ok", "media": "refuse" },
+        { "value": "tel:+49 30 123 456", "link": "ok", "media": "refuse" }
+      ]
+    },
+    {
+      "name": "spaces around a value are removed, nothing else is",
+      "cases": [
+        { "value": "  https://example.org/  ", "both": "ok", "returns": "https://example.org/" },
+        { "value": " /relativ ", "both": "ok", "returns": "/relativ" },
+        { "value": "   ", "both": "empty" },
+        { "value": "", "both": "empty" },
+        { "value": null, "both": "empty" }
+      ]
+    },
+    {
+      "name": "schemes that are not allowed",
+      "cases": [
+        { "value": "javascript:alert(1)", "both": "refuse" },
+        { "value": "JaVaScRiPt:alert(1)", "both": "refuse" },
+        { "value": "JAVASCRIPT:alert(1)", "both": "refuse" },
+        { "value": "  javascript:alert(1)", "both": "refuse", "note": "leading spaces, which a browser strips" },
+        { "value": "vbscript:msgbox(1)", "both": "refuse" },
+        { "value": "data:text/html,<script>alert(1)</script>", "both": "refuse" },
+        { "value": "data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==", "both": "refuse" },
+        { "value": "data:image/png;base64,iVBORw0KGgo=", "both": "refuse", "note": "not allowed even for an image" },
+        { "value": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' onload='alert(1)'/>", "both": "refuse" },
+        { "value": "file:///etc/passwd", "both": "refuse" },
+        { "value": "file:///C:/Windows/win.ini", "both": "refuse" },
+        { "value": "blob:https://example.org/3f2a", "both": "refuse" },
+        { "value": "ftp://example.org/a", "both": "refuse" },
+        { "value": "about:blank", "both": "refuse" },
+        { "value": "view-source:https://example.org", "both": "refuse" },
+        { "value": "intent://example.org#Intent;scheme=https;end", "both": "refuse" },
+        { "value": "example.org:8080/x", "both": "refuse", "note": "reads as the scheme example.org:" },
+        { "value": "localhost:3000", "both": "refuse", "note": "reads as the scheme localhost:" }
+      ]
+    },
+    {
+      "name": "a scheme or URL disguised with control or invisible characters",
+      "cases": [
+        { "value": "java{U+0009}script:alert(1)", "both": "refuse", "note": "a tab inside the scheme, which a browser drops" },
+        { "value": "java{U+000A}script:alert(1)", "both": "refuse" },
+        { "value": "java{U+000D}script:alert(1)", "both": "refuse" },
+        { "value": "{U+0000}javascript:alert(1)", "both": "refuse" },
+        { "value": "{U+0001}javascript:alert(1)", "both": "refuse" },
+        { "value": "{U+000B}javascript:alert(1)", "both": "refuse" },
+        { "value": "{U+000C}javascript:alert(1)", "both": "refuse" },
+        { "value": "{U+0085}javascript:alert(1)", "both": "refuse" },
+        { "value": "java{U+200B}script:alert(1)", "both": "refuse" },
+        { "value": "{U+202E}javascript:alert(1)", "both": "refuse" },
+        { "value": "{U+00A0}javascript:alert(1)", "both": "refuse" },
+        { "value": "{U+3000}javascript:alert(1)", "both": "refuse" },
+        { "value": "{U+FEFF}javascript:alert(1)", "both": "refuse" },
+        { "value": "{U+180E}javascript:alert(1)", "both": "refuse" },
+        { "value": "{U+2028}javascript:alert(1)", "both": "refuse" },
+        { "value": "j{U+00AD}avascript:alert(1)", "both": "refuse" },
+        { "value": " {U+0009}javascript:alert(1)", "both": "refuse" },
+        { "value": "{U+0000}/foto.png", "both": "refuse" },
+        { "value": "https://example.org/a{U+007F}b", "both": "refuse" },
+        { "value": "https://example.org/a{U+E0041}b", "both": "refuse", "note": "a tag character" }
+      ]
+    },
+    {
+      "name": "control and invisible characters are checked before anything is removed",
+      "cases": [
+        { "value": "{U+0009}https://example.org/", "both": "refuse", "note": "only normal spaces around a value may be removed" },
+        { "value": "https://example.org/{U+000A}", "both": "refuse", "note": "a trailing line break, as typed into a text area" },
+        { "value": "{U+000A}", "both": "refuse", "note": "not empty: it is a control character" },
+        { "value": "{U+0009}{U+000A}", "both": "refuse" },
+        { "value": "{U+00A0}https://example.org/", "both": "refuse" },
+        { "value": "https://example.org/{U+00A0}", "both": "refuse" },
+        { "value": "{U+FEFF}https://example.org/", "both": "refuse" },
+        { "value": "https://example.org/{U+200B}", "both": "refuse" },
+        { "value": "{U+0000}", "both": "refuse" },
+        { "value": "tel:+49{U+00A0}30{U+00A0}123", "link": "refuse", "media": "refuse", "note": "a no-break space in a phone number, copied from a web page" }
+      ]
+    },
+    {
+      "name": "backslashes",
+      "cases": [
+        { "value": "https:{U+005C}{U+005C}example.org", "both": "refuse", "note": "a browser reads a backslash as a slash" },
+        { "value": "/{U+005C}example.org", "both": "refuse" },
+        { "value": "https://example.org{U+005C}@evil.example/", "both": "refuse" }
+      ]
+    },
+    {
+      "name": "an address without a host",
+      "cases": [
+        { "value": "http://", "both": "refuse" },
+        { "value": "https:///", "both": "refuse" },
+        { "value": "//", "both": "refuse" },
+        { "value": "///", "both": "refuse" },
+        { "value": "https://:80/", "both": "refuse" },
+        { "value": "https://user@/", "both": "refuse" },
+        { "value": "https://?x=1", "both": "refuse" },
+        { "value": "https://#x", "both": "refuse" },
+        { "value": "//?x=1", "both": "refuse" }
+      ]
+    },
+    {
+      "name": "host names",
+      "cases": [
+        { "value": "https://a_b.example.org/", "both": "ok" },
+        { "value": "https://example.org./", "both": "ok", "note": "a trailing dot is a fully qualified name" },
+        { "value": "http://localhost:3000/", "both": "ok" },
+        { "value": "https://m{U+00FC}nchen.de/", "both": "ok" },
+        { "value": "https://xn--mnchen-3ya.de/", "both": "ok" },
+        { "value": "//cdn.example.org:8443/x.png", "both": "ok" },
+        { "value": "https://exa mple.org/", "both": "refuse", "note": "a space in the host" },
+        { "value": "https://exa<mple.org/", "both": "refuse" },
+        { "value": "https://exa|mple.org/", "both": "refuse" },
+        { "value": "https://exa^mple.org/", "both": "refuse" },
+        { "value": "https://exa'mple.org/", "both": "refuse" },
+        { "value": "https://example..org/", "both": "refuse", "note": "an empty label" },
+        { "value": "https://.example.org/", "both": "refuse" },
+        { "value": "https://./", "both": "refuse" },
+        { "value": "https://example.org%2f.evil.example/", "both": "refuse", "note": "a percent sign in the host" },
+        { "value": "//exa mple.org/x", "both": "refuse", "note": "the same rules for a protocol-relative URL" },
+        { "value": "//[::1/x", "both": "refuse" }
+      ]
+    },
+    {
+      "name": "host names that read differently after Unicode normalisation",
+      "cases": [
+        { "value": "https://example.org{U+FF0F}evil.example/", "both": "refuse", "note": "fullwidth solidus" },
+        { "value": "https://user{U+FF20}evil.example/", "both": "refuse", "note": "fullwidth at sign" },
+        { "value": "https://example.org{U+FF05}2f.evil.example/", "both": "refuse", "note": "fullwidth percent sign" },
+        { "value": "https://example.org{U+FF1A}8080/", "both": "refuse", "note": "fullwidth colon" },
+        { "value": "https://example.org{U+FF03}x/", "both": "refuse", "note": "fullwidth number sign" }
+      ]
+    },
+    {
+      "name": "ports",
+      "cases": [
+        { "value": "https://example.org:8080/x?y=1", "both": "ok" },
+        { "value": "https://example.org:/", "both": "ok", "note": "an empty port" },
+        { "value": "https://example.org:65535/", "both": "ok" },
+        { "value": "https://example.org:80", "both": "ok" },
+        { "value": "https://example.org:65536/", "both": "refuse" },
+        { "value": "https://example.org:99999/", "both": "refuse" },
+        { "value": "https://example.org:123456/", "both": "refuse" },
+        { "value": "https://example.org:abc/", "both": "refuse" },
+        { "value": "https://example.org:80:80/", "both": "refuse" },
+        { "value": "https://example.org:-1/", "both": "refuse" },
+        { "value": "https://example.org:0x50/", "both": "refuse" },
+        { "value": "https://[::1]:8080:90/", "both": "refuse" }
+      ]
+    },
+    {
+      "name": "IPv4 hosts",
+      "cases": [
+        { "value": "http://127.0.0.1/", "both": "ok" },
+        { "value": "http://127.0.0.1:3000/x", "both": "ok" },
+        { "value": "http://255.255.255.255/", "both": "ok" },
+        { "value": "http://1.2.3/", "both": "refuse", "note": "a name that ends in a number has to be a full IPv4 address" },
+        { "value": "http://1.2.3.4.5/", "both": "refuse" },
+        { "value": "http://256.1.1.1/", "both": "refuse" },
+        { "value": "http://1.2.3.256/", "both": "refuse" },
+        { "value": "http://01.2.3.4/", "both": "refuse", "note": "a leading zero reads as octal in some parsers" },
+        { "value": "http://2130706433/", "both": "refuse", "note": "127.0.0.1 written as one number" },
+        { "value": "http://0x7f.0.0.1/", "both": "refuse" },
+        { "value": "http://example.123/", "both": "refuse" },
+        { "value": "http://example.0x7f/", "both": "refuse" }
+      ]
+    },
+    {
+      "name": "IPv6 hosts",
+      "cases": [
+        { "value": "http://[::1]/", "both": "ok" },
+        { "value": "http://[::1]:8080/x", "both": "ok" },
+        { "value": "http://[2001:db8::8a2e:370:7334]/", "both": "ok" },
+        { "value": "http://[1:2:3:4:5:6:7:8]/", "both": "ok" },
+        { "value": "http://[1::]/", "both": "ok" },
+        { "value": "http://[::ffff:192.0.2.128]/", "both": "ok" },
+        { "value": "https://[::1", "both": "refuse", "note": "no closing bracket" },
+        { "value": "https://[::1]x/", "both": "refuse" },
+        { "value": "https://[]/", "both": "refuse" },
+        { "value": "https://[::g]/", "both": "refuse" },
+        { "value": "https://[1:2:3:4:5:6:7:8:9]/", "both": "refuse" },
+        { "value": "https://[1::2::3]/", "both": "refuse" },
+        { "value": "https://[::1%25eth0]/", "both": "refuse", "note": "no zone identifiers" },
+        { "value": "https://[:1]/", "both": "refuse" },
+        { "value": "https://[1:]/", "both": "refuse" },
+        { "value": "https://[12345::]/", "both": "refuse" },
+        { "value": "https://[::1.2.3]/", "both": "refuse" },
+        { "value": "https://[::256.1.1.1]/", "both": "refuse" }
+      ]
+    }
+  ]
+}
