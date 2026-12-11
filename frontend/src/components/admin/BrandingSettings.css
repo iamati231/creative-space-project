@@ -102,11 +102,11 @@
 }
 
 /* ── Formularfelder ───────────────────────────────────────── */
-.form-group {
+:where(.admin-layout) .form-group {
   margin-bottom: 1.5rem;
 }
 
-.form-group label {
+:where(.admin-layout) .form-group label {
   display: block;
   margin-bottom: 0.5rem;
   color: var(--admin-text-secondary);
@@ -114,9 +114,9 @@
   font-size: 0.95rem;
 }
 
-.form-group input[type="text"],
-.form-group input[type="number"],
-.form-group select {
+:where(.admin-layout) .form-group input[type="text"],
+:where(.admin-layout) .form-group input[type="number"],
+:where(.admin-layout) .form-group select {
   width: 100%;
   padding: 0.65rem 0.9rem;
   border: 1.5px solid var(--border-subtle);
@@ -130,9 +130,9 @@
   margin-bottom: 0.75rem;
 }
 
-.form-group input[type="text"]:focus,
-.form-group input[type="number"]:focus,
-.form-group select:focus {
+:where(.admin-layout) .form-group input[type="text"]:focus,
+:where(.admin-layout) .form-group input[type="number"]:focus,
+:where(.admin-layout) .form-group select:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);

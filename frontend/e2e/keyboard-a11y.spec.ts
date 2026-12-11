@@ -40,23 +40,27 @@ async function fillToLimit(page: Page) {
 }
 
 test.describe('visible keyboard focus indicators', () => {
-  test('header: Tab reaches every control and each shows a visible indicator', async ({ page, isMobile }) => {
-    await gotoPinned(page);
-    // Scrolled, the header is the solid sticky bar. Over the hero photo the indicator's contrast cannot
-    // be derived from DOM colours (it is a background image), so that state is not asserted here.
-    await page.evaluate(() => window.scrollTo(0, 600));
-    const header = page.locator('header');
-    await expect(header).toHaveClass(/sticky/);
+  // All three header variants: the controls are the same, the order is the one of the page, and the navigation is inline (classic, floating) or
+  // the menu (minimal, and every variant up to 992px).
+  for (const variant of ['classic', 'floating', 'minimal'] as const) {
+    test(`${variant} header: Tab reaches every control and each shows a visible indicator`, async ({ page, isMobile }) => {
+      await gotoPinned(page, '/', { headerVariant: variant });
+      // Scrolled, the header is the solid sticky bar. Over the hero photo the indicator's contrast cannot
+      // be derived from DOM colours (it is a background image), so that state is not asserted here.
+      await page.evaluate(() => window.scrollTo(0, 600));
+      const header = page.locator('header');
+      await expect(header).toHaveClass(/sticky/);
 
-    await tabTo(page, header.locator('.logo'), 'logo');
-    if (!isMobile) {
-      const links = header.locator('nav a');
-      for (let i = 0; i < (await links.count()); i++) await tabTo(page, links.nth(i), `nav link ${i + 1}`);
-    }
-    await tabTo(page, header.locator('.lang-toggle'), 'language toggle');
-    await tabTo(page, header.locator('.dark-mode-toggle'), 'dark-mode toggle');
-    if (isMobile) await tabTo(page, header.locator('.mobile-menu-btn'), 'menu button');
-  });
+      await tabTo(page, header.locator('.logo'), 'logo');
+      if (!isMobile && variant !== 'minimal') {
+        const links = header.locator('nav a');
+        for (let i = 0; i < (await links.count()); i++) await tabTo(page, links.nth(i), `nav link ${i + 1}`);
+      }
+      await tabTo(page, header.locator('.lang-toggle'), 'language toggle');
+      await tabTo(page, header.locator('.dark-mode-toggle'), 'dark-mode toggle');
+      if (isMobile || variant === 'minimal') await tabTo(page, header.locator('.mobile-menu-btn'), 'menu button');
+    });
+  }
 
   test('contact social links', async ({ page }) => {
     await gotoPinned(page);
@@ -137,7 +141,7 @@ test.describe('focus indicators over the hero photo (transparent header)', () =>
 
 test.describe('keyboard operation', () => {
   test('mobile navigation: Enter/Space open it, Tab stays inside, Escape and Enter on a link close it', async ({ page, isMobile }) => {
-    test.skip(!isMobile, 'the hamburger menu only exists below 768px');
+    test.skip(!isMobile, 'the hamburger menu only exists up to 992px');
     await stubHeroPhoto(page, 'white'); // the brightest photo the transparent header can sit on
     await gotoPinned(page);
     const header = page.locator('header');
@@ -384,9 +388,9 @@ test.describe('axe-core (WCAG 2.x A/AA)', () => {
 
   // Regression: the white text of the transparent header also applied to the opened menu, a solid card, so
   // its links were white on white (light mode, page not scrolled, Floating/Minimal header).
-  for (const variant of ['floating', 'minimal'] as const) {
+  for (const variant of ['classic', 'floating', 'minimal'] as const) {
     test(`${variant} header: the opened menu above the fold has readable links and a visible indicator`, async ({ page, isMobile }) => {
-      test.skip(!isMobile && variant === 'floating', 'the Floating header has no hamburger on desktop');
+      test.skip(!isMobile && variant !== 'minimal', 'the Classic and the Floating header have no hamburger on desktop');
       await gotoPinned(page, '/', { headerVariant: variant });
       await expect(page.locator('header')).not.toHaveClass(/sticky|solid/);
       await page.locator('.mobile-menu-btn').click();

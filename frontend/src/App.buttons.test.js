@@ -36,7 +36,7 @@ describe('touch target sizes (literal CSS values, jsdom cannot compute real layo
     expect(body).toMatch(/height:\s*44px/);
   });
 
-  it('the header controls are at least 44px tall at every width, not only below 768px (tablets in landscape use the desktop header)', () => {
+  it('the header controls are at least 44px tall at every width, not only up to 992px, where the menu is (tablets in landscape use the desktop header)', () => {
     // ruleBody() returns the first rule with this exact selector: the base rule, not a media-query copy.
     for (const selector of ['.logo', '.lang-toggle', '.dark-mode-toggle']) {
       expect(ruleBody(selector)).toMatch(/min-height:\s*44px/);

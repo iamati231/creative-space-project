@@ -42,8 +42,8 @@ class SectionSchemaValidatorTest {
     // ── What passes ───────────────────────────────────────────────────────────
 
     @ParameterizedTest
-    @CsvSource({"hero,default", "about,default", "services,default", "portfolio,default", "blog,default", "contact,default",
-            "custom,text", "custom,cards", "blog-post,default"})
+    @CsvSource({"hero,default", "hero,split", "hero,editorial", "hero,bento", "about,default", "services,default", "portfolio,default",
+            "blog,default", "contact,default", "custom,text", "custom,cards", "blog-post,default"})
     void everyTypeAndVariant_isAccepted_withEmptyContent(String type, String variant) {
         JsonNode sections = json("[" + section(type, variant, "{}") + "]");
         assertEquals(List.of(), validator.violations(sections, 10));
@@ -112,6 +112,24 @@ class SectionSchemaValidatorTest {
     }
 
     @Test
+    void aHeroPicture_isAccepted_withTheSideOfItOnLeftOrRight() {
+        for (String side : List.of("left", "right")) {
+            String content = "{\"title\":\"T\",\"image\":{\"src\":\"/uploads/a.jpg\",\"alt\":\"A\"},\"imagePosition\":\"" + side + "\"}";
+            assertEquals(List.of(), violations("[" + section("hero", "split", content) + "]"), side);
+        }
+    }
+
+    @Test
+    void aSideThatIsNeitherLeftNorRight_andAPictureThatIsNoObject_areRefused_atTheirPointers() {
+        List<String> violations = violations("[" + section("a", "hero", "split", "{\"imagePosition\":\"center\"}") + ","
+                + section("b", "hero", "bento", "{\"image\":\"/uploads/a.jpg\"}") + "]");
+
+        assertEquals(2, violations.size(), violations.toString());
+        assertTrue(violations.get(0).startsWith("/0/content/imagePosition: "), violations.get(0));
+        assertTrue(violations.get(1).startsWith("/1/content/image: "), violations.get(1));
+    }
+
+    @Test
     void aMissingOrNonTextType_isRefused() {
         assertTrue(violations("[{\"id\":\"s\",\"variant\":\"default\"}]").get(0).startsWith("/0/type: fehlt"));
         assertTrue(violations("[{\"id\":\"s\",\"type\":7,\"variant\":\"default\"}]").get(0).startsWith("/0/type: unbekannter Typ '7'"));
@@ -119,8 +137,11 @@ class SectionSchemaValidatorTest {
 
     @Test
     void aVariantOfAnotherType_isRefused_withTheVariantsOfThisOne() {
-        assertEquals(List.of("/0/variant: unbekannte Variante 'text' für den Typ 'hero' (erlaubt: default)"),
+        assertEquals(List.of("/0/variant: unbekannte Variante 'text' für den Typ 'hero' (erlaubt: default, split, editorial, bento)"),
                 violations("[" + section("hero", "text", "{}") + "]"));
+        // The variants of the hero are the hero's: another type that is offered one is refused, with the variants it has.
+        assertEquals(List.of("/0/variant: unbekannte Variante 'bento' für den Typ 'about' (erlaubt: default)"),
+                violations("[" + section("about", "bento", "{}") + "]"));
         assertEquals(List.of("/0/variant: unbekannte Variante 'default' für den Typ 'custom' (erlaubt: text, cards)"),
                 violations("[" + section("custom", "default", "{}") + "]"));
         assertTrue(violations("[{\"id\":\"s\",\"type\":\"hero\"}]").get(0).startsWith("/0/variant: fehlt"));

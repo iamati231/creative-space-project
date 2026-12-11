@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { typeTokens, spaceTokens } from '../src/tokens/designTokens';
+import { redrawPage } from './support/stablePage';
 
 const BREAKPOINTS = [320, 390, 768, 1024, 1440] as const;
 const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:3000';
@@ -248,6 +249,10 @@ test.describe('Visual regression', () => {
           });
           void document.body.offsetHeight;
         });
+        // What the browser drew while the page was loading stays until something invalidates it, and the hero is what is on screen then: its
+        // text came out a fraction of a pixel off in about 1 load of 30, whichever the moment the photo behind it arrived (7 of 200 loads at 320 px
+        // failed against the baseline). Draw it afresh, as the other pixel comparisons do.
+        await redrawPage(page);
         // Allow CSS transitions triggered by theme application to settle.
         await page.waitForTimeout(300);
         await expect(page).toHaveScreenshot(`hero-${theme}-${width}.png`, {

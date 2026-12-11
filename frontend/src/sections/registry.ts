@@ -25,7 +25,7 @@ export interface SectionDefinition<T extends SectionType> {
  * not compile either, and registry.test.ts checks the other direction: that no variant of the schema is missing.
  */
 export const sectionRegistry: { [T in SectionType]: SectionDefinition<T> } = {
-  hero: { allowedVariants: ['default'], component: Hero },
+  hero: { allowedVariants: ['default', 'split', 'editorial', 'bento'], component: Hero },
   about: { allowedVariants: ['default'], component: About },
   services: { allowedVariants: ['default'], component: Services },
   portfolio: { allowedVariants: ['default'], component: Portfolio, feature: 'feature.portfolio.enabled' },

@@ -273,7 +273,8 @@ const getFileIcon = (filename: string) => {
     jpeg: 'fas fa-file-image',
     zip: 'fas fa-file-archive',
   };
-  return icons[ext] || 'fas fa-file';
+  // Own entries only: the allowed types are the administrator's to set, and icons['constructor'] is a function.
+  return Object.prototype.hasOwnProperty.call(icons, ext) ? icons[ext] : 'fas fa-file';
 };
 
 function buildUploadHint(template: string, allowedTypes: string[], maxFileSizeMb: number, maxFiles: number) {

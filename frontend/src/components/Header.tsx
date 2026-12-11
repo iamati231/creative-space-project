@@ -9,6 +9,39 @@ import { isHashLink, safeHref, safeMediaSrc } from '../utils/safeUrl';
 
 type HeaderVariant = 'classic' | 'floating' | 'minimal';
 
+/**
+ * The icon of the colour mode on a phone, where the control is a button and not a switch: the sun for light, the moon for dark, a half
+ * filled disc for "as the system says". It is drawn here and not set in the icon font, which is a request to another host: without it the
+ * button would be an empty circle. Not drawn on a wide screen, where the thumb of the switch has its own (App.css, .toggle-icon).
+ */
+const ModeIcon: React.FC<{ mode: string }> = ({ mode }) => (
+  <svg
+    className="toggle-icon"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    focusable="false"
+  >
+    {mode === 'dark' ? (
+      <path d="M20.3 12.7A8.3 8.3 0 1 1 11.3 3.7A6.4 6.4 0 0 0 20.3 12.7z" />
+    ) : mode === 'auto' ? (
+      <>
+        <circle cx="12" cy="12" r="8.2" />
+        <path d="M12 3.8a8.2 8.2 0 0 1 0 16.4z" fill="currentColor" />
+      </>
+    ) : (
+      <>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" />
+      </>
+    )}
+  </svg>
+);
+
 const FOCUSABLE = 'a[href]:not([tabindex="-1"]), button:not([disabled]):not([tabindex="-1"])';
 
 const Header: React.FC = () => {
@@ -94,6 +127,18 @@ const Header: React.FC = () => {
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isMobileOpen]);
+
+  // The menu is the navigation of a screen that is too narrow for the inline one (the breakpoint of App.css: 992px). A tablet that is turned
+  // from portrait to landscape with the menu open would keep it as a card under the header, with no button to shut it, and the Tab key would stay
+  // inside its links. The minimal header has the menu on every screen. The query is the stylesheet's own, `max-width: 992px`, so that nothing
+  // falls between the two: with `min-width: 993px` a width of 992.5px (browser zoom) would draw the inline navigation and keep the menu open.
+  useEffect(() => {
+    if (variant === 'minimal') return;
+    const compact = window.matchMedia('(max-width: 992px)');
+    const shut = (e: MediaQueryListEvent) => { if (!e.matches) setIsMobileOpen(false); };
+    compact.addEventListener('change', shut);
+    return () => compact.removeEventListener('change', shut);
+  }, [variant]);
 
   // Move focus to first nav link when menu opens.
   useEffect(() => {
@@ -196,31 +241,35 @@ const Header: React.FC = () => {
         </nav>
 
         <div className="header-controls">
-          <button
-            className="lang-toggle"
-            onClick={toggleLanguage}
-            title={currentLang === 'de' ? 'Switch to English' : 'Zu Deutsch wechseln'}
-            data-testid="language-toggle"
-          >
-            <img
-              src={currentLang === 'de' ? '/flags/en.svg' : '/flags/de.svg'}
-              alt={currentLang === 'de' ? 'English' : 'Deutsch'}
-              className="lang-flag"
-            />
-            {currentLang === 'de' ? 'EN' : 'DE'}
-          </button>
+          {/* Language and colour mode are one group on a phone (App.css); on a wide screen the wrapper is not there for the layout. */}
+          <div className="header-utility">
+            <button
+              className="lang-toggle"
+              onClick={toggleLanguage}
+              title={currentLang === 'de' ? 'Switch to English' : 'Zu Deutsch wechseln'}
+              data-testid="language-toggle"
+            >
+              <img
+                src={currentLang === 'de' ? '/flags/en.svg' : '/flags/de.svg'}
+                alt={currentLang === 'de' ? 'English' : 'Deutsch'}
+                className="lang-flag"
+              />
+              {currentLang === 'de' ? 'EN' : 'DE'}
+            </button>
 
-          <button
-            className={`dark-mode-toggle ${isDark ? 'active' : ''}`}
-            onClick={() => setColorMode(NEXT_COLOR_MODE[colorMode] || 'light')}
-            title={COLOR_MODE_TITLE[colorMode] || COLOR_MODE_TITLE.light}
-          >
-            <span className="toggle-track">
-              <span className="toggle-thumb">
-                <i className={`fas ${COLOR_MODE_ICON[colorMode] || 'fa-sun'}`}></i>
+            <button
+              className={`dark-mode-toggle ${isDark ? 'active' : ''}`}
+              onClick={() => setColorMode(NEXT_COLOR_MODE[colorMode] || 'light')}
+              title={COLOR_MODE_TITLE[colorMode] || COLOR_MODE_TITLE.light}
+            >
+              <span className="toggle-track">
+                <span className="toggle-thumb">
+                  <i className={`fas ${COLOR_MODE_ICON[colorMode] || 'fa-sun'}`}></i>
+                </span>
               </span>
-            </span>
-          </button>
+              <ModeIcon mode={colorMode} />
+            </button>
+          </div>
 
           <button
             ref={menuBtnRef}

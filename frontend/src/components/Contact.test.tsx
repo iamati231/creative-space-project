@@ -28,16 +28,18 @@ const CONTACT = {
 };
 
 let mockUploadFeature = true;
+let mockAllowedTypes = '';
 jest.mock('../context/SettingsContext', () => ({
   useSettings: () => ({
     getContactNumber: (_key: string, fallback: number) => fallback,
-    getUiSetting: (_group: string, _key: string, fallback: string) => fallback,
+    getUiSetting: (_group: string, key: string, fallback: string) => (key === 'contact.allowed.types' && mockAllowedTypes ? mockAllowedTypes : fallback),
     getFeatureEnabled: (key: string, fallback: boolean) => (key === 'feature.contact.upload.enabled' ? mockUploadFeature : fallback),
   }),
 }));
 
 beforeEach(() => {
   mockUploadFeature = true;
+  mockAllowedTypes = '';
 });
 
 const renderContact = (content: any = CONTACT) => render(<Contact content={content} variant="default" />);
@@ -176,4 +178,22 @@ test('a file dragged onto the disabled dropzone is swallowed: every drag event i
   expect(document.querySelectorAll('.file-item')).toHaveLength(5);
   expect(screen.queryByText('zu-viel.pdf')).toBeNull();
   expect(screen.getByText(/Maximal 5 Dateien erlaubt/)).toBeInTheDocument();
+});
+
+// The allowed types are the administrator's to set (contact.allowed.types), so a type can be any word. The map of icons is a plain
+// object: looked up by "constructor" or "__proto__" it answered with what every object inherits, and the class of the icon became
+// the source of a function or "[object Object]".
+test('the icon of a file is the one the map has for its extension; an extension that only every object has is no icon', () => {
+  mockAllowedTypes = 'pdf,zip,constructor,__proto__';
+  renderContact();
+  const names = ['bericht.pdf', 'paket.zip', 'a.constructor', 'b.__proto__', 'constructor'];
+  const files = names.map((name) => new File(['x'], name));
+  fireEvent.change(document.getElementById('contact-upload') as HTMLInputElement, { target: { files } });
+
+  const iconOf = (name: string) => screen.getByText(name).closest('.file-item')!.querySelector('i.file-icon')!.className;
+  expect(iconOf('bericht.pdf')).toBe('fas fa-file-pdf file-icon');
+  expect(iconOf('paket.zip')).toBe('fas fa-file-archive file-icon');
+  for (const name of ['a.constructor', 'b.__proto__', 'constructor']) {
+    expect(iconOf(name)).toBe('fas fa-file file-icon');
+  }
 });

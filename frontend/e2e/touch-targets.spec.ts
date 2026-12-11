@@ -52,7 +52,7 @@ test.describe('touch targets are at least 44x44px', () => {
   });
 
   test('mobile navigation: the logo and every header control are inside the viewport (a target off-screen cannot be tapped)', async ({ page, isMobile }) => {
-    test.skip(!isMobile, 'the mobile header only applies below 768px');
+    test.skip(!isMobile, 'the mobile header only applies up to 992px');
     // At 412px (Pixel 7) the header used to be wider than the viewport once the logo text was wide
     // (system-ui falls back to DejaVu Sans on the Linux CI runner), pushing the hamburger out of sight.
     await gotoPinned(page);
@@ -68,7 +68,7 @@ test.describe('touch targets are at least 44x44px', () => {
   });
 
   test('mobile navigation: links of the opened menu', async ({ page, isMobile }) => {
-    test.skip(!isMobile, 'the mobile menu only exists below 768px');
+    test.skip(!isMobile, 'the mobile menu only exists up to 992px');
     await gotoPinned(page);
     await page.locator('.mobile-menu-btn').click();
     await expect(page.locator('#mobile-nav')).toHaveClass(/active/);

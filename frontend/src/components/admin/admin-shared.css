@@ -40,7 +40,7 @@
 }
 
 /* ── btn-secondary (neutral bordered button) ─────────────── */
-.btn-secondary {
+:where(.admin-layout) .btn-secondary {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -56,16 +56,16 @@
   white-space: nowrap;
 }
 
-.btn-secondary:hover:not(:disabled) {
+:where(.admin-layout) .btn-secondary:hover:not(:disabled) {
   color: var(--accent);
   border-color: var(--accent);
   background: var(--accent-soft);
 }
 
-.btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+:where(.admin-layout) .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* ── btn-sm modifier ─────────────────────────────────────── */
-.btn-sm {
+:where(.admin-layout) .btn-sm {
   padding: 0.35rem 0.75rem;
   font-size: 0.78rem;
   border-radius: 6px;
@@ -304,7 +304,8 @@
 .btn-remove:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ── Statusmeldungen ──────────────────────────────────────── */
-.alert-success {
+/* The contact form of the public site has the same class names (.alert-success, .alert-error, .field-error): scoped, these rules stay in the admin. */
+:where(.admin-layout) .alert-success {
   padding: 0.85rem 1.25rem;
   background: #dcfce7;
   color: #15803d;
@@ -315,7 +316,7 @@
   font-weight: 500;
 }
 
-.alert-error {
+:where(.admin-layout) .alert-error {
   padding: 0.85rem 1.25rem;
   background: #fee2e2;
   color: #b91c1c;
@@ -326,7 +327,7 @@
   font-weight: 500;
 }
 
-.alert-warning {
+:where(.admin-layout) .alert-warning {
   padding: 0.85rem 1.25rem;
   background: #fef9c3;
   color: #92400e;
@@ -337,7 +338,7 @@
   font-weight: 500;
 }
 
-.field-error {
+:where(.admin-layout) .field-error {
   color: var(--admin-danger);
   font-size: 0.82rem;
   margin-top: 0.25rem;

@@ -16,6 +16,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 
+import static de.creativespace.backend.pages.PageTestJson.assertJsonEquals;
 import static de.creativespace.backend.pages.PageTestJson.json;
 import static de.creativespace.backend.pages.PageTestJson.section;
 import static de.creativespace.backend.pages.PageTestJson.sections;
@@ -94,6 +95,27 @@ class PageUrlSafetyTest extends AbstractLegacyMigrationTest {
                     () -> pageService.createPage(draft("a", null, json("[" + section("hero", content) + "]"), null)), content);
         }
         assertEquals(0, pageCount());
+    }
+
+    @Test
+    void createPage_refusesAnUnsafeHeroPicture_inEveryVariantThatDrawsOne_andAcceptsASafeOne() {
+        for (String variant : List.of("split", "editorial", "bento")) {
+            JsonNode safe = heroWithPicture(variant, "/uploads/hero.jpg");
+            assertJsonEquals(safe, pageService.createPage(draft("safe-" + variant, null, safe, null)).draft().content());
+
+            for (String src : List.of(UNSAFE, "data:text/html,x", "https://[::1")) {
+                PageValidationException refused = assertThrows(PageValidationException.class,
+                        () -> pageService.createPage(draft("bad-" + variant, null, heroWithPicture(variant, src), null)), variant + " " + src);
+
+                assertTrue(refused.getMessage().startsWith("Ungültige URL in 'content' bei /0/content/image/src: "), refused.getMessage());
+            }
+        }
+        assertEquals(3, pageCount());
+    }
+
+    private static JsonNode heroWithPicture(String variant, String src) {
+        return json("[{\"id\":\"h\",\"type\":\"hero\",\"variant\":\"" + variant + "\",\"visible\":true,\"anchor\":\"h\",\"content\":"
+                + "{\"title\":\"T\",\"image\":{\"src\":\"" + src + "\",\"alt\":\"A\"}}}]");
     }
 
     @Test

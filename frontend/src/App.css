@@ -12,8 +12,24 @@
 /* ==========================================
    3. HEADER + NAVIGATION
 =========================================== */
+
+/* What the fixed header takes from the top of a page: the 44px of its tallest control and its padding above and below. The padding is
+   what the brand sets (--spacing-header, 1.2rem) on a wide screen and at most .5rem where the navigation is the menu, so the header of a
+   phone is 60px, not 82. --hero-top is where the content of a hero starts: below the header, with some air. */
+:root {
+  --header-pad: var(--spacing-header);
+  --header-height: calc(44px + 2 * var(--header-pad));
+  --hero-top: calc(var(--header-height) + clamp(1.25rem, 5vh, 2.5rem));
+}
+
+@media (max-width: 992px) {
+  :root {
+    --header-pad: min(var(--spacing-header), 0.5rem);
+  }
+}
+
 .header {
-  padding: var(--spacing-header) 0;
+  padding: var(--header-pad) 0;
   position: fixed;
   width: 100%;
   top: 0;
@@ -214,6 +230,11 @@
   color: var(--accent-color);
 }
 
+/* The sun, moon and half disc of the compact header (see .header-utility below); the wide header has the track with its thumb. */
+.toggle-icon {
+  display: none;
+}
+
 /* Toggle auf transparentem Hero */
 .header:not(.sticky):not(.solid) .toggle-track {
   background: rgba(255, 255, 255, 0.3);
@@ -262,12 +283,18 @@
 .header:not(.sticky):not(.solid) .nav ul li a::after { background: white; }
 .header:not(.sticky):not(.solid) .lang-toggle {
   color: white;
-  border-color: rgba(255,255,255,0.5);
-  background: rgba(255,255,255,0.12);
 }
-.header:not(.sticky):not(.solid) .lang-toggle:hover {
-  border-color: white;
-  background: rgba(255,255,255,0.22);
+/* The outline and the fill of the standalone pill of the wide header. Where the navigation is the menu the pill is one with the
+   colour mode button and the group paints them (.header-utility). */
+@media (min-width: 993px) {
+  .header:not(.sticky):not(.solid) .lang-toggle {
+    border-color: rgba(255,255,255,0.5);
+    background: rgba(255,255,255,0.12);
+  }
+  .header:not(.sticky):not(.solid) .lang-toggle:hover {
+    border-color: white;
+    background: rgba(255,255,255,0.22);
+  }
 }
 /* toggle thumb icons stay readable on any bg */
 .header:not(.sticky):not(.solid) .toggle-track { border: 1px solid rgba(255,255,255,0.4); }
@@ -291,10 +318,122 @@
   flex-shrink: 0;
 }
 
+/* The language and the colour mode button are one group, .header-utility. On a wide screen the group is not a box (the two buttons
+   are laid out as before, in .header-controls). Where the navigation is the menu (992px and below, phones and tablets in portrait)
+   it is one pill: one outline and one fill round both, a hairline between them, each of the two a 44px target as high as the pill. The
+   colour mode is a button with the icon of what is set (the track with its thumb is the wide screen's switch), the language is the
+   flag and the two letters of the language it switches to. The outline and the fill come from the text colour of the state the header is in
+   (white over the photo, the theme's text colour on a bar), so one rule serves the five themes in both modes. */
+.header-utility {
+  display: contents;
+}
+
+@media (max-width: 992px) {
+  .header-controls {
+    gap: 0.5rem;
+  }
+
+  .header-utility {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    color: var(--text-color);
+  }
+
+  .header:not(.sticky):not(.solid) .header-utility {
+    color: #fff;
+  }
+
+  .header[data-header-variant='classic']:not(.sticky):not(.solid) .header-utility {
+    color: var(--text-color);
+  }
+
+  .header-utility::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border: 1px solid rgba(15, 23, 42, 0.18); /* color-mix() fallback for older browsers */
+    border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.05);
+    background: color-mix(in srgb, currentColor 7%, transparent);
+    pointer-events: none;
+  }
+
+  .header-utility .lang-toggle {
+    gap: 0.35rem;
+    padding: 0 0.8rem 0 0.95rem;
+    border: 0;
+    border-radius: 999px 0 0 999px;
+    background: none;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    transition: background-color 0.2s ease;
+  }
+
+  .header-utility .lang-flag {
+    width: 16px;
+    height: 11px;
+  }
+
+  .header-utility .dark-mode-toggle {
+    position: relative;
+    justify-content: center;
+    width: 44px;
+    border-radius: 0 999px 999px 0;
+    color: inherit;
+    transition: background-color 0.2s ease;
+  }
+
+  /* The hairline between the two. */
+  .header-utility .dark-mode-toggle::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 1px;
+    height: 18px;
+    transform: translateY(-50%);
+    background: currentColor;
+    opacity: 0.28;
+  }
+
+  .header-utility .toggle-track {
+    display: none;
+  }
+
+  .header-utility .toggle-icon {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
+
+  .header-utility .lang-toggle:hover,
+  .header-utility .dark-mode-toggle:hover {
+    background: rgba(99, 102, 241, 0.14);
+    background: color-mix(in srgb, currentColor 14%, transparent);
+  }
+
+  .header-utility .lang-toggle:active,
+  .header-utility .dark-mode-toggle:active {
+    background: rgba(99, 102, 241, 0.22);
+    background: color-mix(in srgb, currentColor 22%, transparent);
+  }
+}
+
 @media (max-width: 400px) {
   /* 1rem doesn't fit the logo + 3 buttons at 320-400px; see the matching
      .header-container fix further down for the full overflow calculation. */
   .header-controls { gap: 0; }
+
+  /* The pill gives up 7px of the air round the flag and the letters: with the widest fallback font (DejaVu Sans, which is what a
+     phone without the site's font draws the logo in) the logo and the pill were 3px apart at 320px, with it they are 10. */
+  .header-utility .lang-toggle {
+    padding: 0 0.6rem 0 0.7rem;
+  }
 }
 
 /* ==========================================
@@ -328,8 +467,12 @@
 }
 .header[data-header-variant="classic"]:not(.sticky):not(.solid) .lang-toggle {
   color: var(--text-color);
-  border-color: var(--border-color);
-  background: rgba(15, 23, 42, 0.08);
+}
+@media (min-width: 993px) {
+  .header[data-header-variant="classic"]:not(.sticky):not(.solid) .lang-toggle {
+    border-color: var(--border-color);
+    background: rgba(15, 23, 42, 0.08);
+  }
 }
 .header[data-header-variant="classic"]:not(.sticky):not(.solid) .toggle-track {
   border: none;
@@ -374,6 +517,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+/* On a wide screen the opened menu is a card across the screen: its links start where the logo does, not at the edge of the screen
+   (up to 992px the links are the column of the compact menu below). */
+@media (min-width: 993px) {
+  .header[data-header-variant="minimal"] .nav.active ul {
+    box-sizing: border-box;
+    max-width: var(--container-max-width);
+    margin: 0 auto;
+    padding: 0 2rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -425,18 +578,264 @@
   color: rgba(255,255,255,0.9);
 }
 
-.hero-buttons,
-.hero-btns {
-  display: flex;
+/* ------------------------------------------
+   The buttons of a hero (HeroActions), the same in every layout of it.
+   A grid with as many columns of at least 13rem as the container has room for: side by side where there is room for two
+   (and the gap), stacked where there is not. It is the container that decides, not the screen: a narrow tile on a wide
+   screen stacks them, a phone held sideways does not. The columns share the width and the rows the height, so the two
+   buttons are the same size in either arrangement, and a button is as wide as a column, not as the container.
+------------------------------------------- */
+.hero-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  grid-auto-rows: 1fr;
   gap: 1rem;
-  flex-wrap: wrap;
+  width: 100%;
+  max-width: 35rem; /* a button needs no more than 17rem: where there is more room, the buttons stay as they are */
 }
 
-.hero-buttons .btn,
-.hero-btns .btn {
-  min-width: 320px;
-  max-width: 100%;
-  justify-content: center;
+/* The hero centres its container with flex, and a flex item is never narrower than its content by default: the two columns
+   of the buttons (432px) kept the container, and with it the page, wider than a phone. */
+.hero > .container {
+  min-width: 0;
+}
+
+.hero-buttons .btn {
+  /* The icon and the label are one run of text, centred as such: a label that takes two lines is centred on each, with the icon
+     in front of the first, and not an icon at the edge next to a column of text. The lines are in the middle of the button when it
+     is higher than they are, as the row of a grid with a longer label next to it makes it. */
+  display: block;
+  align-content: center;
+  /* One box for both: the secondary has an outline and the primary had none, and the border was the difference in height. */
+  width: auto;
+  margin: 0;
+  padding: 0.85rem 1.25rem;
+  border: 2px solid transparent;
+  background-origin: border-box;
+  line-height: 1.3;
+  /* A long label wraps (and a word longer than the button breaks) instead of being cut off. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.hero-buttons .btn-secondary {
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
+/* The icon is a character in the line, not a box of its own (the icon font sets it as one): a line is never broken between a glyph and
+   the letter after it, so a label that is wrapped takes its icon along and the icon is not left alone above it. */
+.hero-buttons .btn i {
+  display: inline;
+  margin-right: 0.5rem;
+}
+
+/* ------------------------------------------
+   Hero variants (#35): split, editorial, bento
+   Each one is the dark band of .hero (white text: the transparent header above it relies on that), with a tint of the theme
+   in place of the default's photo, so none of them asks for that external picture. The layout never reorders anything: the
+   DOM order is the reading order. Hero.css.test.js pins the contrast of the text on the band and on the editorial scrim.
+------------------------------------------- */
+.hero.hero-split,
+.hero.hero-editorial,
+.hero.hero-bento {
+  background: #0f172a;
+  background: color-mix(in srgb, #0f172a 75%, var(--primary-color));
+  background-attachment: scroll;
+}
+
+.hero-split .container,
+.hero-editorial .container,
+.hero-bento .container {
+  width: 100%;
+}
+
+/* A long word (German has them) breaks in a narrow column instead of pushing the page wider than the screen. */
+.hero-split .hero-content,
+.hero-editorial .hero-content,
+.hero-bento .container {
+  overflow-wrap: break-word;
+}
+
+/* A heading of three or four lines does not end on a word of its own ("... gern / besucht"): its lines are as long as each other. */
+.hero-split .hero-title,
+.hero-editorial .hero-title,
+.hero-bento .hero-title {
+  text-wrap: balance;
+}
+
+/* The ring of the keyboard focus on the buttons and the arrow of a hero, the default one too. The themed ring (--focus-ring) of the
+   light modes is a dark brand colour, as dark as the band, the scrim and the photo behind it: measured on the five themes, 1.0:1 to
+   2.5:1 (the note on the header above found the same, #30). The hero darkens everything behind it, so a white ring keeps 5.7:1 or
+   more, like its text. */
+.hero :is(.btn, .scroll-down):focus-visible {
+  outline-color: #fff;
+}
+
+/* The two that are as high as their content start below the transparent header. */
+.hero.hero-split,
+.hero.hero-bento {
+  height: auto;
+  padding: var(--hero-top) 0 4rem;
+}
+
+.hero-split__layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 3rem;
+}
+
+/* No picture: the text has the whole width. */
+.hero-split__layout > :only-child,
+.hero-bento__grid > :only-child {
+  grid-column: 1 / -1;
+}
+
+.hero-split__image {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  border-radius: var(--radius-base);
+}
+
+/* The text tile has a little more of the width than the picture: it holds the buttons, and the two of them need 432px side by side. */
+.hero-bento__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+  gap: 1.5rem;
+}
+
+.hero-bento__tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: center; /* the tile is as high as the picture needs: its content in the middle, the space around it even */
+  padding: 2rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--radius-base);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* The last thing in the tile has no space under it: the tile has the padding, and the space is even. */
+.hero-bento__tile > :last-child {
+  margin-bottom: 0;
+}
+
+/* The row is as high as the text needs, and 18rem at least: the picture fills its tile, cropped, whatever the height is. So the
+   tile of the text has no empty space under its buttons, and the tile reserves the room of the picture, so nothing shifts when
+   the picture arrives. */
+.hero-bento__tile--media {
+  position: relative;
+  min-height: 18rem;
+  padding: 0;
+  overflow: hidden;
+}
+
+.hero-bento__image {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The picture is the section's background. The scrim is what keeps the text readable on any picture: with the subtitle's
+   alpha and opacity, 0.6 leaves 4.43:1 on a white one, short of AA. */
+.hero.hero-editorial {
+  height: auto;
+  min-height: 100vh;
+  padding-top: var(--hero-top);
+  align-items: flex-end;
+}
+
+.hero-editorial .container {
+  position: relative;
+  z-index: 2;
+  padding-bottom: 6rem;
+}
+
+.hero-editorial__image {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hero-editorial::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(0, 0, 0, 0.65);
+}
+
+/* Without a picture the band is the background; there is nothing to put a scrim on. */
+.hero-editorial--plain::before {
+  content: none;
+}
+
+.hero-editorial .scroll-down {
+  z-index: 2;
+}
+
+/* Up to 576px every section gets `padding: 3.75rem 0 !important`, a rule for content sections: 60px is less than the header
+   (82px), so the text of the heroes that are as high as their content would start under it. */
+@media (max-width: 576px) {
+  .hero.hero-split,
+  .hero.hero-bento {
+    padding: var(--hero-top) 0 4rem !important;
+  }
+
+  .hero.hero-editorial {
+    padding-top: var(--hero-top) !important;
+  }
+}
+
+/* The default hero is as high as the screen with its content centred. On a phone (held either way) that put the heading a third of
+   the screen below the header, and on a screen too short for the content (320 x 568, a phone on its side) it ran under the header. Here
+   the hero is at least as high as the screen and grows with its content, which starts below the header with a little air: the
+   message is the first thing under the bar, the buttons are in reach, and the arrow has the room at the bottom. */
+@media (max-width: 576px), (max-width: 992px) and (max-height: 600px) {
+  .hero:not(.hero-split):not(.hero-editorial):not(.hero-bento) {
+    height: auto;
+    min-height: 100vh;
+    align-items: flex-start;
+    padding: var(--hero-top) 0 5rem !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .hero-split__layout,
+  .hero-bento__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero-split__layout {
+    gap: 2rem;
+  }
+
+  /* Not the tile of the picture: it has no padding, and this rule comes after the one that says so. */
+  .hero-bento__tile:not(.hero-bento__tile--media) {
+    padding: 1.5rem;
+  }
+
+  /* One tile over the other there is no neighbour to follow: the picture tile has the shape of a picture. */
+  .hero-bento__tile--media {
+    min-height: 0;
+    aspect-ratio: 4 / 3;
+  }
+}
+
+/* On the narrowest phones the padding of the text tile is what the label of a button is short of: 24px on each side left a label like
+   "Kontakt aufnehmen" two lines at 320px, in a font as wide as the fallback one. */
+@media (max-width: 400px) {
+  .hero-bento__tile:not(.hero-bento__tile--media) {
+    padding: 1.25rem;
+  }
 }
 
 .scroll-down {
@@ -1737,6 +2136,68 @@ footer {
    15. RESPONSIVE - TABLET (992px)
 =========================================== */
 @media (max-width: 992px) {
+  /* The navigation is the menu. The inline one needs about 950px (the controls of a 800px-wide tablet ran off the screen, and so did
+     those of a phone held sideways: 844px). */
+  .mobile-menu-btn {
+    display: flex;
+  }
+
+  .nav {
+    display: none;
+  }
+
+  .nav.active {
+    display: block;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--card-bg);
+    box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+    padding: 1rem 0;
+    z-index: 999;
+    /* The menu is no higher than what is left of the screen below the header (100% is the header) and scrolls inside that. The header is
+       fixed, so the page cannot be scrolled to the last items of a menu that is longer: on a phone held sideways (320 to 430px high) the
+       last one hung below the screen, out of reach. */
+    max-height: calc(100vh - 100%);
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* The items take the whole width, so every line between them is as long as the next (the list centred them, and each line was as long
+     as its word: "Home" had a short one and "Leistungen" a long one), and the label is centred in it. The last one has no line under it. */
+  .nav ul {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0 2rem;
+  }
+
+  .nav ul li a {
+    display: block;
+    min-width: 44px;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--border-color);
+    text-align: center;
+  }
+
+  .nav ul li:last-child a {
+    border-bottom: 0;
+  }
+
+  /* With a little less air in the panel and in the rows all six items fit without scrolling from 351px of height up (the rows stay above
+     44px, the target of a touch). After the rules of the rows, which have the same weight. */
+  @media (max-height: 480px) {
+    .nav.active {
+      padding: 0.5rem 0;
+    }
+
+    .nav ul li a {
+      padding: 0.65rem 0;
+    }
+  }
+
   .about-content,
   .contact-content {
     grid-template-columns: 1fr;
@@ -1763,47 +2224,9 @@ footer {
    16. RESPONSIVE - MOBILE (768px)
 =========================================== */
 @media (max-width: 768px) {
-  .mobile-menu-btn {
-    display: flex;
-  }
-
-  .nav {
-    display: none;
-  }
-
-  .nav.active {
-    display: block;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    background: var(--card-bg);
-    box-shadow: 0 10px 20px rgba(0,0,0,0.1);
-    padding: 1rem 0;
-    z-index: 999;
-  }
-
-  .nav ul {
-    flex-direction: column;
-    gap: 0;
-    padding: 0 2rem;
-  }
-
-  .nav ul li a {
-    display: block;
-    min-width: 44px; /* the list centers its items, so a short word ("Blog") was only ~31px wide */
-    padding: 1rem 0;
-    border-bottom: 1px solid var(--border-color);
-  }
-
   .hero p,
   .hero-subtitle {
     font-size: 1rem;
-  }
-
-  .hero-buttons,
-  .hero-btns {
-    flex-direction: column;
   }
 
   .btn {
@@ -1896,12 +2319,6 @@ footer {
 
   .blog-page-subtitle {
     font-size: 0.95rem;
-  }
-
-  /* 320px content area is 288px (320 - 2×16px padding); min-width: 320px overflows it */
-  .hero-buttons .btn,
-  .hero-btns .btn {
-    min-width: 0;
   }
 }
 
