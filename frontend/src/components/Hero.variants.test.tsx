@@ -3,7 +3,7 @@
  * pinned here at the DOM; its colours and its behaviour in every theme are pinned by Hero.css.test.js and hero-variants.spec.ts.
  */
 import React from 'react';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import i18next from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import Hero from './Hero';
@@ -174,6 +174,60 @@ describe('the arrow that scrolls to the next section', () => {
   it.each(['default', 'editorial'] as Variant[])('has a name of its own in %s, for a screen reader (the arrow is only an icon)', (variant) => {
     draw(variant);
     expect(screen.getByRole('link', { name: 'Zum nächsten Abschnitt' })).toHaveAttribute('href', '#about');
+  });
+});
+
+// A2: the arrow is a link like any other. A handler of its own that cancelled the click and scrolled by script moved the view and left the
+// reading position of a screen reader at the arrow (NVDA); the browser's own navigation to a fragment moves both, follows the scroll behaviour
+// of the stylesheet (smooth, or none for reduced motion, base.css) and leaves the address with the fragment of the section that was reached.
+describe.each(['default', 'editorial'] as Variant[])('hero/%s: the arrow is a native link to the next section', (variant) => {
+  const original = Element.prototype.scrollIntoView;
+  let scrollIntoView: jest.Mock;
+  beforeEach(() => {
+    scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = scrollIntoView; // jsdom has none: a script that scrolls the page would call it
+  });
+  afterEach(() => {
+    Element.prototype.scrollIntoView = original;
+  });
+
+  const drawNextTo = (nextAnchor?: string) =>
+    render(
+      <>
+        <Hero variant={variant} content={content as any} nextAnchor={nextAnchor} />
+        <section id="about" />
+        <section id="leistungen" />
+      </>,
+    );
+  const arrow = () => screen.getByRole('link', { name: 'Zum nächsten Abschnitt' });
+
+  it('does not cancel the click: the browser follows the link', () => {
+    drawNextTo();
+    // fireEvent returns false when a handler of the click called preventDefault.
+    expect(fireEvent.click(arrow())).toBe(true);
+  });
+
+  it('does not scroll by script: that is the browser\'s job, once the link is followed', () => {
+    drawNextTo();
+    fireEvent.click(arrow());
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('links to the section that follows it on the page, when the page says which that is', () => {
+    drawNextTo('leistungen');
+    expect(arrow()).toHaveAttribute('href', '#leistungen');
+  });
+
+  it.each([undefined, ''])('links to #about when the page names no section (%j): the arrow of the site it has always been', (nextAnchor) => {
+    drawNextTo(nextAnchor);
+    expect(arrow()).toHaveAttribute('href', '#about');
+  });
+
+  // The anchor is stored, editable data like every other URL on the page: it goes through safeHref, so a value that safeUrl refuses (here a
+  // control character, which a browser drops from a URL) gives an arrow without a target, never a link made of it.
+  it('has no target at all for an anchor that safeUrl refuses', () => {
+    const { container } = drawNextTo(`leistungen${String.fromCharCode(1)}`);
+    expect(container.querySelector('a.scroll-down')).not.toHaveAttribute('href'); // an anchor without href is no link: getByRole would not find it
   });
 });
 
