@@ -13,7 +13,12 @@ jest.mock('./SectionRenderer', () => {
   return {
     SectionRenderer: (props: any) => {
       if (props.content?.explode) throw new Error('boom');
-      return React.createElement('section', { id: props.anchor, 'data-type': props.type, 'data-loading': String(props.loading) });
+      return React.createElement('section', {
+        id: props.anchor,
+        'data-type': props.type,
+        'data-loading': String(props.loading),
+        'data-next-anchor': props.nextAnchor,
+      });
     },
   };
 });
@@ -46,6 +51,47 @@ describe('PageRenderer', () => {
   it('hands the loading state to the sections', () => {
     const { container } = render(<PageRenderer mode="live" loading page={pageOf(section('services'))} />);
     expect(container.querySelector('#services')).toHaveAttribute('data-loading', 'true');
+  });
+
+  // The arrow of a hero links to the section below it: the renderer is the one that knows which that is (the page can hide, move or
+  // switch off any section), and a link to an id that is not on the page goes nowhere.
+  describe('the section that follows', () => {
+    let error: jest.SpyInstance;
+    beforeEach(() => {
+      error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    });
+    afterEach(() => error.mockRestore());
+    const nextOf = (container: HTMLElement) =>
+      Object.fromEntries(Array.from(container.querySelectorAll('section')).map((element) => [element.id, element.getAttribute('data-next-anchor')]));
+
+    it('is handed to each section as the anchor of the next one on the page, and the last has none', () => {
+      const { container } = render(<PageRenderer mode="live" page={pageOf(section('hero'), section('about'), section('services'))} />);
+      expect(nextOf(container)).toEqual({ hero: 'about', about: 'services', services: null });
+    });
+
+    it('is the one that is drawn: a hidden section, one of an unknown type and one that is switched off on the site are not it', () => {
+      mockFlags = { 'feature.portfolio.enabled': false };
+      const { container } = render(
+        <PageRenderer
+          mode="live"
+          page={pageOf(section('hero'), section('about', { visible: false }), section('carousel', { id: 'c1' }), section('portfolio'), section('blog'))}
+        />,
+      );
+      expect(nextOf(container)).toEqual({ hero: 'blog', blog: null });
+    });
+
+    it('is the section of a switched-off feature in the preview, which shows it', () => {
+      mockFlags = { 'feature.portfolio.enabled': false };
+      const { container } = render(<PageRenderer mode="preview" page={pageOf(section('hero'), section('portfolio'), section('blog'))} />);
+      expect(nextOf(container)).toEqual({ hero: 'portfolio', portfolio: 'blog', blog: null });
+    });
+
+    it('is the anchor of the section, not its id or its type', () => {
+      const { container } = render(
+        <PageRenderer mode="live" page={pageOf(section('hero'), section('services', { id: 'a1b2', anchor: 'unsere-leistungen' }))} />,
+      );
+      expect(container.querySelector('#hero')).toHaveAttribute('data-next-anchor', 'unsere-leistungen');
+    });
   });
 
   describe('live', () => {

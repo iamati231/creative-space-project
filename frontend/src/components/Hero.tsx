@@ -1,8 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { FaChevronDown } from 'react-icons/fa';
-import { prefersReducedMotion } from '../utils/aosConfig';
-import { safeMediaSrc } from '../utils/safeUrl';
+import { safeHref, safeMediaSrc } from '../utils/safeUrl';
 import ResponsiveImage from './ResponsiveImage';
 import HeroActions from './HeroActions';
 import type { SectionProps } from '../sections/types';
@@ -17,21 +16,19 @@ import type { SectionProps } from '../sections/types';
  * The reading order is the DOM order in every layout: nothing is moved by CSS. The picture is the element the visitor waits
  * for, so it is eager and has a high fetch priority.
  */
-const Hero: React.FC<SectionProps<'hero'>> = ({ content, variant, anchor = 'hero' }) => {
+const Hero: React.FC<SectionProps<'hero'>> = ({ content, variant, anchor = 'hero', nextAnchor }) => {
   const { title, subtitle, buttons, image, imagePosition } = content;
   const { t } = useTranslation('ui');
-
-  const handleScrollDown = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    e.preventDefault();
-    document.querySelector('#about')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-  };
 
   const heading = <h1 className="hero-title">{title}</h1>;
   const lead = <p className="hero-subtitle">{subtitle}</p>;
   const actions = <HeroActions primary={buttons?.primary} secondary={buttons?.secondary} />;
-  // The arrow is an icon: the label is its name, in the language of the page (the labels that ship with the app, i18nUi.ts).
+  // The arrow is an icon: the label is its name, in the language of the page (the labels that ship with the app, i18nUi.ts). It is a link
+  // like any other, to the section below the hero (the page says which that is; the site's own page always had About there), and nothing
+  // more: the browser follows it, with the scroll behaviour of the stylesheet (smooth, none for reduced motion), moves the address and the
+  // reading position of a screen reader, and the section is the `:target`.
   const scrollDown = (
-    <a href="#about" className="scroll-down" aria-label={t('hero.scrollDown')} onClick={handleScrollDown}>
+    <a href={safeHref(`#${nextAnchor || 'about'}`)} className="scroll-down" aria-label={t('hero.scrollDown')}>
       <FaChevronDown aria-hidden="true" focusable="false" />
     </a>
   );

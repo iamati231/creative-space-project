@@ -46,7 +46,16 @@ export interface HeroSpec {
   texts?: Partial<typeof TEXTS>;
 }
 
-function pageOf(heroes: HeroSpec[]) {
+/**
+ * A section that follows the heroes, for a spec that goes from a hero to the section below it (the arrow of A2): a text section whose
+ * id is its anchor. `sentences` makes it longer: the end of a page cannot be scrolled up to the top of the screen.
+ */
+export interface FollowingSpec {
+  id: string;
+  sentences?: number;
+}
+
+function pageOf(heroes: HeroSpec[], following: FollowingSpec[] = []) {
   return {
     slug: SLUG,
     title: 'Hero',
@@ -57,23 +66,33 @@ function pageOf(heroes: HeroSpec[]) {
     seo: null,
     translations: null,
     publishedAt: '2026-06-15T12:00:00',
-    content: heroes.map(({ variant, id, picture, imagePosition, texts }) => {
-      const t = { ...TEXTS, ...texts };
-      return {
+    content: [
+      ...heroes.map(({ variant, id, picture, imagePosition, texts }) => {
+        const t = { ...TEXTS, ...texts };
+        return {
+          id,
+          type: 'hero',
+          variant,
+          visible: true,
+          anchor: id,
+          content: {
+            title: t.title,
+            subtitle: t.subtitle,
+            buttons: { primary: { label: t.primary, href: '#contact' }, secondary: { label: t.secondary, href: '#portfolio' } },
+            ...(picture ? { image: { src: picture, alt: t.alt } } : {}),
+            ...(imagePosition ? { imagePosition } : {}),
+          },
+        };
+      }),
+      ...following.map(({ id, sentences = 4 }) => ({
         id,
-        type: 'hero',
-        variant,
+        type: 'custom',
+        variant: 'text',
         visible: true,
         anchor: id,
-        content: {
-          title: t.title,
-          subtitle: t.subtitle,
-          buttons: { primary: { label: t.primary, href: '#contact' }, secondary: { label: t.secondary, href: '#portfolio' } },
-          ...(picture ? { image: { src: picture, alt: t.alt } } : {}),
-          ...(imagePosition ? { imagePosition } : {}),
-        },
-      };
-    }),
+        content: { title: id, text: `${TEXTS.subtitle} `.repeat(sentences) },
+      })),
+    ],
   };
 }
 
@@ -99,21 +118,21 @@ export const NO_MOTION = '*, *::before, *::after { transition: none !important; 
 
 /**
  * Opens a page that holds `heroes`, in one theme and one mode, and returns when it is settled. The page has a hero section for each
- * of them (`section#<id>`).
+ * of them (`section#<id>`), and after them the sections of `following`, if there are any.
  */
 export async function openHeroes(
   page: Page,
   baseURL: string,
   heroes: HeroSpec[],
-  { theme = 'classic', mode = 'light' }: { theme?: Theme; mode?: Mode } = {},
+  { theme = 'classic', mode = 'light', following = [] }: { theme?: Theme; mode?: Mode; following?: FollowingSpec[] } = {},
 ): Promise<void> {
   await makeDeterministic(page, baseURL);
   await standInForIcons(page);
   const problems = await pinTheme(page, theme, mode);
   await page.route((url) => url.pathname in SVG, (route) => route.fulfill({ contentType: 'image/svg+xml', body: SVG[new URL(route.request().url()).pathname] }));
-  await page.route((url) => url.pathname === `/api/pages/${SLUG}`, (route) => route.fulfill({ json: { success: true, message: 'OK', data: pageOf(heroes) } }));
+  await page.route((url) => url.pathname === `/api/pages/${SLUG}`, (route) => route.fulfill({ json: { success: true, message: 'OK', data: pageOf(heroes, following) } }));
 
-  await openSettled(page, `/?mirror=${SLUG}`, heroes.map((hero) => hero.id));
+  await openSettled(page, `/?mirror=${SLUG}`, [...heroes, ...following].map((section) => section.id));
   await waitForTheme(page, theme, mode);
   await page.addStyleTag({ content: NO_MOTION });
   expect(problems, 'the real branding and settings answers, before the theme was put on them').toEqual([]);
