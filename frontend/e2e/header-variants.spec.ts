@@ -355,8 +355,8 @@ async function waitForStyleToSettle(locator: Locator, property: 'color' | 'backg
       };
       const onEnd = (e: TransitionEvent) => {
         // transitionend bubbles: a descendant with its own same-named transition (e.g.
-        // .toggle-track's `transition: background …`, which also fires a bubbled
-        // "background-color" event) must not satisfy this element's own settle-wait.
+        // .lang-toggle's and .dark-mode-toggle's `transition: background-color …`, which also
+        // fire a bubbled "background-color" event) must not satisfy this element's own settle-wait.
         if (e.target === el && e.propertyName === cssProp) finish();
       };
       el.addEventListener('transitionend', onEnd);
