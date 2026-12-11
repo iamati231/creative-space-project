@@ -40,11 +40,22 @@ export function PageRenderer({ page, mode, loading = false }: PageRendererProps)
     if (section.type !== 'hero') parity.set(section.id, place++ % 2 === 0 ? 'even' : 'odd');
   });
 
-  const rendered = sections.map((section) => {
+  // What is drawn: on the site a section whose feature flag is off is not (it keeps its place in the alternation above, but it is not there
+  // to link to: the arrow of a hero names the section after it).
+  const drawn = sections.filter((section) => {
     const feature = definitionOf(section.type)!.feature;
-    if (mode === 'live' && feature && !getFeatureEnabled(feature, true)) return null;
+    return !(mode === 'live' && feature && !getFeatureEnabled(feature, true));
+  });
 
-    const props = { type: section.type, variant: section.variant, anchor: section.anchor, content: section.content, loading } as SectionRendererProps;
+  const rendered = drawn.map((section, index) => {
+    const props = {
+      type: section.type,
+      variant: section.variant,
+      anchor: section.anchor,
+      nextAnchor: drawn[index + 1]?.anchor,
+      content: section.content,
+      loading,
+    } as SectionRendererProps;
     const element = (
       <SectionBoundary label={`section "${section.id}" (${section.type})`} resetKey={section.content}>
         <SectionRenderer {...props} />
