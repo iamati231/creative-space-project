@@ -545,6 +545,7 @@ exports[`contact/default empty 1`] = `
                   <span
                     class="dropzone-hint"
                     id="contact-upload-hint"
+                    lang="en"
                   >
                     Allowed: pdf, doc, docx, png, jpg, jpeg, zip • max. 10MB • up to 5 files
                   </span>
@@ -768,6 +769,7 @@ exports[`contact/default filled 1`] = `
                   <span
                     class="dropzone-hint"
                     id="contact-upload-hint"
+                    lang="de"
                   >
                     Bis zu 5 Dateien
                   </span>
@@ -951,6 +953,7 @@ exports[`hero/bento empty 1`] = `
           <p
             class="hero-subtitle"
           />
+          <div />
         </div>
       </div>
     </div>
@@ -983,29 +986,31 @@ exports[`hero/bento filled 1`] = `
           >
             Wir bauen Webseiten
           </p>
-          <div
-            class="hero-buttons"
-          >
-            <a
-              class="btn btn-primary"
-              href="#contact"
+          <div>
+            <div
+              class="hero-buttons"
             >
-              <i
-                aria-hidden="true"
-                class="fas fa-paper-plane"
-              />
-              Kontakt
-            </a>
-            <a
-              class="btn btn-secondary"
-              href="#portfolio"
-            >
-              <i
-                aria-hidden="true"
-                class="fas fa-eye"
-              />
-              Arbeiten
-            </a>
+              <a
+                class="btn btn-primary"
+                href="#contact"
+              >
+                <i
+                  aria-hidden="true"
+                  class="fas fa-paper-plane"
+                />
+                Kontakt
+              </a>
+              <a
+                class="btn btn-secondary"
+                href="#portfolio"
+              >
+                <i
+                  aria-hidden="true"
+                  class="fas fa-eye"
+                />
+                Arbeiten
+              </a>
+            </div>
           </div>
         </div>
         <div
@@ -1044,6 +1049,7 @@ exports[`hero/default empty 1`] = `
         <p
           class="hero-subtitle"
         />
+        <div />
       </div>
     </div>
     <a
@@ -1094,29 +1100,31 @@ exports[`hero/default filled 1`] = `
         >
           Wir bauen Webseiten
         </p>
-        <div
-          class="hero-buttons"
-        >
-          <a
-            class="btn btn-primary"
-            href="#contact"
+        <div>
+          <div
+            class="hero-buttons"
           >
-            <i
-              aria-hidden="true"
-              class="fas fa-paper-plane"
-            />
-            Kontakt
-          </a>
-          <a
-            class="btn btn-secondary"
-            href="#portfolio"
-          >
-            <i
-              aria-hidden="true"
-              class="fas fa-eye"
-            />
-            Arbeiten
-          </a>
+            <a
+              class="btn btn-primary"
+              href="#contact"
+            >
+              <i
+                aria-hidden="true"
+                class="fas fa-paper-plane"
+              />
+              Kontakt
+            </a>
+            <a
+              class="btn btn-secondary"
+              href="#portfolio"
+            >
+              <i
+                aria-hidden="true"
+                class="fas fa-eye"
+              />
+              Arbeiten
+            </a>
+          </div>
         </div>
       </div>
     </div>
@@ -1163,6 +1171,7 @@ exports[`hero/editorial empty 1`] = `
         <p
           class="hero-subtitle"
         />
+        <div />
       </div>
     </div>
     <a
@@ -1212,29 +1221,31 @@ exports[`hero/editorial filled 1`] = `
         >
           Wir bauen Webseiten
         </p>
-        <div
-          class="hero-buttons"
-        >
-          <a
-            class="btn btn-primary"
-            href="#contact"
+        <div>
+          <div
+            class="hero-buttons"
           >
-            <i
-              aria-hidden="true"
-              class="fas fa-paper-plane"
-            />
-            Kontakt
-          </a>
-          <a
-            class="btn btn-secondary"
-            href="#portfolio"
-          >
-            <i
-              aria-hidden="true"
-              class="fas fa-eye"
-            />
-            Arbeiten
-          </a>
+            <a
+              class="btn btn-primary"
+              href="#contact"
+            >
+              <i
+                aria-hidden="true"
+                class="fas fa-paper-plane"
+              />
+              Kontakt
+            </a>
+            <a
+              class="btn btn-secondary"
+              href="#portfolio"
+            >
+              <i
+                aria-hidden="true"
+                class="fas fa-eye"
+              />
+              Arbeiten
+            </a>
+          </div>
         </div>
       </div>
     </div>
@@ -1291,6 +1302,7 @@ exports[`hero/split empty 1`] = `
           <p
             class="hero-subtitle"
           />
+          <div />
         </div>
       </div>
     </div>
@@ -1330,29 +1342,31 @@ exports[`hero/split filled 1`] = `
           >
             Wir bauen Webseiten
           </p>
-          <div
-            class="hero-buttons"
-          >
-            <a
-              class="btn btn-primary"
-              href="#contact"
+          <div>
+            <div
+              class="hero-buttons"
             >
-              <i
-                aria-hidden="true"
-                class="fas fa-paper-plane"
-              />
-              Kontakt
-            </a>
-            <a
-              class="btn btn-secondary"
-              href="#portfolio"
-            >
-              <i
-                aria-hidden="true"
-                class="fas fa-eye"
-              />
-              Arbeiten
-            </a>
+              <a
+                class="btn btn-primary"
+                href="#contact"
+              >
+                <i
+                  aria-hidden="true"
+                  class="fas fa-paper-plane"
+                />
+                Kontakt
+              </a>
+              <a
+                class="btn btn-secondary"
+                href="#portfolio"
+              >
+                <i
+                  aria-hidden="true"
+                  class="fas fa-eye"
+                />
+                Arbeiten
+              </a>
+            </div>
           </div>
         </div>
       </div>

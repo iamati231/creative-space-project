@@ -45,9 +45,11 @@ const FOCUSABLE = 'a[href]:not([tabindex="-1"]), button:not([disabled]):not([tab
 
 const Header: React.FC = () => {
   const content = useContent() as any;
+  const { langOf = () => 'de' } = content;
   const { getLogo, colorMode, setColorMode } = useTheme() as any;
   const { t, i18n } = useTranslation('ui');
   const { getUiSetting, getFeatureEnabled } = useSettings() as any;
+  const uiLang = (i18n.resolvedLanguage || i18n.language || 'de').split('-')[0];
   const location = useLocation();
   const navigate = useNavigate();
   const { brand, navLinks = [] } = content.header || {};
@@ -209,20 +211,27 @@ const Header: React.FC = () => {
           onKeyDown={handleNavKeyDown}
         >
           <ul>
-            {visibleNavLinks.map((link: any, i: number) => (
-              <li key={i}>
-                <a
-                  href={safeHref(link.href)}
-                  onClick={(e) => {
-                    if (!isHashLink(link.href)) return; // https:, mailto:, /seite ...: the browser follows the link itself
-                    e.preventDefault();
-                    scrollTo(link.href);
-                  }}
-                >
-                  {link.label}
-                </a>
-              </li>
-            ))}
+            {(() => {
+              // Determine if the nav region is mixed (some links in a different language than the page root).
+              // Use the original index in navLinks (not the filtered index) so the langOf path matches the flat key.
+              const navLangs = visibleNavLinks.map((link: any) => langOf(`content.header.navLinks.${navLinks.indexOf(link)}.label`));
+              const navMixed = navLangs.some((l: string) => l !== uiLang);
+              return visibleNavLinks.map((link: any, i: number) => (
+                <li key={i}>
+                  <a
+                    href={safeHref(link.href)}
+                    lang={navMixed ? navLangs[i] : undefined}
+                    onClick={(e) => {
+                      if (!isHashLink(link.href)) return; // https:, mailto:, /seite ...: the browser follows the link itself
+                      e.preventDefault();
+                      scrollTo(link.href);
+                    }}
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ));
+            })()}
           </ul>
         </nav>
 
