@@ -27,11 +27,16 @@ const Footer: React.FC = () => {
 
   const socialLinks = (
     <div className="social-links">
-      {socials.map((s: any, i: number) => (
-        <a key={i} href={safeHref(s.href)} className="social-link" aria-label={socialLabel(s)}>
-          <i className={s.icon} aria-hidden="true"></i>
-        </a>
-      ))}
+      {socials.map((s: any, i: number) => {
+        const { label, kind } = socialLabel(s);
+        // brand names are language-neutral (no lang); "Social Media" is English
+        const linkLang = kind === 'generic' ? 'en' : undefined;
+        return (
+          <a key={i} href={safeHref(s.href)} className="social-link" aria-label={label} lang={linkLang}>
+            <i className={s.icon} aria-hidden="true"></i>
+          </a>
+        );
+      })}
     </div>
   );
 
@@ -46,7 +51,7 @@ const Footer: React.FC = () => {
             </div>
 
             <nav className="footer-col footer-col-nav" aria-label="Footer-Navigation">
-              <h4>Navigation</h4>
+              <h4 lang="de">Navigation</h4>
               {visibleNavLinks.map((link: any, i: number) => (
                 <a key={i} href={safeHref(link.href)} onClick={(e) => scrollTo(e, link.href)}>
                   {link.label}
@@ -55,7 +60,7 @@ const Footer: React.FC = () => {
             </nav>
 
             <div className="footer-col footer-col-social">
-              <h4>Social Media</h4>
+              <h4 lang="en">Social Media</h4>
               {socialLinks}
             </div>
           </div>

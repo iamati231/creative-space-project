@@ -4,6 +4,7 @@ import { FaChevronDown } from 'react-icons/fa';
 import { safeHref, safeMediaSrc } from '../utils/safeUrl';
 import ResponsiveImage from './ResponsiveImage';
 import HeroActions from './HeroActions';
+import { useContent } from '../context/ContentContext';
 import type { SectionProps } from '../sections/types';
 
 /**
@@ -18,17 +19,32 @@ import type { SectionProps } from '../sections/types';
  */
 const Hero: React.FC<SectionProps<'hero'>> = ({ content, variant, anchor = 'hero', nextAnchor }) => {
   const { title, subtitle, buttons, image, imagePosition } = content;
-  const { t } = useTranslation('ui');
+  const { t, i18n } = useTranslation('ui');
+  const { langOf = () => 'de' } = useContent() as any;
+  const uiLang = (i18n.resolvedLanguage || i18n.language || 'de').split('-')[0];
 
-  const heading = <h1 className="hero-title">{title}</h1>;
-  const lead = <p className="hero-subtitle">{subtitle}</p>;
-  const actions = <HeroActions primary={buttons?.primary} secondary={buttons?.secondary} />;
+  // Provenance of each visible text. 'de' = German fallback, uiLang = was actually translated.
+  const titleLang = langOf('content.hero.title');
+  const subtitleLang = langOf('content.hero.subtitle');
+  const btnLang = langOf('content.hero.buttons.primary.label');
+  const scrollLang = uiLang; // scroll arrow label is from the UI bundle
+
+  // If any text has a different language from the page root, every text needs an explicit mark.
+  const isMixed = [titleLang, subtitleLang, btnLang, scrollLang].some((l) => l !== uiLang);
+
+  const heading = <h1 className="hero-title" lang={isMixed ? titleLang : undefined}>{title}</h1>;
+  const lead = <p className="hero-subtitle" lang={isMixed ? subtitleLang : undefined}>{subtitle}</p>;
+  const actions = (
+    <div lang={isMixed ? btnLang : undefined}>
+      <HeroActions primary={buttons?.primary} secondary={buttons?.secondary} />
+    </div>
+  );
   // The arrow is an icon: the label is its name, in the language of the page (the labels that ship with the app, i18nUi.ts). It is a link
   // like any other, to the section below the hero (the page says which that is; the site's own page always had About there), and nothing
   // more: the browser follows it, with the scroll behaviour of the stylesheet (smooth, none for reduced motion), moves the address and the
   // reading position of a screen reader, and the section is the `:target`.
   const scrollDown = (
-    <a href={safeHref(`#${nextAnchor || 'about'}`)} className="scroll-down" aria-label={t('hero.scrollDown')}>
+    <a href={safeHref(`#${nextAnchor || 'about'}`)} className="scroll-down" aria-label={t('hero.scrollDown')} lang={isMixed ? scrollLang : undefined}>
       <FaChevronDown aria-hidden="true" focusable="false" />
     </a>
   );

@@ -1,7 +1,7 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../services/api';
-import { applyNestedJsonTranslations } from '../utils/translationUtils';
+import { applyNestedJsonTranslationsTracked } from '../utils/translationUtils';
 
 function parse(flat, key, fallback) {
   const val = flat[key];
@@ -92,6 +92,14 @@ export function ContentProvider({ children }) {
   const [isLoading, setIsLoading] = useState(true);
   const { i18n } = useTranslation();
   const currentLang = (i18n.resolvedLanguage || i18n.language || 'de').split('-')[0];
+  // Flat set of translation keys that were applied in the last load (e.g. 'content.hero.title',
+  // 'content.header.navLinks.0.label'). Empty when viewing in German (the base language).
+  const translatedPaths = useRef(new Set());
+
+  // Set document language on every UI language change.
+  useEffect(() => {
+    document.documentElement.lang = currentLang;
+  }, [currentLang]);
 
   useEffect(() => {
     let mounted = true;
@@ -106,6 +114,7 @@ export function ContentProvider({ children }) {
         }
 
         const baseData = { ...baseResponse.data };
+        const applied = new Set();
 
         if (currentLang !== 'de') {
           try {
@@ -116,12 +125,14 @@ export function ContentProvider({ children }) {
               const direct = translations[key];
               if (typeof direct === 'string') {
                 baseData[key] = direct;
+                applied.add(key);
                 return;
               }
 
-              const patchedJson = applyNestedJsonTranslations(baseData[key], key, translations);
-              if (patchedJson !== null) {
-                baseData[key] = patchedJson;
+              const { json, translatedPaths: nested } = applyNestedJsonTranslationsTracked(baseData[key], key, translations);
+              if (json !== null) {
+                baseData[key] = json;
+                nested.forEach((p) => applied.add(p));
               }
             });
           } catch (translationError) {
@@ -130,6 +141,7 @@ export function ContentProvider({ children }) {
         }
 
         if (mounted) {
+          translatedPaths.current = applied;
           setContent(buildContent(baseData));
           setLoadError(false);
         }
@@ -148,8 +160,21 @@ export function ContentProvider({ children }) {
     };
   }, [currentLang]);
 
+  // Returns the language of a content path (e.g. 'content.hero.title', 'content.header.navLinks.0.label').
+  // 'de' for German fallback, currentLang for a path that received a translation, '' for unknown.
+  const langOf = useCallback((path) => {
+    const paths = translatedPaths.current;
+    if (paths.has(path)) return currentLang;
+    // A whole flat key was directly replaced (e.g. 'content.hero.buttons') — all its leaves inherit.
+    const parts = path.split('.');
+    for (let i = parts.length - 1; i >= 1; i--) {
+      if (paths.has(parts.slice(0, i).join('.'))) return currentLang;
+    }
+    return 'de';
+  }, [currentLang]);
+
   return (
-    <ContentContext.Provider value={{ ...content, loadError, isLoading }}>
+    <ContentContext.Provider value={{ ...content, loadError, isLoading, langOf }}>
       {isLoading && (
         <p
           role="status"

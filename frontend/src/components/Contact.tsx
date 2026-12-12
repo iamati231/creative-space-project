@@ -28,7 +28,8 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, anchor = 'contact
   const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '' });
   const [files, setFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
-  const [status, setStatus] = useState({ loading: false, success: false, error: '' });
+  // errorLang: 'de' for German errors, '' for unknown-language (server-localised 429), undefined = no error
+  const [status, setStatus] = useState<{ loading: boolean; success: boolean; error: string; errorLang?: string }>({ loading: false, success: false, error: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -102,7 +103,7 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, anchor = 'contact
     e.preventDefault();
 
     if (!validateForm()) {
-      setStatus({ loading: false, success: false, error: 'Bitte korrigieren Sie die markierten Felder.' });
+      setStatus({ loading: false, success: false, error: 'Bitte korrigieren Sie die markierten Felder.', errorLang: 'de' });
       return;
     }
 
@@ -122,7 +123,8 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, anchor = 'contact
       setFiles([]);
       setTimeout(() => setStatus({ loading: false, success: false, error: '' }), 4000);
     } catch (error: any) {
-      setStatus({ loading: false, success: false, error: error.message });
+      // errorLang attached by api.js ('de' for German messages, '' for server-localised, undefined for network errors)
+      setStatus({ loading: false, success: false, error: error.message, errorLang: error.errorLang ?? '' });
     }
   };
 
@@ -146,16 +148,22 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, anchor = 'contact
             </div>
 
             <div className="social-links">
-              {socials.map((s: any, i: number) => (
-                <a key={i} href={safeHref(s.href)} className="social-link" aria-label={socialLabel(s)}><i className={s.icon} aria-hidden="true"></i></a>
-              ))}
+              {socials.map((s: any, i: number) => {
+                const { label, kind } = socialLabel(s);
+                const linkLang = kind === 'generic' ? 'en' : undefined;
+                return (
+                  <a key={i} href={safeHref(s.href)} className="social-link" aria-label={label} lang={linkLang}>
+                    <i className={s.icon} aria-hidden="true"></i>
+                  </a>
+                );
+              })}
             </div>
           </div>
 
           <div data-aos="fade-left" data-aos-delay="200">
             <form onSubmit={handleSubmit} className="contact-form" noValidate>
               {status.success && <div className="alert alert-success">{form.successMsg}</div>}
-              {status.error && <div className="alert alert-error">❌ {status.error}</div>}
+              {status.error && <div className="alert alert-error" lang={status.errorLang}>❌ {status.error}</div>}
 
               <div className="form-group">
                 <label htmlFor="contact-name">{form.namePlaceholder}</label>
@@ -222,7 +230,7 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, anchor = 'contact
                     <div className="dropzone-content">
                       <i className={`fas ${isDragging ? 'fa-cloud-download-alt' : 'fa-cloud-upload-alt'} dropzone-icon`}></i>
                       <p className="dropzone-text" id="contact-upload-text">{uploadBlocked ? `Maximal ${maxFiles} Dateien erreicht` : (isDragging ? form.dropzoneDragging : form.dropzoneText)}</p>
-                      <span className="dropzone-hint" id="contact-upload-hint">{uploadHint}</span>
+                      <span className="dropzone-hint" id="contact-upload-hint" lang={uploadHint.lang}>{uploadHint.text}</span>
                     </div>
                   </div>
 
@@ -277,14 +285,16 @@ const getFileIcon = (filename: string) => {
   return Object.prototype.hasOwnProperty.call(icons, ext) ? icons[ext] : 'fas fa-file';
 };
 
-function buildUploadHint(template: string, allowedTypes: string[], maxFileSizeMb: number, maxFiles: number) {
+function buildUploadHint(template: string, allowedTypes: string[], maxFileSizeMb: number, maxFiles: number): { text: string; lang: string } {
   const fallback = `Allowed: ${allowedTypes.join(', ')} • max. ${maxFileSizeMb}MB • up to ${maxFiles} files`;
-  if (!template || typeof template !== 'string') return fallback;
+  if (!template || typeof template !== 'string') return { text: fallback, lang: 'en' };
 
-  return template
+  const text = template
     .replace(/{{\s*types\s*}}/gi, allowedTypes.join(', '))
     .replace(/{{\s*maxSizeMb\s*}}/gi, String(maxFileSizeMb))
     .replace(/{{\s*maxFiles\s*}}/gi, String(maxFiles));
+  // Template from content = German fallback by default; provenance is handled at the caller level if needed.
+  return { text, lang: 'de' };
 }
 
 export default Contact;

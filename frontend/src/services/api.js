@@ -45,9 +45,16 @@ const api = {
 
     if (!response.ok) {
       if (response.status === 429) {
-        throw new Error(rateLimitMessage(response, await response.json().catch(() => null)));
+        const body = await response.json().catch(() => null);
+        const err = new Error(rateLimitMessage(response, body));
+        // Server resolves the message from Accept-Language (de/en/tr) → language unknown.
+        // No body.message → German frontend fallback → lang is 'de'.
+        err.errorLang = body?.message ? '' : 'de';
+        throw err;
       }
-      throw new Error('Server-Fehler: ' + response.status);
+      const err = new Error('Server-Fehler: ' + response.status);
+      err.errorLang = 'de';
+      throw err;
     }
 
     return response.json();
