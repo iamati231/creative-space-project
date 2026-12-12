@@ -20,8 +20,8 @@ test.use({ locale: 'de-DE', deviceScaleFactor: 1 });
 const PHONES: Array<[number, number]> = [[320, 568], [360, 740], [375, 667], [390, 844], [412, 915], [430, 932]];
 const SIDEWAYS: Array<[number, number]> = [[667, 375], [844, 390], [932, 430]];
 const TABLETS: Array<[number, number]> = [[768, 1024], [820, 1180], [992, 800]];
-// The widths the brief names, for the theme matrix.
-const MANDATORY = [320, 375, 390, 430];
+// The widths the brief names, for the theme matrix, and two above the breakpoint (the first one that has the inline navigation, and a laptop).
+const MANDATORY = [320, 375, 390, 430, COMPACT_UP_TO + 1, 1280];
 
 async function resize(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height });
@@ -100,65 +100,68 @@ test.describe('header utility group (#35)', () => {
     }
   }
 
-  test('over the brightest photo there is, the icon and the language stay readable on the pill', async ({ page, baseURL }) => {
-    // The hero paints rgba(0,0,0,.6) over its photo, so the brightest backdrop of the white header text is #666, and the pill adds its tint to
-    // that. The photo is not reached here (stablePage): the hero's gradient lies on the light page, which is that brightest backdrop.
-    await hero(page, baseURL!, 'default');
-    await resize(page, 390, 844);
-    const box = await page.locator('.header-utility').boundingBox();
-    if (!box) throw new Error('no pill');
-    // A pixel of the pill at its right end, away from the icon and the hairline.
-    const probe = { x: Math.floor(box.x + box.width - 6), y: Math.floor(box.y + box.height / 2), width: 1, height: 1 };
-    const png = (await page.screenshot({ clip: probe, animations: 'disabled' })).toString('base64');
-    const pill = await page.evaluate(async (b64) => {
-      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/png' }));
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 1;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
-      ctx.drawImage(bitmap, 0, 0);
-      return Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3));
-    }, png);
-    const channel = (v: number) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
-    const lum = ([r, g, b]: number[]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-    const ratio = (lum([255, 255, 255]) + 0.05) / (lum(pill) + 0.05);
-    expect(ratio, `white on the pill (${pill.join(',')}) is ${ratio.toFixed(2)}:1, normal text needs 4.5:1`).toBeGreaterThanOrEqual(4.5);
-  });
+  for (const width of [390, 1280]) {
+    test(`over the brightest photo there is, the icon and the language stay readable on the pill, at ${width}px`, async ({ page, baseURL }) => {
+      // The hero paints rgba(0,0,0,.6) over its photo, so the brightest backdrop of the white header text is #666, and the pill adds its tint to
+      // that. The photo is not reached here (stablePage): the hero's gradient lies on the light page, which is that brightest backdrop.
+      await hero(page, baseURL!, 'default');
+      await resize(page, width, width < 700 ? 844 : 800);
+      const box = await page.locator('.header-utility').boundingBox();
+      if (!box) throw new Error('no pill');
+      // A pixel of the pill at its right end, away from the icon and the hairline.
+      const probe = { x: Math.floor(box.x + box.width - 6), y: Math.floor(box.y + box.height / 2), width: 1, height: 1 };
+      const png = (await page.screenshot({ clip: probe, animations: 'disabled' })).toString('base64');
+      const pill = await page.evaluate(async (b64) => {
+        const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D;
+        ctx.drawImage(bitmap, 0, 0);
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3));
+      }, png);
+      const channel = (v: number) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+      const lum = ([r, g, b]: number[]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+      const ratio = (lum([255, 255, 255]) + 0.05) / (lum(pill) + 0.05);
+      expect(ratio, `white on the pill (${pill.join(',')}) is ${ratio.toFixed(2)}:1, normal text needs 4.5:1`).toBeGreaterThanOrEqual(4.5);
+    });
+  }
 
-  test('the colour mode button shows the mode that is set, and a tap moves on to the next of the three', async ({ page, baseURL }) => {
-    await hero(page, baseURL!, 'default', { theme: 'classic', mode: 'light' });
-    await resize(page, 390, 844);
-    const button = page.locator('.dark-mode-toggle');
-    const icon = page.locator('.toggle-icon');
-    const titles: string[] = [];
-    const icons: string[] = [];
-    for (let tap = 0; tap < 3; tap++) {
-      titles.push((await button.getAttribute('title')) ?? '');
-      icons.push(await icon.innerHTML());
-      await button.click();
+  for (const width of [390, 1280]) {
+    test(`the colour mode button shows the mode that is set, and a tap moves on to the next of the three, at ${width}px`, async ({ page, baseURL }) => {
+      await hero(page, baseURL!, 'default', { theme: 'classic', mode: 'light' });
+      await resize(page, width, width < 700 ? 844 : 800);
+      const button = page.locator('.dark-mode-toggle');
+      const icon = page.locator('.toggle-icon');
+      const names: string[] = [];
+      const icons: string[] = [];
+      for (let tap = 0; tap < 3; tap++) {
+        names.push((await button.getAttribute('aria-label')) ?? '');
+        icons.push(await icon.innerHTML());
+        // The name is the aria-label alone: a title that repeats it makes NVDA say the new name twice each time it changes.
+        expect(await button.getAttribute('title')).toBeNull();
+        await button.click();
+      }
+      expect(new Set(icons).size, 'a drawing of its own for each of the three modes').toBe(3);
+      expect(new Set(names).size, 'a name of its own for each of the three modes').toBe(3);
+      expect(names.every((name) => name.length > 0), 'every mode has a name').toBe(true);
+      expect(await icon.innerHTML(), 'three taps are the way round: back to the first').toBe(icons[0]);
+      expect(await button.getAttribute('aria-label')).toBe(names[0]);
+    });
+  }
+
+  test('the pill is the same on both sides of the breakpoint: only the navigation changes, and there is no switch with a track at any width', async ({ page, baseURL }) => {
+    await hero(page, baseURL!, 'default');
+    for (const [width, compact] of [[320, true], [COMPACT_UP_TO, true], [COMPACT_UP_TO + 1, false], [1280, false], [1920, false]] as const) {
+      await resize(page, width, 800);
+      const shown = await page.evaluate(() => ({
+        switchParts: document.querySelectorAll('.toggle-track, .toggle-thumb').length,
+        icon: getComputedStyle(document.querySelector('.toggle-icon')!).display,
+        group: getComputedStyle(document.querySelector('.header-utility')!).display,
+        menu: getComputedStyle(document.querySelector('.mobile-menu-btn')!).display,
+        pillOutline: getComputedStyle(document.querySelector('.header-utility')!, '::before').borderTopWidth,
+        langBorder: getComputedStyle(document.querySelector('.lang-toggle')!).borderTopWidth,
+      }));
+      expect(shown, `@${width}px`).toEqual({ switchParts: 0, icon: 'block', group: 'flex', menu: compact ? 'flex' : 'none', pillOutline: '1px', langBorder: '0px' });
     }
-    expect(new Set(icons).size, 'a drawing of its own for each of the three modes').toBe(3);
-    expect(new Set(titles).size, 'a title of its own for each of the three modes').toBe(3);
-    expect(await icon.innerHTML(), 'three taps are the way round: back to the first').toBe(icons[0]);
-    expect(await button.getAttribute('title')).toBe(titles[0]);
-  });
-
-  test('the wide header keeps its switch, and the two are not one pill there', async ({ page, baseURL }) => {
-    await hero(page, baseURL!, 'default');
-    await resize(page, COMPACT_UP_TO + 1, 800);
-    const wide = await page.evaluate(() => ({
-      track: getComputedStyle(document.querySelector('.toggle-track')!).display,
-      icon: getComputedStyle(document.querySelector('.toggle-icon')!).display,
-      group: getComputedStyle(document.querySelector('.header-utility')!).display,
-      menu: getComputedStyle(document.querySelector('.mobile-menu-btn')!).display,
-    }));
-    expect(wide).toEqual({ track: 'flex', icon: 'none', group: 'contents', menu: 'none' });
-    await resize(page, COMPACT_UP_TO, 800);
-    const compact = await page.evaluate(() => ({
-      track: getComputedStyle(document.querySelector('.toggle-track')!).display,
-      icon: getComputedStyle(document.querySelector('.toggle-icon')!).display,
-      group: getComputedStyle(document.querySelector('.header-utility')!).display,
-      menu: getComputedStyle(document.querySelector('.mobile-menu-btn')!).display,
-    }));
-    expect(compact).toEqual({ track: 'none', icon: 'block', group: 'flex', menu: 'flex' });
   });
 });

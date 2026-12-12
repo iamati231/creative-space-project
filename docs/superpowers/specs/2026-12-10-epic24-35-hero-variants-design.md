@@ -61,6 +61,10 @@ The computed styles of 16 admin pages and 6 public states were dumped before and
 
 ## 6. The header and the top of the hero on a phone
 
+> **Since the change that put the pill on every width** (after #35): the group described below is the same above 992 px. The slider (track and thumb) and the
+> standalone language pill are gone, `.header-utility` is a flex group at every width, and the two buttons have names of their own (`header.language`,
+> `header.colorMode.*` in `i18nUi.ts`). What this section says about the wide screen (`display: contents`, "the slider, which stays") is the state of #35.
+
 **Before (measured on the unfixed tree, Linux, DejaVu).** The header was 82 px at every width. At 390 x 844 the language pill (78 x 44), the colour slider (52 px) and the menu button (44 px) were three separate elements, and the heading of the default hero started 167 px (a screen of 844) below the header; on a landscape phone (844 x 390, 667 x 375) it was under the header (−19 px, −9 px). Between 769 and 921 px, where tablets in portrait and a phone on its side are, the inline navigation did not fit, the container overflowed by 78 to 122 px and the colour slider ran 25 to 153 px off the screen.
 
 **Now, up to 992 px (compact).**
@@ -131,7 +135,7 @@ The computed styles of 16 admin pages and 6 public states were dumped before and
 
 The baselines are Linux baselines (the CI's rendering); they are generated with the pinned Playwright image and DejaVu fonts, never on Windows, and only the ones whose image changed: no blanket regeneration, no change of any pixel tolerance. The Windows baselines (`-win32`) are not touched: the CI is Linux, and the Windows ones of the header already differ on `dev` (they are not regenerated, by agreement). Before and after of every change are in the description of the PR.
 
-The header on a wide screen is pixel-identical to before (`.header-utility` is `display: contents` and `--header-pad` is `--spacing-header` there): all 30 desktop images of `header-variants` pass unchanged. What changes is every image that holds the header or the top of a hero at 992 px and below, the buttons of a hero at every width, and the places where an admin rule no longer leaks.
+The header on a wide screen is pixel-identical to before (`.header-utility` is `display: contents` and `--header-pad` is `--spacing-header` there): all 30 desktop images of `header-variants` pass unchanged. *(Since the change that put the pill on every width this is no longer so: the 30 desktop images of `header-variants` show the pill, the navigation sits 17 px further right at 1280 px, and they were regenerated on purpose, with the control that the unchanged build still matches the committed images.)* What changes is every image that holds the header or the top of a hero at 992 px and below, the buttons of a hero at every width, and the places where an admin rule no longer leaks.
 
 Run on the finished tree, without updating anything, the five specs that hold pixel baselines fail in exactly these 72 tests, each judged on its own pixels:
 

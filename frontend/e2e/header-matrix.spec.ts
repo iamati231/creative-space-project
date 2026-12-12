@@ -49,20 +49,24 @@ test.describe('header matrix (#35)', () => {
     }
   }
 
-  test('the breakpoint: up to 992px the navigation is the menu and the controls are one pill, from 993px the navigation is inline, in every variant', async ({ page, baseURL }) => {
+  test('the breakpoint: up to 992px the navigation is the menu, from 993px it is inline, in every variant; the controls are one pill on both sides of it', async ({ page, baseURL }) => {
     const violations: string[] = [];
     for (const variant of HEADER_VARIANTS) {
       await openHeader(page, baseURL!, { variant, labels: 'tr' }); // the longest of the three languages' labels that the navigation is likely to have
-      for (const [width, compact] of [[COMPACT_UP_TO - 1, true], [COMPACT_UP_TO, true], [COMPACT_UP_TO + 1, false]] as const) {
+      for (const [width, compact] of [[COMPACT_UP_TO - 1, true], [COMPACT_UP_TO, true], [COMPACT_UP_TO + 1, false], [1280, false], [1920, false]] as const) {
         await resize(page, width, 800);
         const shown = await page.evaluate(() => {
           const display = (selector: string) => getComputedStyle(document.querySelector(selector)!).display;
-          const drawn = (selector: string) => display(selector) !== 'none';
-          return { nav: drawn('header .nav'), menu: drawn('.mobile-menu-btn'), group: display('.header-utility'), track: drawn('.toggle-track'), icon: drawn('.toggle-icon') };
+          return {
+            nav: display('header .nav') !== 'none',
+            menu: display('.mobile-menu-btn') !== 'none',
+            // The pill is a box at every width; the switch of the wide header (its track and its thumb) is not in the page at all.
+            group: display('.header-utility'),
+            icon: display('.toggle-icon'),
+            switchParts: document.querySelectorAll('.toggle-track, .toggle-thumb').length,
+          };
         });
-        const expected = compact
-          ? { nav: false, menu: true, group: 'flex', track: false, icon: true }
-          : { nav: variant !== 'minimal', menu: variant === 'minimal', group: 'contents', track: true, icon: false };
+        const expected = { nav: compact ? false : variant !== 'minimal', menu: compact || variant === 'minimal', group: 'flex', icon: 'block', switchParts: 0 };
         if (JSON.stringify(shown) !== JSON.stringify(expected)) violations.push(`${variant} @${width}px: drawn ${JSON.stringify(shown)}, expected ${JSON.stringify(expected)}`);
       }
     }
@@ -160,7 +164,7 @@ test.describe('header matrix (#35)', () => {
         test(`${variant} header, ${theme}, ${appearance}: one colour for the controls, readable on the bar, over the hero and in the menu`, async ({ page, baseURL }) => {
           await openHeader(page, baseURL!, { variant, theme, appearance });
           const violations: string[] = [];
-          for (const [width, height] of [[320, 568], [390, 844], [1280, 800]] as const) {
+          for (const [width, height] of [[320, 568], [390, 844], [COMPACT_UP_TO + 1, 800], [1280, 800]] as const) {
             await resize(page, width, height);
             for (const state of ['top', 'bar'] as const) {
               await scrollTo(page, state);
@@ -274,17 +278,16 @@ const middle = (a: number, b: number) => (a + b) / 2;
 async function colourViolations(page: Page, g: HeaderGeometry, label: string, variant: HeaderVariant, state: 'top' | 'bar'): Promise<string[]> {
   const bad: string[] = [];
   const at = `${label} @${g.viewport}px`;
-  const compact = g.viewport <= COMPACT_UP_TO;
-  if (compact && !g.group) return []; // headerViolations says that the pill is missing
+  if (!g.group) return []; // headerViolations says that the pill is missing
   const y = centre(g.header);
   // Between the logo and what comes next there is nothing but the bar.
-  const next = compact ? g.group!.x : (g.nav ?? g.lang).x;
+  const next = (g.nav ?? g.group).x;
   const bar: [number, number] = [middle(g.logo.right, next), y];
   const probes: Array<{ name: string; selector: string; at: [number, number]; needs: number }> = [
     { name: 'the logo', selector: 'header .logo-text-label', at: bar, needs: 4.5 },
-    { name: 'the language', selector: '.lang-toggle', at: compact ? [g.group!.x + 6, y] : [g.lang.right - 6, y], needs: 4.5 },
+    { name: 'the language', selector: '.lang-toggle', at: [g.group.x + 6, y], needs: 4.5 },
+    { name: 'the colour mode icon', selector: '.toggle-icon', at: [g.group.right - 6, y], needs: 3 },
   ];
-  if (compact) probes.push({ name: 'the colour mode icon', selector: '.toggle-icon', at: [g.group!.right - 6, y], needs: 3 });
   if (g.nav) probes.push({ name: 'the navigation', selector: 'header .nav ul li a', at: bar, needs: 4.5 });
   if (g.menu) probes.push({ name: 'the menu button', selector: '.mobile-menu-btn', at: [middle(g.menu.right, g.viewport), y], needs: 3 });
 
@@ -296,11 +299,9 @@ async function colourViolations(page: Page, g: HeaderGeometry, label: string, va
     if (ratio < probe.needs) bad.push(`${at}: ${probe.name} (${text.join(',')}) on the bar (${pixels[i].join(',')}) is ${ratio.toFixed(2)}:1, ${probe.needs}:1 is needed`);
   });
 
-  if (compact) {
-    // One colour for the pill (its language, its icon) and the menu button: they are one control.
-    const same = new Set(colours.filter((c, i) => c && ['.lang-toggle', '.toggle-icon', '.mobile-menu-btn'].includes(probes[i].selector)).map((c) => c!.join(',')));
-    if (same.size > 1) bad.push(`${at}: the language, the icon and the menu button are not one colour (${[...same].join(' / ')})`);
-  }
+  // One colour for the pill (its language, its icon) and the menu button: they are one control.
+  const same = new Set(colours.filter((c, i) => c && ['.lang-toggle', '.toggle-icon', '.mobile-menu-btn'].includes(probes[i].selector)).map((c) => c!.join(',')));
+  if (same.size > 1) bad.push(`${at}: the language, the icon and the menu button are not one colour (${[...same].join(' / ')})`);
   // Over the photo the text of the floating and the minimal header is white.
   if (state === 'top' && variant !== 'classic' && colours[0] && colours[0].join(',') !== '255,255,255') bad.push(`${at}: over the hero the logo is ${colours[0].join(',')}, white is what the header's text is`);
   return bad;

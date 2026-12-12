@@ -7,8 +7,36 @@
  * not be put into "translation": the translations of the API would not be loaded any more.
  *
  * A component asks for one with `useTranslation('ui')`; i18n.js bundles them, and so does the setup of the Jest tests.
+ *
+ * `header.language` is the name of the language button: the site has these two languages, so the button always offers the other one, and
+ * the two letters that are drawn on it are in the name (a name has to have the label that is drawn, WCAG 2.5.3). `header.colorMode.*` is the
+ * name of the colour scheme button, one per state: the one that is set, and the one that a press moves on to (light, dark, auto, light).
  */
 export const uiResources = {
-  de: { ui: { hero: { scrollDown: 'Zum nächsten Abschnitt' } } },
-  en: { ui: { hero: { scrollDown: 'Go to next section' } } },
+  de: {
+    ui: {
+      hero: { scrollDown: 'Zum nächsten Abschnitt' },
+      header: {
+        language: 'Zu Englisch wechseln (EN)',
+        colorMode: {
+          light: 'Farbschema: Hell, wechselt zu Dunkel',
+          dark: 'Farbschema: Dunkel, wechselt zu Automatisch',
+          auto: 'Farbschema: Automatisch (Systemeinstellung), wechselt zu Hell',
+        },
+      },
+    },
+  },
+  en: {
+    ui: {
+      hero: { scrollDown: 'Go to next section' },
+      header: {
+        language: 'Switch to German (DE)',
+        colorMode: {
+          light: 'Color scheme: light, switches to dark',
+          dark: 'Color scheme: dark, switches to automatic',
+          auto: 'Color scheme: automatic (system setting), switches to light',
+        },
+      },
+    },
+  },
 };
