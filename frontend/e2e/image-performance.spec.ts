@@ -106,7 +106,7 @@ test.describe('Image loading attributes', () => {
     });
     content.forEach((img, i) => {
       expect(img.loading, `content img[${i}] (${img.area}) loading`).toBe('lazy');
-      // The hero (the home LCP candidate) is a CSS background and is handled in Phase 2.
+      // The hero background photo is preloaded via the nginx Link header; see hero-photo-preload.spec.ts.
       expect(img.fetchPriority, `content img[${i}] (${img.area}) fetchpriority`).toBeNull();
     });
   });

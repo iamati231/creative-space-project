@@ -420,6 +420,7 @@
 /* ==========================================
    4. HERO SECTION
 =========================================== */
+/* URL repeated in nginx.conf (location = /); heroPhotoPreload.test.js fails when they differ. */
 .hero {
   height: 100vh;
   background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)),
