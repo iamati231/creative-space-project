@@ -94,6 +94,61 @@ export function applyNestedJsonTranslations(rawValue, rootKey, translations) {
   return JSON.stringify(cloned);
 }
 
+// Like applyNestedJsonTranslations, but also returns which full translation keys were applied.
+export function applyNestedJsonTranslationsTracked(rawValue, rootKey, translations) {
+  if (typeof rawValue !== 'string') return { json: null, translatedPaths: new Set() };
+
+  const parsed = tryParseJson(rawValue);
+  if (!parsed || (!Array.isArray(parsed) && typeof parsed !== 'object')) {
+    return { json: null, translatedPaths: new Set() };
+  }
+
+  const cloned = JSON.parse(JSON.stringify(parsed));
+  const translatedPaths = new Set();
+  applyLeafTranslationsTracked(cloned, rootKey, translations, '', translatedPaths);
+  return { json: JSON.stringify(cloned), translatedPaths };
+}
+
+function applyLeafTranslationsTracked(node, rootKey, translations, path, tracked) {
+  if (typeof node === 'string') {
+    const key = `${rootKey}.${path}`;
+    if (typeof translations[key] === 'string') {
+      tracked.add(key);
+      return translations[key];
+    }
+    return node;
+  }
+
+  if (Array.isArray(node)) {
+    node.forEach((item, index) => {
+      const nextPath = path ? `${path}.${index}` : `${index}`;
+      const result = applyLeafTranslationsTracked(item, rootKey, translations, nextPath, tracked);
+      if (typeof result === 'string') node[index] = result;
+    });
+    return node;
+  }
+
+  if (typeof node === 'object' && node !== null) {
+    Object.keys(node).forEach((key) => {
+      const value = node[key];
+      const nextPath = path ? `${path}.${key}` : key;
+
+      if (typeof value === 'string') {
+        const translationKey = `${rootKey}.${nextPath}`;
+        if (typeof translations[translationKey] === 'string') {
+          tracked.add(translationKey);
+          node[key] = translations[translationKey];
+        }
+      } else {
+        const result = applyLeafTranslationsTracked(value, rootKey, translations, nextPath, tracked);
+        if (typeof result === 'string') node[key] = result;
+      }
+    });
+  }
+
+  return node;
+}
+
 function applyLeafTranslations(node, rootKey, translations, path) {
   if (typeof node === 'string') {
     const translationKey = `${rootKey}.${path}`;

@@ -1,15 +1,15 @@
 import type { Page } from '@playwright/test';
 
 /**
- * The geometry of the site header, measured on the real boxes (epic #24, issue #35: the utility bar of a phone). Up to
- * `COMPACT_UP_TO` px the navigation is the menu, and the language and the colour mode are one pill; above it the inline navigation
- * and the two controls of the wide header are drawn. `headerViolations` says what is wrong with one measurement, in words, so that a
- * spec can collect them over many sizes and fail once with all of them.
+ * The geometry of the site header, measured on the real boxes (epic #24, issue #35: the utility bar of a phone, and the pill of A3 for
+ * the widths above it). Up to `COMPACT_UP_TO` px the navigation is the menu, above it the inline navigation is drawn; the language and the
+ * colour mode are one pill at every width. `headerViolations` says what is wrong with one measurement, in words, so that a spec can
+ * collect them over many sizes and fail once with all of them.
  */
 export const COMPACT_UP_TO = 992;
 /** The size of a touch target (WCAG 2.5.5, and the size the site holds itself to: #30). */
 export const TARGET = 44;
-/** The pill of the compact header is no wider than this: the two controls of the old one took 146px with the gap between them. */
+/** The pill is no wider than this, at every width: the two controls of the old header took 146px with the gap between them. */
 export const MAX_GROUP_WIDTH = 116;
 /** The compact header is its controls (44px) and .5rem above and below them. */
 export const MAX_COMPACT_HEIGHT = 61;
@@ -39,11 +39,11 @@ export interface HeaderGeometry {
   menu: Box | null;
   /** The inline navigation: not drawn where the navigation is the menu. */
   nav: Box | null;
-  /** The pill of language and colour mode: not a box on a wide screen. */
+  /** The pill of language and colour mode: one box, at every width. */
   group: Box | null;
-  /** The sun, moon or half disc of the colour mode button: only in the compact header. */
+  /** The sun, moon or half disc of the colour mode button. */
   icon: Box | null;
-  /** The track of the switch: only on a wide screen. */
+  /** The track of the switch the wide header used to have: not drawn at any width, it is not in the page any more. */
   track: Box | null;
 }
 
@@ -81,11 +81,12 @@ const near = (a: number, b: number, tolerance = EPS) => Math.abs(a - b) <= toler
 
 /**
  * What is wrong with one measurement of the header, in words; none when it is right. The minimal header has no inline navigation at any
- * width: its menu button is drawn on a wide screen as well, behind the two controls (`minimal`).
+ * width: its menu button is drawn on a wide screen as well, after the pill (`minimal`).
  */
 export function headerViolations(g: HeaderGeometry, where: string, minimal = false): string[] {
   const out: string[] = [];
   const bad = (what: string) => out.push(`${where} @${g.viewport}px: ${what}`);
+  const wide = g.viewport > COMPACT_UP_TO;
 
   if (g.pageWidth > g.viewport) bad(`the page is ${g.pageWidth - g.viewport}px wider than the screen`);
   if (g.barOverflow > 0) bad(`the content of the header is ${g.barOverflow}px wider than the header`);
@@ -97,41 +98,32 @@ export function headerViolations(g: HeaderGeometry, where: string, minimal = fal
     if (b.width < TARGET - EPS || b.height < TARGET - EPS) bad(`${name} is ${round(b.width)}x${round(b.height)}px, a touch target needs ${TARGET}x${TARGET}`);
   }
 
-  if (g.viewport > COMPACT_UP_TO) {
-    // The wide header: the inline navigation between the logo and the controls, with room on each side of it (none in the minimal one).
-    if (minimal) {
-      if (g.nav) bad('the inline navigation is drawn in the minimal header: its navigation is the menu, on every screen');
-      if (!g.menu) bad('the menu button is missing in the minimal header');
-      else if (g.menu.x < g.theme.right - EPS) bad(`the menu button starts ${round(g.menu.x)}px, the colour mode switch ends ${round(g.theme.right)}px: they overlap`);
+  // What the width decides: the navigation, and with it the menu button.
+  if (wide && minimal) {
+    if (g.nav) bad('the inline navigation is drawn in the minimal header: its navigation is the menu, on every screen');
+    if (!g.menu) bad('the menu button is missing in the minimal header');
+  } else if (wide) {
+    // The inline navigation between the logo and the pill, with room on each side of it.
+    if (g.menu) bad('the menu button is drawn where the navigation is inline');
+    if (!g.nav) {
+      bad('the inline navigation is missing');
     } else {
-      if (g.menu) bad('the menu button is drawn where the navigation is inline');
-      if (!g.nav) {
-        bad('the inline navigation is missing');
-      } else {
-        if (g.nav.x < g.logo.right + 8) bad(`the navigation starts ${round(g.nav.x)}px, ${round(g.nav.x - g.logo.right)}px after the logo: no room between them`);
-        if (g.lang.x < g.nav.right + 8) bad(`the language button starts ${round(g.lang.x)}px, ${round(g.lang.x - g.nav.right)}px after the navigation: no room between them`);
-      }
+      if (g.nav.x < g.logo.right + 8) bad(`the navigation starts ${round(g.nav.x)}px, ${round(g.nav.x - g.logo.right)}px after the logo: no room between them`);
+      if (g.group && g.group.x < g.nav.right + 8) bad(`the pill starts ${round(g.group.x)}px, ${round(g.group.x - g.nav.right)}px after the navigation: no room between them`);
     }
-    if (g.group) bad('language and colour mode are a box on a wide screen: they are laid out as two controls there');
-    if (!g.track) bad('the switch has no track on a wide screen');
-    if (g.icon) bad('the icon of the compact colour mode button is drawn on a wide screen');
-    // The control at the right edge: with long labels the row is wider than the content of the container and the control stands in its padding
-    // (about 20px of its 32px with the Turkish labels at 993px, in a font wider than any a phone or a laptop has), but never closer to the screen than 8px.
-    const last = minimal && g.menu ? g.menu : g.theme;
-    if (last.right > g.viewport - 8) bad(`the control at the right edge ends ${round(last.right)}px: less than 8px from the edge of ${g.viewport}px`);
-    return out;
+  } else {
+    if (g.nav) bad('the inline navigation is drawn where it does not fit: the navigation is the menu here');
+    if (!g.menu) bad('the menu button is missing');
+    if (g.header.height > MAX_COMPACT_HEIGHT) bad(`the header is ${round(g.header.height)}px high, ${MAX_COMPACT_HEIGHT - 1}px is its controls and the padding`);
   }
 
-  // The compact header: logo left, one pill of the two controls, the menu button right.
-  if (g.nav) bad('the inline navigation is drawn where it does not fit: the navigation is the menu here');
-  if (!g.menu) bad('the menu button is missing');
-  if (g.track) bad('the track of the switch is drawn: the colour mode is a button with an icon here');
+  // The pill, the same at every width: the colour mode is a button with an icon (no switch with a track), the two controls are one unit.
+  if (g.track) bad('the track of the switch is drawn: the colour mode is a button with an icon at every width');
   if (!g.icon) {
     bad('the colour mode button has no icon');
   } else if (!near(g.icon.width, 20, 1) || !near(g.icon.height, 20, 1)) {
     bad(`the icon is ${round(g.icon.width)}x${round(g.icon.height)}px, 20x20 is what it is drawn at`);
   }
-  if (g.header.height > MAX_COMPACT_HEIGHT) bad(`the header is ${round(g.header.height)}px high, ${MAX_COMPACT_HEIGHT - 1}px is its controls and the padding`);
 
   const { group } = g;
   if (!group) {
@@ -158,5 +150,9 @@ export function headerViolations(g: HeaderGeometry, where: string, minimal = fal
   // Nothing on top of anything else, and air between the logo and the pill even at 320px.
   if (g.logo.right > group.x - 8) bad(`the logo ends ${round(g.logo.right)}px, the pill starts ${round(group.x)}px: less than 8px between them`);
   if (g.menu && group.right > g.menu.x + EPS) bad(`the pill ends ${round(group.right)}px, the menu button starts ${round(g.menu.x)}px: they overlap`);
+  // The control at the right edge: with long labels the row is wider than the content of the container and the control stands in its padding
+  // (about 20px of its 32px with the Turkish labels at 993px, in a font wider than any a phone or a laptop has), but never closer to the screen than 8px.
+  const last = g.menu ?? group;
+  if (wide && last.right > g.viewport - 8) bad(`the control at the right edge ends ${round(last.right)}px: less than 8px from the edge of ${g.viewport}px`);
   return out;
 }

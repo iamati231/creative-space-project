@@ -10,9 +10,8 @@ import { isHashLink, safeHref, safeMediaSrc } from '../utils/safeUrl';
 type HeaderVariant = 'classic' | 'floating' | 'minimal';
 
 /**
- * The icon of the colour mode on a phone, where the control is a button and not a switch: the sun for light, the moon for dark, a half
- * filled disc for "as the system says". It is drawn here and not set in the icon font, which is a request to another host: without it the
- * button would be an empty circle. Not drawn on a wide screen, where the thumb of the switch has its own (App.css, .toggle-icon).
+ * The icon of the colour scheme button: the sun for light, the moon for dark, a half filled disc for "as the system says". It is drawn here
+ * and not set in the icon font, which is a request to another host: without it the button would be an empty circle.
  */
 const ModeIcon: React.FC<{ mode: string }> = ({ mode }) => (
   <svg
@@ -46,9 +45,11 @@ const FOCUSABLE = 'a[href]:not([tabindex="-1"]), button:not([disabled]):not([tab
 
 const Header: React.FC = () => {
   const content = useContent() as any;
+  const { langOf = () => 'de' } = content;
   const { getLogo, colorMode, setColorMode } = useTheme() as any;
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation('ui');
   const { getUiSetting, getFeatureEnabled } = useSettings() as any;
+  const uiLang = (i18n.resolvedLanguage || i18n.language || 'de').split('-')[0];
   const location = useLocation();
   const navigate = useNavigate();
   const { brand, navLinks = [] } = content.header || {};
@@ -72,20 +73,14 @@ const Header: React.FC = () => {
 
   const [isSticky, setIsSticky] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [systemPrefersDark, setSystemPrefersDark] = useState(
-    () => window.matchMedia('(prefers-color-scheme: dark)').matches
-  );
-  // 'auto' resolves to whatever the OS prefers — toggle visual state must follow that resolution.
-  const isDark = colorMode === 'dark' || (colorMode === 'auto' && systemPrefersDark);
   const NEXT_COLOR_MODE: Record<string, string> = { light: 'dark', dark: 'auto', auto: 'light' };
-  const COLOR_MODE_ICON: Record<string, string> = { light: 'fa-sun', dark: 'fa-moon', auto: 'fa-adjust' };
-  const COLOR_MODE_TITLE: Record<string, string> = {
-    light: 'Hellmodus aktiv – Klick für Dunkelmodus',
-    dark: 'Dunkelmodus aktiv – Klick für Automatisch',
-    auto: 'Automatisch (Systemeinstellung) – Klick für Hellmodus',
-  };
+  // The icon and the name are those of the mode that is set; one that is not one of the three (a value somebody wrote into the storage) is light.
+  const mode = colorMode === 'dark' || colorMode === 'auto' ? colorMode : 'light';
   const [logoBroken, setLogoBroken] = useState(false);
   const currentLang = (i18n.resolvedLanguage || i18n.language || 'de').split('-')[0];
+  // One name for each button, in the language of the page. It is the aria-label alone: a title that repeats it makes NVDA say the new name twice each time it changes.
+  const languageName = t('header.language');
+  const colorModeName = t(`header.colorMode.${mode}`);
   const isHomePage = location.pathname === '/';
 
   const logo = getLogo() as any;
@@ -107,13 +102,6 @@ const Header: React.FC = () => {
   useEffect(() => {
     setLogoBroken(false);
   }, [logo?.url]);
-
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handler = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches);
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
-  }, []);
 
   // Close mobile menu on Escape, return focus to trigger button.
   useEffect(() => {
@@ -223,51 +211,55 @@ const Header: React.FC = () => {
           onKeyDown={handleNavKeyDown}
         >
           <ul>
-            {visibleNavLinks.map((link: any, i: number) => (
-              <li key={i}>
-                <a
-                  href={safeHref(link.href)}
-                  onClick={(e) => {
-                    if (!isHashLink(link.href)) return; // https:, mailto:, /seite ...: the browser follows the link itself
-                    e.preventDefault();
-                    scrollTo(link.href);
-                  }}
-                >
-                  {link.label}
-                </a>
-              </li>
-            ))}
+            {(() => {
+              // Determine if the nav region is mixed (some links in a different language than the page root).
+              // Use the original index in navLinks (not the filtered index) so the langOf path matches the flat key.
+              const navLangs = visibleNavLinks.map((link: any) => langOf(`content.header.navLinks.${navLinks.indexOf(link)}.label`));
+              const navMixed = navLangs.some((l: string) => l !== uiLang);
+              return visibleNavLinks.map((link: any, i: number) => (
+                <li key={i}>
+                  <a
+                    href={safeHref(link.href)}
+                    lang={navMixed ? navLangs[i] : undefined}
+                    onClick={(e) => {
+                      if (!isHashLink(link.href)) return; // https:, mailto:, /seite ...: the browser follows the link itself
+                      e.preventDefault();
+                      scrollTo(link.href);
+                    }}
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ));
+            })()}
           </ul>
         </nav>
 
         <div className="header-controls">
-          {/* Language and colour mode are one group on a phone (App.css); on a wide screen the wrapper is not there for the layout. */}
+          {/* Language and colour scheme: one pill (App.css, .header-utility) at every width, and two buttons, each with a name of its own. */}
           <div className="header-utility">
             <button
               className="lang-toggle"
               onClick={toggleLanguage}
-              title={currentLang === 'de' ? 'Switch to English' : 'Zu Deutsch wechseln'}
+              aria-label={languageName}
               data-testid="language-toggle"
             >
+              {/* Decoration for a screen reader (aria-hidden): the two letters say which language, and the name says it in words. The alt text stays, as on every image of the site. */}
               <img
                 src={currentLang === 'de' ? '/flags/en.svg' : '/flags/de.svg'}
                 alt={currentLang === 'de' ? 'English' : 'Deutsch'}
+                aria-hidden="true"
                 className="lang-flag"
               />
               {currentLang === 'de' ? 'EN' : 'DE'}
             </button>
 
             <button
-              className={`dark-mode-toggle ${isDark ? 'active' : ''}`}
+              className="dark-mode-toggle"
               onClick={() => setColorMode(NEXT_COLOR_MODE[colorMode] || 'light')}
-              title={COLOR_MODE_TITLE[colorMode] || COLOR_MODE_TITLE.light}
+              aria-label={colorModeName}
             >
-              <span className="toggle-track">
-                <span className="toggle-thumb">
-                  <i className={`fas ${COLOR_MODE_ICON[colorMode] || 'fa-sun'}`}></i>
-                </span>
-              </span>
-              <ModeIcon mode={colorMode} />
+              <ModeIcon mode={mode} />
             </button>
           </div>
 

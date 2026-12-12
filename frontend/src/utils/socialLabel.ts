@@ -12,13 +12,21 @@ const BRAND_CASING: Record<string, string> = {
   'x-twitter': 'X',
 };
 
-export function socialLabel(social: { icon?: string; label?: string }): string {
-  if (social.label?.trim()) return social.label.trim();
+export type SocialLabelKind = 'custom' | 'brand' | 'generic';
+export type SocialLabelResult = { label: string; kind: SocialLabelKind };
+
+// Returns the accessible label and its provenance:
+//   custom  — explicit label field (content provenance, caller determines lang)
+//   brand   — name derived from the Font Awesome class (language-neutral, no lang mark)
+//   generic — the string "Social Media" (always lang="en")
+export function socialLabel(social: { icon?: string; label?: string }): SocialLabelResult {
+  if (social.label?.trim()) return { label: social.label.trim(), kind: 'custom' };
   const brand = (social.icon ?? '')
     .split(/\s+/)
     .find((cls) => cls.startsWith('fa-') && !FA_MODIFIER.test(cls))
     ?.slice(3)
     .replace(/-(f|in)$/, ''); // fa-facebook-f, fa-linkedin-in
-  if (!brand) return 'Social Media';
-  return BRAND_CASING[brand] ?? brand.charAt(0).toUpperCase() + brand.slice(1).replace(/-/g, ' ');
+  if (!brand) return { label: 'Social Media', kind: 'generic' };
+  const label = BRAND_CASING[brand] ?? brand.charAt(0).toUpperCase() + brand.slice(1).replace(/-/g, ' ');
+  return { label, kind: 'brand' };
 }

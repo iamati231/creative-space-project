@@ -30,4 +30,31 @@ describe('the labels that ship with the app', () => {
     expect(uiResources.de.ui.hero.scrollDown).toBe('Zum nächsten Abschnitt');
     expect(uiResources.en.ui.hero.scrollDown).toBe('Go to next section');
   });
+
+  // The two controls of the pill of the header. The language button is named for what it does (the other language of the two, and the two
+  // letters that are drawn on it, so that the name has the label), the colour scheme button for the state that is set and the one it moves to.
+  it('name the language button of the header: the language it switches to, and the code that is drawn on it', () => {
+    expect(uiResources.de.ui.header.language).toBe('Zu Englisch wechseln (EN)');
+    expect(uiResources.en.ui.header.language).toBe('Switch to German (DE)');
+  });
+
+  it('name the three states of the colour scheme button of the header: the one that is set, and the one it moves to', () => {
+    expect(uiResources.de.ui.header.colorMode).toEqual({
+      light: 'Farbschema: Hell, wechselt zu Dunkel',
+      dark: 'Farbschema: Dunkel, wechselt zu Automatisch',
+      auto: 'Farbschema: Automatisch (Systemeinstellung), wechselt zu Hell',
+    });
+    expect(uiResources.en.ui.header.colorMode).toEqual({
+      light: 'Color scheme: light, switches to dark',
+      dark: 'Color scheme: dark, switches to automatic',
+      auto: 'Color scheme: automatic (system setting), switches to light',
+    });
+  });
+
+  it('give the four names of the pill four different words, in each language', () => {
+    for (const bundle of [uiResources.de.ui.header, uiResources.en.ui.header]) {
+      const names = [bundle.language, ...Object.values(bundle.colorMode)];
+      expect(new Set(names).size).toBe(4);
+    }
+  });
 });
