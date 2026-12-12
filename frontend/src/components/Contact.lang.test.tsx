@@ -13,6 +13,7 @@ import Contact from './Contact';
 import api from '../services/api';
 
 jest.mock('../services/api');
+const mockSubmitContact = (api.submitContact as jest.Mock);
 jest.mock('aos', () => ({ init: jest.fn(), refresh: jest.fn() }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ i18n: { resolvedLanguage: 'de', language: 'de' } }) }));
 jest.mock('../context/ContentContext', () => ({
@@ -61,9 +62,8 @@ function renderContact() {
 }
 
 test('HTTP non-429 error renders with lang="de"', async () => {
-  const err = new Error('Server-Fehler: 500');
-  err.errorLang = 'de';
-  api.submitContact.mockRejectedValueOnce(err);
+  const err = Object.assign(new Error('Server-Fehler: 500'), { errorLang: 'de' });
+  mockSubmitContact.mockRejectedValueOnce(err);
   renderContact();
   fillAndSubmit();
   await waitFor(() => {
@@ -73,9 +73,8 @@ test('HTTP non-429 error renders with lang="de"', async () => {
 });
 
 test('429 with body.message renders with lang="" (unknown)', async () => {
-  const err = new Error('Zu viele Anfragen – bitte 10 Sekunden warten.');
-  err.errorLang = '';
-  api.submitContact.mockRejectedValueOnce(err);
+  const err = Object.assign(new Error('Zu viele Anfragen – bitte 10 Sekunden warten.'), { errorLang: '' });
+  mockSubmitContact.mockRejectedValueOnce(err);
   renderContact();
   fillAndSubmit();
   await waitFor(() => {
@@ -85,9 +84,8 @@ test('429 with body.message renders with lang="" (unknown)', async () => {
 });
 
 test('429 without body.message renders with lang="de"', async () => {
-  const err = new Error('Zu viele Anfragen. Bitte versuche es später erneut.');
-  err.errorLang = 'de';
-  api.submitContact.mockRejectedValueOnce(err);
+  const err = Object.assign(new Error('Zu viele Anfragen. Bitte versuche es später erneut.'), { errorLang: 'de' });
+  mockSubmitContact.mockRejectedValueOnce(err);
   renderContact();
   fillAndSubmit();
   await waitFor(() => {
@@ -99,7 +97,7 @@ test('429 without body.message renders with lang="de"', async () => {
 test('raw network error renders with lang="" (unknown)', async () => {
   const err = new Error('Failed to fetch');
   // No errorLang property — component defaults to ''
-  api.submitContact.mockRejectedValueOnce(err);
+  mockSubmitContact.mockRejectedValueOnce(err);
   renderContact();
   fillAndSubmit();
   await waitFor(() => {
