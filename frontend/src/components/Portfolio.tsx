@@ -1,10 +1,15 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import SectionStatus from './SectionStatus';
 import { safeCssUrl } from '../utils/safeUrl';
+import { useContent } from '../context/ContentContext';
 import type { SectionProps } from '../sections/types';
 
 const Portfolio: React.FC<SectionProps<'portfolio'>> = ({ content, loading: isLoading, anchor = 'portfolio' }) => {
   const { sectionTitle, slides = [] } = content;
+  const { langOf = () => 'de' } = useContent() as any;
+  const { i18n } = useTranslation('ui');
+  const uiLang = (i18n.resolvedLanguage || i18n.language || 'de').split('-')[0];
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isAutoPlay, setIsAutoPlay] = useState(true);
 
@@ -18,11 +23,12 @@ const Portfolio: React.FC<SectionProps<'portfolio'>> = ({ content, loading: isLo
 
   const nextSlide = () => setCurrentSlide((prev) => (prev + 1) % slides.length);
   const prevSlide = () => setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
+  const titleLang = langOf('content.portfolio.sectionTitle');
 
   return (
     <section id={anchor} className="portfolio">
       <div className="container">
-        <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>
+        <h2 className="section-title" lang={titleLang !== uiLang ? titleLang : undefined} data-aos="fade-right">{sectionTitle}</h2>
 
         <SectionStatus
           loading={Boolean(isLoading)}
@@ -37,11 +43,14 @@ const Portfolio: React.FC<SectionProps<'portfolio'>> = ({ content, loading: isLo
           onMouseLeave={() => setIsAutoPlay(true)}
         >
           <div className="slider">
-            {slides.map((slide: any, index: number) => (
+            {slides.map((slide: any, index: number) => {
+              const slideLang = langOf(`content.portfolio.slides.${index}.title`);
+              return (
               <div
                 key={index}
                 role="img"
                 aria-label={slide.title || slide.subtitle || `Portfolio item ${index + 1}`}
+                lang={slideLang !== uiLang ? slideLang : undefined}
                 className={`slide ${index === currentSlide ? 'active' : ''}`}
                 style={index === currentSlide ? { backgroundImage: safeCssUrl(slide.bg) } : undefined}
               >
@@ -51,7 +60,8 @@ const Portfolio: React.FC<SectionProps<'portfolio'>> = ({ content, loading: isLo
                   <p className="slide-subtitle">{slide.subtitle}</p>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="slider-progress">

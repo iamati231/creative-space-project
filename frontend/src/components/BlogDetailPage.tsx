@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useContent } from '../context/ContentContext';
 import { slugify } from '../utils/slug';
 import { SectionRenderer } from '../sections/SectionRenderer';
@@ -8,9 +9,14 @@ import ResponsiveImage from './ResponsiveImage';
 const BlogDetailPage: React.FC = () => {
   const { slug } = useParams();
   const content = useContent() as any;
+  const { langOf = () => 'de' } = content;
+  const { i18n } = useTranslation('ui');
+  const uiLang = (i18n.resolvedLanguage || i18n.language || 'de').split('-')[0];
   const posts = content.blog?.posts || [];
-  const post = posts.find((p: any, index: number) => slugify(p.title || `post-${index}`) === slug);
+  const postIndex = posts.findIndex((p: any, i: number) => slugify(p.title || `post-${i}`) === slug);
+  const post = posts[postIndex] ?? null;
   const relatedPosts = posts.filter((candidate: any) => candidate.title !== post?.title).slice(0, 3);
+  const postLang = post ? langOf(`content.blog.posts.${postIndex}.title`) : uiLang;
 
   if (!post) {
     return (
@@ -32,7 +38,9 @@ const BlogDetailPage: React.FC = () => {
           <Link to="/">Startseite</Link> <span>/</span> <Link to="/blog">Blog</Link> <span>/</span> <span>{post.title}</span>
         </nav>
 
-        <SectionRenderer type="blog-post" variant="default" content={post} />
+        <div lang={postLang !== uiLang ? postLang : undefined}>
+          <SectionRenderer type="blog-post" variant="default" content={post} />
+        </div>
 
         <div className="blog-related">
           <h2>Mehr aus dem Blog</h2>
