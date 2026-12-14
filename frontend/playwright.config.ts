@@ -37,6 +37,7 @@ export default defineConfig({
     // hero-variants-matrix checks colours, which do not depend on the viewport: ten page loads on one project are the whole matrix.
     // hero-actions, header-utility and header-matrix set the width of the page themselves, at eight, at fifteen and at sixteen sizes, and admin-css-isolation reads the
     // stylesheets of the admin and asks the DOM of the pages: none of them has anything to ask of a second device.
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /(pages-migration|pages-history|url-safety-admin|hero-variants-matrix|hero-actions|header-utility|header-matrix|admin-css-isolation)\.spec\.ts/ },
+    // hero-photo-preload uses the DevTools protocol (CDP) to measure network priority: the same test on a second device adds nothing.
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /(pages-migration|pages-history|url-safety-admin|hero-variants-matrix|hero-actions|header-utility|header-matrix|admin-css-isolation|hero-photo-preload)\.spec\.ts/ },
   ],
 });
