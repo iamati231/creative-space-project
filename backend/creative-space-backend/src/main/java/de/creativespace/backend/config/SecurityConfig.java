@@ -55,6 +55,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/public/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/pages/**").permitAll()
                 .requestMatchers("/api/contact/**").permitAll()
+                .requestMatchers("/api/csp-report").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             )

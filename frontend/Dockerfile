@@ -15,6 +15,8 @@ COPY package.json yarn.lock ./
 RUN yarn install --frozen-lockfile
 
 COPY . .
+# Avoids an inline runtime script in index.html — required for CSP script-src 'self' (no 'unsafe-inline').
+ENV INLINE_RUNTIME_CHUNK=false
 RUN yarn build
 
 # ─── Stage 2: Serve mit nginx ────────────────────────────────────────────────
