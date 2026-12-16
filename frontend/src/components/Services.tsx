@@ -105,12 +105,8 @@ const Services: React.FC<SectionProps<'services'>> = ({ content, variant, loadin
     <section id={anchor} className="services">
       <div className="container">
         {heading}
-        <SectionStatus
-          loading={false}
-          empty={items.length === 0}
-          emptyLabel="Noch keine Leistungen hinterlegt."
-        />
-        {items.length > 0 && (
+        {status}
+        {!isLoading && items.length > 0 && (
           <div className="services-grid">
             {items.map((service: any, index: number) => (
               <div
