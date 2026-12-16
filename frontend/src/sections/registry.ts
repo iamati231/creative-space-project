@@ -27,7 +27,7 @@ export interface SectionDefinition<T extends SectionType> {
 export const sectionRegistry: { [T in SectionType]: SectionDefinition<T> } = {
   hero: { allowedVariants: ['default', 'split', 'editorial', 'bento'], component: Hero },
   about: { allowedVariants: ['default'], component: About },
-  services: { allowedVariants: ['default'], component: Services },
+  services: { allowedVariants: ['default', 'bento', 'list', 'split'], component: Services },
   portfolio: { allowedVariants: ['default'], component: Portfolio, feature: 'feature.portfolio.enabled' },
   blog: { allowedVariants: ['default'], component: Blog, feature: 'feature.blog.enabled' },
   contact: { allowedVariants: ['default'], component: Contact },

@@ -1511,6 +1511,96 @@ exports[`portfolio/default filled 1`] = `
 </div>
 `;
 
+exports[`services/bento empty 1`] = `
+<div>
+  <section
+    class="services"
+    id="services-bento"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      />
+      <p
+        class="section-status section-status--empty"
+      >
+        Noch keine Leistungen hinterlegt.
+      </p>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`services/bento filled 1`] = `
+<div>
+  <section
+    class="services"
+    id="services-bento"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      >
+        Leistungen
+      </h2>
+      <div
+        class="services-bento__grid"
+      >
+        <div
+          class="service-card services-bento__feature"
+          data-aos="fade-up"
+          data-aos-delay="100"
+        >
+          <i
+            class="fas fa-globe"
+          />
+          <h3>
+            Webdesign
+          </h3>
+          <p>
+            Wir bauen Seiten
+          </p>
+        </div>
+        <div
+          class="service-card"
+          data-aos="fade-up"
+        >
+          <i
+            class="fas fa-code"
+          />
+          <h3>
+            Entwicklung
+          </h3>
+          <p>
+            Wir bauen Software
+          </p>
+        </div>
+        <div
+          class="service-card"
+          data-aos="fade-up"
+        >
+          <i
+            class="fas fa-paint-brush"
+          />
+          <h3>
+            Design
+          </h3>
+          <p>
+            Wir gestalten Marken
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
 exports[`services/default empty 1`] = `
 <div>
   <section
@@ -1582,6 +1672,180 @@ exports[`services/default filled 1`] = `
           </p>
         </div>
       </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`services/list empty 1`] = `
+<div>
+  <section
+    class="services"
+    id="services-list"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      />
+      <p
+        class="section-status section-status--empty"
+      >
+        Noch keine Leistungen hinterlegt.
+      </p>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`services/list filled 1`] = `
+<div>
+  <section
+    class="services"
+    id="services-list"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      >
+        Leistungen
+      </h2>
+      <ul
+        class="services-list__items"
+      >
+        <li
+          class="services-list__item"
+          data-aos="fade-up"
+        >
+          <i
+            aria-hidden="true"
+            class="fas fa-globe"
+          />
+          <div>
+            <h3>
+              Webdesign
+            </h3>
+            <p>
+              Wir bauen Seiten
+            </p>
+          </div>
+        </li>
+        <li
+          class="services-list__item"
+          data-aos="fade-up"
+        >
+          <i
+            aria-hidden="true"
+            class="fas fa-code"
+          />
+          <div>
+            <h3>
+              Entwicklung
+            </h3>
+            <p>
+              Wir bauen Software
+            </p>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`services/split empty 1`] = `
+<div>
+  <section
+    class="services"
+    id="services-split"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      />
+      <p
+        class="section-status section-status--empty"
+      >
+        Noch keine Leistungen hinterlegt.
+      </p>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`services/split filled 1`] = `
+<div>
+  <section
+    class="services"
+    id="services-split"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      >
+        Leistungen
+      </h2>
+      <ul
+        class="services-split__list"
+      >
+        <li
+          class="services-split__item"
+          data-aos="fade-up"
+        >
+          <div
+            class="services-split__text"
+          >
+            <h3>
+              Webdesign
+            </h3>
+            <p>
+              Wir bauen Seiten
+            </p>
+          </div>
+          <div
+            class="services-split__icon"
+          >
+            <i
+              aria-hidden="true"
+              class="fas fa-globe"
+            />
+          </div>
+        </li>
+        <li
+          class="services-split__item"
+          data-aos="fade-up"
+        >
+          <div
+            class="services-split__icon"
+          >
+            <i
+              aria-hidden="true"
+              class="fas fa-code"
+            />
+          </div>
+          <div
+            class="services-split__text"
+          >
+            <h3>
+              Entwicklung
+            </h3>
+            <p>
+              Wir bauen Software
+            </p>
+          </div>
+        </li>
+      </ul>
     </div>
   </section>
 </div>

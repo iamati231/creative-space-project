@@ -1004,6 +1004,126 @@
   margin: 0;
 }
 
+/* -- services: bento variant -- */
+.services-bento__grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: var(--content-gap);
+}
+
+.services-bento__feature {
+  grid-row: span 2;
+}
+
+@media (max-width: 768px) {
+  .services-bento__grid {
+    grid-template-columns: 1fr;
+  }
+  .services-bento__feature {
+    grid-row: span 1;
+  }
+}
+
+/* -- services: list variant -- */
+.services-list__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--content-gap);
+}
+
+.services-list__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+
+.services-list__item i {
+  font-size: 2rem;
+  flex-shrink: 0;
+  margin-top: 0.25rem;
+  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  display: inline-block;
+  min-width: 2rem;
+  text-align: center;
+}
+
+.services-list__item h3 {
+  font-size: var(--type-h4);
+  margin: 0 0 0.5rem;
+  color: var(--text-color);
+}
+
+.services-list__item p {
+  color: var(--text-muted);
+  line-height: 1.7;
+  margin: 0;
+}
+
+/* -- services: split variant -- */
+.services-split__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--content-gap) * 2);
+}
+
+.services-split__item {
+  display: flex;
+  align-items: center;
+  gap: 3rem;
+}
+
+.services-split__text {
+  flex: 1;
+}
+
+.services-split__text h3 {
+  font-size: var(--type-h3);
+  margin: 0 0 1rem;
+  color: var(--text-color);
+}
+
+.services-split__text p {
+  color: var(--text-muted);
+  line-height: 1.7;
+  margin: 0;
+}
+
+.services-split__icon {
+  flex-shrink: 0;
+  width: 100px;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+  border-radius: 50%;
+}
+
+.services-split__icon i {
+  font-size: 2.5rem;
+  color: #fff;
+}
+
+@media (max-width: 768px) {
+  .services-split__item {
+    flex-direction: column !important;
+    gap: 1.5rem;
+    text-align: center;
+  }
+  .services-split__icon {
+    margin: 0 auto;
+  }
+}
+
 /* ==========================================
    9. PORTFOLIO SECTION
 =========================================== */

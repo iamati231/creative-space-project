@@ -220,7 +220,7 @@ interface Envelope<T extends SectionType, V extends string, C> {
 export type Section =
   | Envelope<'hero', 'default' | 'split' | 'editorial' | 'bento', HeroContent>
   | Envelope<'about', 'default', AboutContent>
-  | Envelope<'services', 'default', ServicesContent>
+  | Envelope<'services', 'default' | 'bento' | 'list' | 'split', ServicesContent>
   | Envelope<'portfolio', 'default', PortfolioContent>
   | Envelope<'blog', 'default', BlogContent>
   | Envelope<'contact', 'default', ContactContent>

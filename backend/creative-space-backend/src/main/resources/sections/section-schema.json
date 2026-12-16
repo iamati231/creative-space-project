@@ -218,7 +218,12 @@
         },
         "variant": {
           "type": "string",
-          "const": "default"
+          "enum": [
+            "default",
+            "bento",
+            "list",
+            "split"
+          ]
         },
         "visible": {
           "type": "boolean"
