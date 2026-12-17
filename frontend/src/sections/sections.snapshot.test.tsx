@@ -78,6 +78,40 @@ const FILLED: Record<string, { variant: string; anchor: string; content: Record<
         ],
       },
     },
+    {
+      variant: 'bento',
+      anchor: 'services-bento',
+      content: {
+        sectionTitle: 'Leistungen',
+        items: [
+          { icon: 'fas fa-globe', title: 'Webdesign', text: 'Wir bauen Seiten', delay: 100 },
+          { icon: 'fas fa-code', title: 'Entwicklung', text: 'Wir bauen Software' },
+          { icon: 'fas fa-paint-brush', title: 'Design', text: 'Wir gestalten Marken' },
+        ],
+      },
+    },
+    {
+      variant: 'list',
+      anchor: 'services-list',
+      content: {
+        sectionTitle: 'Leistungen',
+        items: [
+          { icon: 'fas fa-globe', title: 'Webdesign', text: 'Wir bauen Seiten' },
+          { icon: 'fas fa-code', title: 'Entwicklung', text: 'Wir bauen Software' },
+        ],
+      },
+    },
+    {
+      variant: 'split',
+      anchor: 'services-split',
+      content: {
+        sectionTitle: 'Leistungen',
+        items: [
+          { icon: 'fas fa-globe', title: 'Webdesign', text: 'Wir bauen Seiten' },
+          { icon: 'fas fa-code', title: 'Entwicklung', text: 'Wir bauen Software' },
+        ],
+      },
+    },
   ],
   portfolio: [
     {
