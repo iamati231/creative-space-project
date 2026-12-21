@@ -9,6 +9,8 @@ import Blog from '../components/Blog';
 import Contact from '../components/Contact';
 import CustomSection from '../components/CustomSection';
 import BlogPost from '../components/BlogPost';
+import Header from '../components/Header';
+import Footer from '../components/Footer';
 
 export interface SectionDefinition<T extends SectionType> {
   /** Every variant the schema accepts for the type; the first one is the layout a new section starts with. */
@@ -33,6 +35,10 @@ export const sectionRegistry: { [T in SectionType]: SectionDefinition<T> } = {
   contact: { allowedVariants: ['default'], component: Contact },
   custom: { allowedVariants: ['text', 'cards'], component: CustomSection },
   'blog-post': { allowedVariants: ['default'], component: BlogPost },
+  // Structural sections: rendered by App.js outside the page body; registered here so the Admin UI
+  // can enumerate their variants (issue #38). The components read content/variant from context/settings.
+  header: { allowedVariants: ['classic', 'floating', 'minimal'], component: Header as ComponentType<SectionProps<'header'>> },
+  footer: { allowedVariants: ['large-cta', 'minimal', 'multi-column'], component: Footer as ComponentType<SectionProps<'footer'>> },
 };
 
 /**
