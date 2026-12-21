@@ -221,7 +221,7 @@ export type Section =
   | Envelope<'hero', 'default' | 'split' | 'editorial' | 'bento', HeroContent>
   | Envelope<'about', 'default', AboutContent>
   | Envelope<'services', 'default' | 'bento' | 'list' | 'split', ServicesContent>
-  | Envelope<'portfolio', 'default', PortfolioContent>
+  | Envelope<'portfolio', 'default' | 'grid' | 'masonry' | 'featured', PortfolioContent>
   | Envelope<'blog', 'default', BlogContent>
   | Envelope<'contact', 'default', ContactContent>
   | Envelope<'custom', 'text' | 'cards', CustomContent>

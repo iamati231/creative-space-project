@@ -1414,7 +1414,10 @@ exports[`portfolio/default filled 1`] = `
         Portfolio
       </h2>
       <div
+        aria-label="Portfolio-Präsentation"
+        aria-roledescription="carousel"
         class="slider-wrapper"
+        role="region"
       >
         <div
           class="slider"
@@ -1481,26 +1484,38 @@ exports[`portfolio/default filled 1`] = `
           class="slider-controls"
         >
           <button
+            aria-label="Vorheriges Projekt"
             class="slider-btn"
           >
             <i
+              aria-hidden="true"
               class="fas fa-chevron-left"
             />
           </button>
           <div
+            aria-label="Projektauswahl"
             class="slider-dots"
+            role="tablist"
           >
             <button
+              aria-label="Projekt Alpha"
+              aria-selected="true"
               class="slider-dot active"
+              role="tab"
             />
             <button
+              aria-label="Mobile App"
+              aria-selected="false"
               class="slider-dot "
+              role="tab"
             />
           </div>
           <button
+            aria-label="Nächstes Projekt"
             class="slider-btn"
           >
             <i
+              aria-hidden="true"
               class="fas fa-chevron-right"
             />
           </button>
