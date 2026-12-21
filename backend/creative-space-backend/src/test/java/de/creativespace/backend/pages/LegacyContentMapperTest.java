@@ -825,7 +825,16 @@ class LegacyContentMapperTest {
      * mapper has nothing to carry: the picture of a hero (the legacy hero has none). Listing it is a decision, and the test below
      * fails once the complete site has the text, or the schema stops marking it: the entry is then to go.
      */
-    private static final Set<String> ONLY_IN_THE_SCHEMA = Set.of("hero.image.alt");
+    private static final Set<String> ONLY_IN_THE_SCHEMA = Set.of(
+            "hero.image.alt",
+            // New section types added in #39 have no legacy content to migrate:
+            "gallery.sectionTitle",
+            "rich-text.sectionTitle", "rich-text.content",
+            "cta.sectionTitle", "cta.heading", "cta.text",
+            "timeline.sectionTitle", "timeline.items.*.title", "timeline.items.*.text",
+            "testimonials.sectionTitle", "testimonials.items.*.text",
+            "faq.sectionTitle", "faq.items.*.question", "faq.items.*.answer"
+    );
 
     /**
      * What the schema calls a translatable text and what the mapper can carry have to agree, or a legacy translation of a text
@@ -861,7 +870,8 @@ class LegacyContentMapperTest {
         }
 
         Map<String, Set<String>> marked = translatableBySchema();
-        assertEquals(Set.of("hero", "about", "services", "portfolio", "blog", "contact", "custom", "blog-post"), marked.keySet());
+        assertEquals(Set.of("hero", "about", "services", "portfolio", "blog", "contact", "custom", "blog-post",
+                "header", "footer", "gallery", "rich-text", "cta", "timeline", "testimonials", "faq"), marked.keySet());
         List<String> problems = new ArrayList<>();
         marked.forEach((type, marks) -> marks.forEach(mark -> {
             boolean inTheSite = exercised.getOrDefault(type, Set.of()).stream().anyMatch(path -> covers(mark, path));
