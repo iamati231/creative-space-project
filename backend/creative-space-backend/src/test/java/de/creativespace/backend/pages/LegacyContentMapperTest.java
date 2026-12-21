@@ -830,7 +830,7 @@ class LegacyContentMapperTest {
             // New section types added in #39 have no legacy content to migrate:
             "gallery.sectionTitle",
             "rich-text.sectionTitle", "rich-text.content",
-            "cta.sectionTitle", "cta.heading", "cta.text",
+            "cta.sectionTitle", "cta.heading", "cta.text", "cta.button.label",
             "timeline.sectionTitle", "timeline.items.*.title", "timeline.items.*.text",
             "testimonials.sectionTitle", "testimonials.items.*.text",
             "faq.sectionTitle", "faq.items.*.question", "faq.items.*.answer"
