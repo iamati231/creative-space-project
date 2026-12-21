@@ -13,7 +13,7 @@ function fieldProps(id: string, error?: string) {
   return { id, 'aria-invalid': Boolean(error), 'aria-describedby': error ? `${id}-error` : undefined };
 }
 
-const Contact: React.FC<SectionProps<'contact'>> = ({ content, anchor = 'contact' }) => {
+const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor = 'contact' }) => {
   const { getContactNumber, getUiSetting, getFeatureEnabled } = useSettings();
   const uploadsEnabled = getFeatureEnabled('feature.contact.upload.enabled', true);
   const { sectionTitle, heading, subtext, info = {}, socials = [], form = {} } = content;
@@ -131,6 +131,72 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, anchor = 'contact
   const uploadBlocked = !uploadsEnabled || files.length >= maxFiles;
   const uploadHint = buildUploadHint(form.dropzoneHint, allowedTypes, maxFileSizeMb, maxFiles);
 
+  if (variant === 'minimal') {
+    return (
+      <section id={anchor} className="contact contact--minimal">
+        <div className="container">
+          <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>
+          <div className="contact-info">
+            <h3>{heading}</h3>
+            <p>{subtext}</p>
+            <div className="contact-details">
+              <div className="contact-item"><i className="fas fa-map-marker-alt contact-icon"></i><strong>{info.address}</strong></div>
+              <div className="contact-item"><i className="fas fa-phone contact-icon"></i><strong>{info.phone}</strong></div>
+              <div className="contact-item"><i className="fas fa-envelope contact-icon"></i><strong>{info.email}</strong></div>
+            </div>
+            <div className="social-links">
+              {socials.map((s: any, i: number) => {
+                const { label, kind } = socialLabel(s);
+                const linkLang = kind === 'generic' ? 'en' : undefined;
+                return (
+                  <a key={i} href={safeHref(s.href)} className="social-link" aria-label={label} lang={linkLang}>
+                    <i className={s.icon} aria-hidden="true"></i>
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (variant === 'full-width') {
+    return (
+      <section id={anchor} className="contact contact--full-width">
+        <div className="container">
+          <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>
+          <form onSubmit={handleSubmit} className="contact-form" noValidate>
+            {status.success && <div className="alert alert-success">{form.successMsg}</div>}
+            {status.error && <div className="alert alert-error" lang={status.errorLang}>❌ {status.error}</div>}
+            <div className="form-group">
+              <label htmlFor="contact-fw-name">{form.namePlaceholder}</label>
+              <input type="text" name="name" value={formData.name} onChange={handleChange} aria-required="true" {...fieldProps('contact-fw-name', errors.name)} />
+              {errors.name && <div className="field-error" id="contact-fw-name-error">{errors.name}</div>}
+            </div>
+            <div className="form-group">
+              <label htmlFor="contact-fw-email">{form.emailPlaceholder}</label>
+              <input type="email" name="email" value={formData.email} onChange={handleChange} aria-required="true" {...fieldProps('contact-fw-email', errors.email)} />
+              {errors.email && <div className="field-error" id="contact-fw-email-error">{errors.email}</div>}
+            </div>
+            <div className="form-group">
+              <label htmlFor="contact-fw-subject">{form.subjectPlaceholder}</label>
+              <input type="text" name="subject" value={formData.subject} onChange={handleChange} {...fieldProps('contact-fw-subject', errors.subject)} />
+            </div>
+            <div className="form-group">
+              <label htmlFor="contact-fw-message">{form.messagePlaceholder}</label>
+              <textarea name="message" rows={6} value={formData.message} onChange={handleChange} aria-required="true" {...fieldProps('contact-fw-message', errors.message)} />
+              {errors.message && <div className="field-error" id="contact-fw-message-error">{errors.message}</div>}
+            </div>
+            <button type="submit" className="btn btn-primary" disabled={status.loading}>
+              {status.loading ? <><i className="fas fa-spinner fa-spin"></i> {form.sendingLabel}</> : <><i className="fas fa-paper-plane"></i> {form.submitLabel}</>}
+            </button>
+          </form>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section id={anchor} className="contact">
       <div className="container">
@@ -167,13 +233,13 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, anchor = 'contact
 
               <div className="form-group">
                 <label htmlFor="contact-name">{form.namePlaceholder}</label>
-                <input type="text" name="name" value={formData.name} onChange={handleChange} {...fieldProps('contact-name', errors.name)} />
+                <input type="text" name="name" value={formData.name} onChange={handleChange} aria-required="true" {...fieldProps('contact-name', errors.name)} />
                 {errors.name && <div className="field-error" id="contact-name-error">{errors.name}</div>}
               </div>
 
               <div className="form-group">
                 <label htmlFor="contact-email">{form.emailPlaceholder}</label>
-                <input type="email" name="email" value={formData.email} onChange={handleChange} {...fieldProps('contact-email', errors.email)} />
+                <input type="email" name="email" value={formData.email} onChange={handleChange} aria-required="true" {...fieldProps('contact-email', errors.email)} />
                 {errors.email && <div className="field-error" id="contact-email-error">{errors.email}</div>}
               </div>
 
@@ -185,7 +251,7 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, anchor = 'contact
 
               <div className="form-group">
                 <label htmlFor="contact-message">{form.messagePlaceholder}</label>
-                <textarea name="message" rows={4} value={formData.message} onChange={handleChange} {...fieldProps('contact-message', errors.message)} />
+                <textarea name="message" rows={4} value={formData.message} onChange={handleChange} aria-required="true" {...fieldProps('contact-message', errors.message)} />
                 {errors.message && <div className="field-error" id="contact-message-error">{errors.message}</div>}
               </div>
 

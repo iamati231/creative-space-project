@@ -108,7 +108,7 @@ class SectionSchemaValidatorTest {
         List<String> violations = violations("[" + section("carousel", "default", "{}") + "]");
 
         assertEquals(1, violations.size());
-        assertEquals("/0/type: unbekannter Typ 'carousel' (erlaubt: hero, about, services, portfolio, blog, contact, custom, blog-post, header, footer)", violations.get(0));
+        assertEquals("/0/type: unbekannter Typ 'carousel' (erlaubt: hero, about, services, portfolio, blog, contact, custom, blog-post, header, footer, gallery, rich-text, cta, timeline, testimonials, faq)", violations.get(0));
     }
 
     @Test
@@ -140,7 +140,7 @@ class SectionSchemaValidatorTest {
         assertEquals(List.of("/0/variant: unbekannte Variante 'text' für den Typ 'hero' (erlaubt: default, split, editorial, bento)"),
                 violations("[" + section("hero", "text", "{}") + "]"));
         // The variants of the hero are the hero's: another type that is offered one is refused, with the variants it has.
-        assertEquals(List.of("/0/variant: unbekannte Variante 'bento' für den Typ 'about' (erlaubt: default)"),
+        assertEquals(List.of("/0/variant: unbekannte Variante 'bento' für den Typ 'about' (erlaubt: default, editorial, statistics)"),
                 violations("[" + section("about", "bento", "{}") + "]"));
         assertEquals(List.of("/0/variant: unbekannte Variante 'default' für den Typ 'custom' (erlaubt: text, cards)"),
                 violations("[" + section("custom", "default", "{}") + "]"));
@@ -260,7 +260,7 @@ class SectionSchemaValidatorTest {
 
         assertEquals(1, violations.size());
         assertTrue(!violations.get(0).contains("\n") && !violations.get(0).contains("\u0007"), violations.get(0));
-        assertTrue(violations.get(0).length() < 200, violations.get(0));
+        assertTrue(violations.get(0).length() < 350, violations.get(0));
     }
 
     @Test
@@ -302,10 +302,10 @@ class SectionSchemaValidatorTest {
     }
 
     @Test
-    void theTypesOfThePackagedSchema_areTenTheServiceKnows() {
+    void theTypesOfThePackagedSchema_areTheSixteenTheServiceKnows() {
         List<String> violations = validator.violations(json("[{\"id\":\"s\",\"type\":\"x\"}]"), 10);
 
-        assertEquals("/0/type: unbekannter Typ 'x' (erlaubt: hero, about, services, portfolio, blog, contact, custom, blog-post, header, footer)", violations.get(0));
+        assertEquals("/0/type: unbekannter Typ 'x' (erlaubt: hero, about, services, portfolio, blog, contact, custom, blog-post, header, footer, gallery, rich-text, cta, timeline, testimonials, faq)", violations.get(0));
         assertSame(SectionSchemaValidator.shared(), SectionSchemaValidator.shared());
     }
 }

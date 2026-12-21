@@ -11,6 +11,7 @@ import CustomSection from '../components/CustomSection';
 import BlogPost from '../components/BlogPost';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import SectionPlaceholder from '../components/SectionPlaceholder';
 
 export interface SectionDefinition<T extends SectionType> {
   /** Every variant the schema accepts for the type; the first one is the layout a new section starts with. */
@@ -28,17 +29,24 @@ export interface SectionDefinition<T extends SectionType> {
  */
 export const sectionRegistry: { [T in SectionType]: SectionDefinition<T> } = {
   hero: { allowedVariants: ['default', 'split', 'editorial', 'bento'], component: Hero },
-  about: { allowedVariants: ['default'], component: About },
+  about: { allowedVariants: ['default', 'editorial', 'statistics'], component: About },
   services: { allowedVariants: ['default', 'bento', 'list', 'split'], component: Services },
   portfolio: { allowedVariants: ['default', 'grid', 'masonry', 'featured'], component: Portfolio, feature: 'feature.portfolio.enabled' },
-  blog: { allowedVariants: ['default'], component: Blog, feature: 'feature.blog.enabled' },
-  contact: { allowedVariants: ['default'], component: Contact },
+  blog: { allowedVariants: ['default', 'magazine', 'featured'], component: Blog, feature: 'feature.blog.enabled' },
+  contact: { allowedVariants: ['default', 'minimal', 'full-width'], component: Contact },
   custom: { allowedVariants: ['text', 'cards'], component: CustomSection },
   'blog-post': { allowedVariants: ['default'], component: BlogPost },
   // Structural sections: rendered by App.js outside the page body; registered here so the Admin UI
   // can enumerate their variants (issue #38). The components read content/variant from context/settings.
   header: { allowedVariants: ['classic', 'floating', 'minimal'], component: Header as ComponentType<SectionProps<'header'>> },
   footer: { allowedVariants: ['large-cta', 'minimal', 'multi-column'], component: Footer as ComponentType<SectionProps<'footer'>> },
+  // Stub sections: registered for Admin UI variant enumeration; real UI lands in issue #40.
+  gallery: { allowedVariants: ['default'], component: SectionPlaceholder as ComponentType<SectionProps<'gallery'>> },
+  'rich-text': { allowedVariants: ['default'], component: SectionPlaceholder as ComponentType<SectionProps<'rich-text'>> },
+  cta: { allowedVariants: ['default'], component: SectionPlaceholder as ComponentType<SectionProps<'cta'>> },
+  timeline: { allowedVariants: ['default'], component: SectionPlaceholder as ComponentType<SectionProps<'timeline'>> },
+  testimonials: { allowedVariants: ['default'], component: SectionPlaceholder as ComponentType<SectionProps<'testimonials'>> },
+  faq: { allowedVariants: ['default'], component: SectionPlaceholder as ComponentType<SectionProps<'faq'>> },
 };
 
 /**

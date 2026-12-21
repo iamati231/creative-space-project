@@ -949,6 +949,32 @@
   background: transparent;
 }
 
+/* About variants */
+.about--editorial .about-stats {
+  margin-block: 2rem;
+}
+
+.about--statistics .about-stats--large {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 2rem;
+  margin-block: 2rem;
+}
+
+.about--statistics .about-stats--large .stat-value {
+  font-size: clamp(2.5rem, 6vw, 4rem);
+  font-weight: 700;
+  color: var(--color-primary);
+  line-height: 1;
+}
+
+.about--statistics .about-stats--large .stat-label {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--color-text-muted, var(--color-text));
+  margin-top: 0.4rem;
+}
+
 /* ==========================================
    8. SERVICES SECTION
 =========================================== */
@@ -1521,6 +1547,58 @@
   margin-bottom: 0.75rem;
 }
 
+/* Blog variants */
+.blog-magazine__feature {
+  grid-column: 1 / -1;
+}
+
+.blog-magazine__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--content-gap);
+}
+
+.blog-magazine {
+  display: grid;
+  gap: var(--content-gap);
+}
+
+.blog-magazine .blog-magazine__feature img {
+  height: 340px;
+}
+
+.blog-featured__hero img {
+  height: 340px;
+}
+
+.blog-featured__list {
+  list-style: none;
+  padding: 0;
+  margin-top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.blog-featured__item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.blog-featured__item a {
+  color: var(--link-color);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.blog-featured__item a:hover {
+  text-decoration: underline;
+}
+
 .blog-page-subtitle {
   max-width: 680px;
   font-size: 1.03rem;
@@ -1703,6 +1781,16 @@
   object-fit: cover;
   border-radius: calc(var(--radius-base) - 4px);
   margin-bottom: 0.75rem;
+}
+
+/* Contact variants */
+.contact--minimal .contact-info {
+  max-width: 540px;
+}
+
+.contact--full-width .contact-form {
+  max-width: 720px;
+  margin-inline: auto;
 }
 
 .contact-content {
