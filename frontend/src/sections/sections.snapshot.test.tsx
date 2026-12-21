@@ -65,6 +65,27 @@ const FILLED: Record<string, { variant: string; anchor: string; content: Record<
         image: { src: '/img/about.jpg', alt: 'Das Team' },
       },
     },
+    {
+      variant: 'editorial',
+      anchor: 'about-editorial',
+      content: {
+        sectionTitle: 'Über uns',
+        heading: 'Wer wir sind',
+        paragraphs: ['Erster Absatz', 'Zweiter Absatz'],
+        stats: [{ value: '120+', label: 'Projekte' }, { value: '15', label: 'Jahre' }],
+        button: { label: 'Mehr', href: '#contact' },
+      },
+    },
+    {
+      variant: 'statistics',
+      anchor: 'about-statistics',
+      content: {
+        sectionTitle: 'Über uns',
+        heading: 'In Zahlen',
+        stats: [{ value: '120+', label: 'Projekte' }, { value: '15', label: 'Jahre' }, { value: '98%', label: 'Zufrieden' }],
+        paragraphs: ['Wir sind stolz auf unsere Bilanz.'],
+      },
+    },
   ],
   services: [
     {
@@ -126,7 +147,11 @@ const FILLED: Record<string, { variant: string; anchor: string; content: Record<
       },
     },
   ],
-  blog: [{ variant: 'default', anchor: 'blog', content: { sectionTitle: 'Blog', readMoreLabel: 'Weiterlesen' } }],
+  blog: [
+    { variant: 'default', anchor: 'blog', content: { sectionTitle: 'Blog', readMoreLabel: 'Weiterlesen' } },
+    { variant: 'magazine', anchor: 'blog-magazine', content: { sectionTitle: 'Blog', readMoreLabel: 'Weiterlesen' } },
+    { variant: 'featured', anchor: 'blog-featured', content: { sectionTitle: 'Blog', readMoreLabel: 'Weiterlesen' } },
+  ],
   contact: [
     {
       variant: 'default',
@@ -152,6 +177,33 @@ const FILLED: Record<string, { variant: string; anchor: string; content: Record<
         },
       },
     },
+    {
+      variant: 'minimal',
+      anchor: 'contact-minimal',
+      content: {
+        sectionTitle: 'Kontakt',
+        heading: 'So erreichen Sie uns',
+        subtext: 'Wir melden uns schnell',
+        info: { address: 'Musterstraße 1', phone: '+49 123 456', email: 'info@example.org' },
+        socials: [{ icon: 'fab fa-linkedin-in', href: 'https://example.org/in' }],
+      },
+    },
+    {
+      variant: 'full-width',
+      anchor: 'contact-fw',
+      content: {
+        sectionTitle: 'Schreib uns',
+        form: {
+          namePlaceholder: 'Name',
+          emailPlaceholder: 'E-Mail',
+          subjectPlaceholder: 'Betreff',
+          messagePlaceholder: 'Nachricht',
+          submitLabel: 'Senden',
+          sendingLabel: 'Sende …',
+          successMsg: 'Danke!',
+        },
+      },
+    },
   ],
   custom: [
     {
@@ -170,6 +222,12 @@ const FILLED: Record<string, { variant: string; anchor: string; content: Record<
     },
   ],
   'blog-post': [{ variant: 'default', anchor: 'post', content: POSTS[0] }],
+  gallery: [{ variant: 'default', anchor: 'gallery', content: { sectionTitle: 'Galerie' } }],
+  'rich-text': [{ variant: 'default', anchor: 'rich-text', content: { sectionTitle: 'Text', content: 'Inhalt folgt.' } }],
+  cta: [{ variant: 'default', anchor: 'cta', content: { sectionTitle: 'Jetzt starten', heading: 'Bereit?', text: 'Nehmen Sie Kontakt auf.' } }],
+  timeline: [{ variant: 'default', anchor: 'timeline', content: { sectionTitle: 'Geschichte', items: [{ title: '2010', text: 'Gründung' }] } }],
+  testimonials: [{ variant: 'default', anchor: 'testimonials', content: { sectionTitle: 'Stimmen', items: [{ text: 'Toller Service', author: 'Anna M.' }] } }],
+  faq: [{ variant: 'default', anchor: 'faq', content: { sectionTitle: 'FAQ', items: [{ question: 'Wie?', answer: 'So.' }] } }],
 };
 
 const CASES: Case[] = Object.entries(FILLED).flatMap(([type, filled]) => [

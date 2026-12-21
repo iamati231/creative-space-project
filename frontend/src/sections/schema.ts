@@ -15,7 +15,7 @@
  *    translation service need to know them). It becomes the schema keyword `x-translatable`.
  */
 
-export type SectionType = 'hero' | 'about' | 'services' | 'portfolio' | 'blog' | 'contact' | 'custom' | 'blog-post' | 'header' | 'footer';
+export type SectionType = 'hero' | 'about' | 'services' | 'portfolio' | 'blog' | 'contact' | 'custom' | 'blog-post' | 'header' | 'footer' | 'gallery' | 'rich-text' | 'cta' | 'timeline' | 'testimonials' | 'faq';
 
 /** The mark of an open object: unknown fields are allowed (the generator emits no `additionalProperties: false` for it). */
 interface Open {
@@ -184,6 +184,67 @@ interface CustomContent extends Open {
 interface HeaderContent extends Open {}
 interface FooterContent extends Open {}
 
+// ── Stub section types (#39): registered so the Admin UI can enumerate variants; UI implemented in #40 ──
+
+interface GalleryContent extends Open {
+  /** @x-translatable true */
+  sectionTitle?: string;
+}
+
+interface RichTextContent extends Open {
+  /** @x-translatable true */
+  sectionTitle?: string;
+  /** @x-translatable true */
+  content?: string;
+}
+
+interface CtaContent extends Open {
+  /** @x-translatable true */
+  sectionTitle?: string;
+  /** @x-translatable true */
+  heading?: string;
+  /** @x-translatable true */
+  text?: string;
+  button?: Link;
+}
+
+interface TimelineItem extends Open {
+  /** @x-translatable true */
+  title?: string;
+  /** @x-translatable true */
+  text?: string;
+  date?: string;
+}
+interface TimelineContent extends Open {
+  /** @x-translatable true */
+  sectionTitle?: string;
+  items?: TimelineItem[];
+}
+
+interface TestimonialItem extends Open {
+  /** @x-translatable true */
+  text?: string;
+  author?: string;
+  image?: string;
+}
+interface TestimonialsContent extends Open {
+  /** @x-translatable true */
+  sectionTitle?: string;
+  items?: TestimonialItem[];
+}
+
+interface FaqItem extends Open {
+  /** @x-translatable true */
+  question?: string;
+  /** @x-translatable true */
+  answer?: string;
+}
+interface FaqContent extends Open {
+  /** @x-translatable true */
+  sectionTitle?: string;
+  items?: FaqItem[];
+}
+
 /** A blog post as the page of its own, without its `published` flag (that is the page's published revision). */
 interface BlogPostContent extends Open {
   /** @x-translatable true */
@@ -223,12 +284,18 @@ interface Envelope<T extends SectionType, V extends string, C> {
  */
 export type Section =
   | Envelope<'hero', 'default' | 'split' | 'editorial' | 'bento', HeroContent>
-  | Envelope<'about', 'default', AboutContent>
+  | Envelope<'about', 'default' | 'editorial' | 'statistics', AboutContent>
   | Envelope<'services', 'default' | 'bento' | 'list' | 'split', ServicesContent>
   | Envelope<'portfolio', 'default' | 'grid' | 'masonry' | 'featured', PortfolioContent>
-  | Envelope<'blog', 'default', BlogContent>
-  | Envelope<'contact', 'default', ContactContent>
+  | Envelope<'blog', 'default' | 'magazine' | 'featured', BlogContent>
+  | Envelope<'contact', 'default' | 'minimal' | 'full-width', ContactContent>
   | Envelope<'custom', 'text' | 'cards', CustomContent>
   | Envelope<'blog-post', 'default', BlogPostContent>
   | Envelope<'header', 'classic' | 'floating' | 'minimal', HeaderContent>
-  | Envelope<'footer', 'large-cta' | 'minimal' | 'multi-column', FooterContent>;
+  | Envelope<'footer', 'large-cta' | 'minimal' | 'multi-column', FooterContent>
+  | Envelope<'gallery', 'default', GalleryContent>
+  | Envelope<'rich-text', 'default', RichTextContent>
+  | Envelope<'cta', 'default', CtaContent>
+  | Envelope<'timeline', 'default', TimelineContent>
+  | Envelope<'testimonials', 'default', TestimonialsContent>
+  | Envelope<'faq', 'default', FaqContent>;

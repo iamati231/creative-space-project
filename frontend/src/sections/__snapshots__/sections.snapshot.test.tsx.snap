@@ -21,9 +21,6 @@ exports[`about/default empty 1`] = `
             class="section-title"
           />
           <h3 />
-          <div
-            class="about-stats"
-          />
           <a
             class="btn btn-primary"
             href="#"
@@ -139,6 +136,182 @@ exports[`about/default filled 1`] = `
           </div>
         </div>
       </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`about/editorial empty 1`] = `
+<div>
+  <section
+    class="about about--editorial"
+    id="about-editorial"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+      />
+      <h3 />
+    </div>
+  </section>
+</div>
+`;
+
+exports[`about/editorial filled 1`] = `
+<div>
+  <section
+    class="about about--editorial"
+    id="about-editorial"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+      >
+        Über uns
+      </h2>
+      <h3>
+        Wer wir sind
+      </h3>
+      <p>
+        Erster Absatz
+      </p>
+      <p>
+        Zweiter Absatz
+      </p>
+      <div
+        class="about-stats"
+      >
+        <div
+          class="stat-item"
+        >
+          <span
+            class="stat-value"
+          >
+            120+
+          </span>
+          <span
+            class="stat-label"
+          >
+            Projekte
+          </span>
+        </div>
+        <div
+          class="stat-item"
+        >
+          <span
+            class="stat-value"
+          >
+            15
+          </span>
+          <span
+            class="stat-label"
+          >
+            Jahre
+          </span>
+        </div>
+      </div>
+      <a
+        class="btn btn-primary"
+        href="#contact"
+      >
+        Mehr
+      </a>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`about/statistics empty 1`] = `
+<div>
+  <section
+    class="about about--statistics"
+    id="about-statistics"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+      />
+      <h3 />
+      <div
+        class="about-stats about-stats--large"
+      />
+    </div>
+  </section>
+</div>
+`;
+
+exports[`about/statistics filled 1`] = `
+<div>
+  <section
+    class="about about--statistics"
+    id="about-statistics"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+      >
+        Über uns
+      </h2>
+      <h3>
+        In Zahlen
+      </h3>
+      <div
+        class="about-stats about-stats--large"
+      >
+        <div
+          class="stat-item"
+        >
+          <span
+            class="stat-value"
+          >
+            120+
+          </span>
+          <span
+            class="stat-label"
+          >
+            Projekte
+          </span>
+        </div>
+        <div
+          class="stat-item"
+        >
+          <span
+            class="stat-value"
+          >
+            15
+          </span>
+          <span
+            class="stat-label"
+          >
+            Jahre
+          </span>
+        </div>
+        <div
+          class="stat-item"
+        >
+          <span
+            class="stat-value"
+          >
+            98%
+          </span>
+          <span
+            class="stat-label"
+          >
+            Zufrieden
+          </span>
+        </div>
+      </div>
+      <p>
+        Wir sind stolz auf unsere Bilanz.
+      </p>
     </div>
   </section>
 </div>
@@ -274,6 +447,255 @@ exports[`blog/default filled 1`] = `
             >
               Weiterlesen
             </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`blog/featured empty 1`] = `
+<div>
+  <section
+    class="blog blog--featured"
+    id="blog-featured"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      />
+      <p
+        class="section-status section-status--empty"
+      >
+        Noch keine Blogbeiträge veröffentlicht.
+      </p>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`blog/featured filled 1`] = `
+<div>
+  <section
+    class="blog blog--featured"
+    id="blog-featured"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      >
+        Blog
+      </h2>
+      <div
+        class="blog-card blog-featured__hero"
+        data-aos="fade-up"
+        data-aos-delay="0"
+      >
+        <img
+          alt="Erster Post"
+          loading="lazy"
+          src="/img/post-1.jpg"
+        />
+        <div
+          class="blog-content"
+        >
+          <div
+            class="blog-meta"
+          >
+            <span
+              class="blog-date"
+            >
+              2026-01-01
+            </span>
+            <span
+              class="blog-separator"
+            >
+              ·
+            </span>
+            <span
+              class="blog-author"
+            >
+              Ada
+            </span>
+          </div>
+          <h3>
+            Erster Post
+          </h3>
+          <p>
+            Ein kurzer Auszug
+          </p>
+          <a
+            class="blog-link"
+            href="/blog/erster-post"
+          >
+            Weiterlesen
+          </a>
+        </div>
+      </div>
+      <ul
+        class="blog-featured__list"
+      >
+        <li
+          class="blog-featured__item"
+        >
+          <a
+            href="/blog/zweiter-post"
+          >
+            Zweiter Post
+          </a>
+          <span
+            class="blog-date"
+          >
+            2026-02-02
+          </span>
+        </li>
+      </ul>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`blog/magazine empty 1`] = `
+<div>
+  <section
+    class="blog blog--magazine"
+    id="blog-magazine"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      />
+      <p
+        class="section-status section-status--empty"
+      >
+        Noch keine Blogbeiträge veröffentlicht.
+      </p>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`blog/magazine filled 1`] = `
+<div>
+  <section
+    class="blog blog--magazine"
+    id="blog-magazine"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      >
+        Blog
+      </h2>
+      <div
+        class="blog-magazine"
+      >
+        <div
+          class="blog-card blog-magazine__feature"
+          data-aos="fade-up"
+          data-aos-delay="0"
+        >
+          <img
+            alt="Erster Post"
+            loading="lazy"
+            src="/img/post-1.jpg"
+          />
+          <div
+            class="blog-content"
+          >
+            <div
+              class="blog-meta"
+            >
+              <span
+                class="blog-date"
+              >
+                2026-01-01
+              </span>
+              <span
+                class="blog-separator"
+              >
+                ·
+              </span>
+              <span
+                class="blog-author"
+              >
+                Ada
+              </span>
+            </div>
+            <h3>
+              Erster Post
+            </h3>
+            <p>
+              Ein kurzer Auszug
+            </p>
+            <a
+              class="blog-link"
+              href="/blog/erster-post"
+            >
+              Weiterlesen
+            </a>
+          </div>
+        </div>
+        <div
+          class="blog-magazine__grid"
+        >
+          <div
+            class="blog-card"
+            data-aos="fade-up"
+            data-aos-delay="100"
+          >
+            <img
+              alt="Zweiter Post"
+              loading="lazy"
+            />
+            <div
+              class="blog-content"
+            >
+              <div
+                class="blog-meta"
+              >
+                <span
+                  class="blog-date"
+                >
+                  2026-02-02
+                </span>
+                <span
+                  class="blog-separator"
+                >
+                  ·
+                </span>
+                <span
+                  class="blog-author"
+                >
+                  Bob
+                </span>
+              </div>
+              <h3>
+                Zweiter Post
+              </h3>
+              <p>
+                Noch ein Auszug
+              </p>
+              <a
+                class="blog-link"
+                href="/blog/zweiter-post"
+              >
+                Weiterlesen
+              </a>
+            </div>
           </div>
         </div>
       </div>
@@ -461,6 +883,7 @@ exports[`contact/default empty 1`] = `
               />
               <input
                 aria-invalid="false"
+                aria-required="true"
                 id="contact-name"
                 name="name"
                 type="text"
@@ -475,6 +898,7 @@ exports[`contact/default empty 1`] = `
               />
               <input
                 aria-invalid="false"
+                aria-required="true"
                 id="contact-email"
                 name="email"
                 type="email"
@@ -503,6 +927,7 @@ exports[`contact/default empty 1`] = `
               />
               <textarea
                 aria-invalid="false"
+                aria-required="true"
                 id="contact-message"
                 name="message"
                 rows="4"
@@ -675,6 +1100,7 @@ exports[`contact/default filled 1`] = `
               </label>
               <input
                 aria-invalid="false"
+                aria-required="true"
                 id="contact-name"
                 name="name"
                 type="text"
@@ -691,6 +1117,7 @@ exports[`contact/default filled 1`] = `
               </label>
               <input
                 aria-invalid="false"
+                aria-required="true"
                 id="contact-email"
                 name="email"
                 type="email"
@@ -723,6 +1150,7 @@ exports[`contact/default filled 1`] = `
               </label>
               <textarea
                 aria-invalid="false"
+                aria-required="true"
                 id="contact-message"
                 name="message"
                 rows="4"
@@ -789,6 +1217,358 @@ exports[`contact/default filled 1`] = `
           </form>
         </div>
       </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`contact/full-width empty 1`] = `
+<div>
+  <section
+    class="contact contact--full-width"
+    id="contact-fw"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      />
+      <form
+        class="contact-form"
+        novalidate=""
+      >
+        <div
+          class="form-group"
+        >
+          <label
+            for="contact-fw-name"
+          />
+          <input
+            aria-invalid="false"
+            aria-required="true"
+            id="contact-fw-name"
+            name="name"
+            type="text"
+            value=""
+          />
+        </div>
+        <div
+          class="form-group"
+        >
+          <label
+            for="contact-fw-email"
+          />
+          <input
+            aria-invalid="false"
+            aria-required="true"
+            id="contact-fw-email"
+            name="email"
+            type="email"
+            value=""
+          />
+        </div>
+        <div
+          class="form-group"
+        >
+          <label
+            for="contact-fw-subject"
+          />
+          <input
+            aria-invalid="false"
+            id="contact-fw-subject"
+            name="subject"
+            type="text"
+            value=""
+          />
+        </div>
+        <div
+          class="form-group"
+        >
+          <label
+            for="contact-fw-message"
+          />
+          <textarea
+            aria-invalid="false"
+            aria-required="true"
+            id="contact-fw-message"
+            name="message"
+            rows="6"
+          />
+        </div>
+        <button
+          class="btn btn-primary"
+          type="submit"
+        >
+          <i
+            class="fas fa-paper-plane"
+          />
+           
+        </button>
+      </form>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`contact/full-width filled 1`] = `
+<div>
+  <section
+    class="contact contact--full-width"
+    id="contact-fw"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      >
+        Schreib uns
+      </h2>
+      <form
+        class="contact-form"
+        novalidate=""
+      >
+        <div
+          class="form-group"
+        >
+          <label
+            for="contact-fw-name"
+          >
+            Name
+          </label>
+          <input
+            aria-invalid="false"
+            aria-required="true"
+            id="contact-fw-name"
+            name="name"
+            type="text"
+            value=""
+          />
+        </div>
+        <div
+          class="form-group"
+        >
+          <label
+            for="contact-fw-email"
+          >
+            E-Mail
+          </label>
+          <input
+            aria-invalid="false"
+            aria-required="true"
+            id="contact-fw-email"
+            name="email"
+            type="email"
+            value=""
+          />
+        </div>
+        <div
+          class="form-group"
+        >
+          <label
+            for="contact-fw-subject"
+          >
+            Betreff
+          </label>
+          <input
+            aria-invalid="false"
+            id="contact-fw-subject"
+            name="subject"
+            type="text"
+            value=""
+          />
+        </div>
+        <div
+          class="form-group"
+        >
+          <label
+            for="contact-fw-message"
+          >
+            Nachricht
+          </label>
+          <textarea
+            aria-invalid="false"
+            aria-required="true"
+            id="contact-fw-message"
+            name="message"
+            rows="6"
+          />
+        </div>
+        <button
+          class="btn btn-primary"
+          type="submit"
+        >
+          <i
+            class="fas fa-paper-plane"
+          />
+           
+          Senden
+        </button>
+      </form>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`contact/minimal empty 1`] = `
+<div>
+  <section
+    class="contact contact--minimal"
+    id="contact-minimal"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      />
+      <div
+        class="contact-info"
+      >
+        <h3 />
+        <p />
+        <div
+          class="contact-details"
+        >
+          <div
+            class="contact-item"
+          >
+            <i
+              class="fas fa-map-marker-alt contact-icon"
+            />
+            <strong />
+          </div>
+          <div
+            class="contact-item"
+          >
+            <i
+              class="fas fa-phone contact-icon"
+            />
+            <strong />
+          </div>
+          <div
+            class="contact-item"
+          >
+            <i
+              class="fas fa-envelope contact-icon"
+            />
+            <strong />
+          </div>
+        </div>
+        <div
+          class="social-links"
+        />
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`contact/minimal filled 1`] = `
+<div>
+  <section
+    class="contact contact--minimal"
+    id="contact-minimal"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+        data-aos="fade-right"
+      >
+        Kontakt
+      </h2>
+      <div
+        class="contact-info"
+      >
+        <h3>
+          So erreichen Sie uns
+        </h3>
+        <p>
+          Wir melden uns schnell
+        </p>
+        <div
+          class="contact-details"
+        >
+          <div
+            class="contact-item"
+          >
+            <i
+              class="fas fa-map-marker-alt contact-icon"
+            />
+            <strong>
+              Musterstraße 1
+            </strong>
+          </div>
+          <div
+            class="contact-item"
+          >
+            <i
+              class="fas fa-phone contact-icon"
+            />
+            <strong>
+              +49 123 456
+            </strong>
+          </div>
+          <div
+            class="contact-item"
+          >
+            <i
+              class="fas fa-envelope contact-icon"
+            />
+            <strong>
+              info@example.org
+            </strong>
+          </div>
+        </div>
+        <div
+          class="social-links"
+        >
+          <a
+            aria-label="LinkedIn"
+            class="social-link"
+            href="https://example.org/in"
+          >
+            <i
+              aria-hidden="true"
+              class="fab fa-linkedin-in"
+            />
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`cta/default empty 1`] = `
+<div>
+  <section
+    data-section-placeholder="true"
+    id="cta"
+  />
+</div>
+`;
+
+exports[`cta/default filled 1`] = `
+<div>
+  <section
+    data-section-placeholder="true"
+    id="cta"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+      >
+        Jetzt starten
+      </h2>
     </div>
   </section>
 </div>
@@ -927,6 +1707,62 @@ exports[`custom/text filled 1`] = `
           Los
         </a>
       </div>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`faq/default empty 1`] = `
+<div>
+  <section
+    data-section-placeholder="true"
+    id="faq"
+  />
+</div>
+`;
+
+exports[`faq/default filled 1`] = `
+<div>
+  <section
+    data-section-placeholder="true"
+    id="faq"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+      >
+        FAQ
+      </h2>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`gallery/default empty 1`] = `
+<div>
+  <section
+    data-section-placeholder="true"
+    id="gallery"
+  />
+</div>
+`;
+
+exports[`gallery/default filled 1`] = `
+<div>
+  <section
+    data-section-placeholder="true"
+    id="gallery"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+      >
+        Galerie
+      </h2>
     </div>
   </section>
 </div>
@@ -1526,6 +2362,34 @@ exports[`portfolio/default filled 1`] = `
 </div>
 `;
 
+exports[`rich-text/default empty 1`] = `
+<div>
+  <section
+    data-section-placeholder="true"
+    id="rich-text"
+  />
+</div>
+`;
+
+exports[`rich-text/default filled 1`] = `
+<div>
+  <section
+    data-section-placeholder="true"
+    id="rich-text"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+      >
+        Text
+      </h2>
+    </div>
+  </section>
+</div>
+`;
+
 exports[`services/bento empty 1`] = `
 <div>
   <section
@@ -1861,6 +2725,62 @@ exports[`services/split filled 1`] = `
           </div>
         </li>
       </ul>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`testimonials/default empty 1`] = `
+<div>
+  <section
+    data-section-placeholder="true"
+    id="testimonials"
+  />
+</div>
+`;
+
+exports[`testimonials/default filled 1`] = `
+<div>
+  <section
+    data-section-placeholder="true"
+    id="testimonials"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+      >
+        Stimmen
+      </h2>
+    </div>
+  </section>
+</div>
+`;
+
+exports[`timeline/default empty 1`] = `
+<div>
+  <section
+    data-section-placeholder="true"
+    id="timeline"
+  />
+</div>
+`;
+
+exports[`timeline/default filled 1`] = `
+<div>
+  <section
+    data-section-placeholder="true"
+    id="timeline"
+  >
+    <div
+      class="container"
+    >
+      <h2
+        class="section-title"
+      >
+        Geschichte
+      </h2>
     </div>
   </section>
 </div>
