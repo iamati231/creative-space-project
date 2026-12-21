@@ -1,4 +1,5 @@
 import React from 'react';
+import { safeHref } from '../utils/safeUrl';
 import type { SectionProps } from '../sections/types';
 
 const Cta: React.FC<SectionProps<'cta'>> = ({ content, anchor = 'cta' }) => {
@@ -10,7 +11,7 @@ const Cta: React.FC<SectionProps<'cta'>> = ({ content, anchor = 'cta' }) => {
         {heading && <h2 className="cta-banner__heading">{heading}</h2>}
         {text && <p className="cta-banner__text">{text}</p>}
         {button?.href && (
-          <a href={button.href} className="btn btn--primary cta-banner__btn">
+          <a href={safeHref(button.href)} className="btn btn--primary cta-banner__btn">
             {button.label || button.href}
           </a>
         )}

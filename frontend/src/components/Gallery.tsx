@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { safeMediaSrc } from '../utils/safeUrl';
 import type { SectionProps } from '../sections/types';
 
 const Gallery: React.FC<SectionProps<'gallery'>> = ({ content, variant, anchor = 'gallery' }) => {
@@ -46,11 +47,11 @@ const Gallery: React.FC<SectionProps<'gallery'>> = ({ content, variant, anchor =
             onClick={e => openLightbox(i, e.currentTarget)}
             aria-label={img.alt || `Bild ${i + 1} öffnen`}
           >
-            <img src={img.src} alt={img.alt || ''} loading="lazy" />
+            <img src={safeMediaSrc(img.src)} alt={img.alt || ''} loading="lazy" />
           </button>
         ) : (
           <figure key={i} className="gallery-grid__item">
-            <img src={img.src} alt={img.alt || ''} loading="lazy" />
+            <img src={safeMediaSrc(img.src)} alt={img.alt || ''} loading="lazy" />
           </figure>
         );
       })}
@@ -75,7 +76,7 @@ const Gallery: React.FC<SectionProps<'gallery'>> = ({ content, variant, anchor =
           <button ref={closeRef} className="gallery-lightbox__close" onClick={closeLightbox} aria-label="Schließen">×</button>
           <button className="gallery-lightbox__nav gallery-lightbox__nav--prev" onClick={prev} aria-label="Vorheriges Bild">‹</button>
           <img
-            src={images[lightboxIndex]?.src}
+            src={safeMediaSrc(images[lightboxIndex]?.src)}
             alt={images[lightboxIndex]?.alt || ''}
             className="gallery-lightbox__img"
           />

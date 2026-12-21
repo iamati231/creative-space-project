@@ -1,4 +1,5 @@
 import React from 'react';
+import { safeMediaSrc } from '../utils/safeUrl';
 import type { SectionProps } from '../sections/types';
 
 const Testimonials: React.FC<SectionProps<'testimonials'>> = ({ content, variant, anchor = 'testimonials' }) => {
@@ -14,7 +15,7 @@ const Testimonials: React.FC<SectionProps<'testimonials'>> = ({ content, variant
             <blockquote className="testimonials-featured__quote">
               <p className="testimonials-featured__text">{first.text}</p>
               <footer className="testimonials-featured__author">
-                {first.image && <img src={first.image} alt="" className="testimonials-featured__img" aria-hidden="true" />}
+                {first.image && <img src={safeMediaSrc(first.image)} alt="" className="testimonials-featured__img" aria-hidden="true" />}
                 <cite>{first.author}</cite>
               </footer>
             </blockquote>
@@ -25,7 +26,7 @@ const Testimonials: React.FC<SectionProps<'testimonials'>> = ({ content, variant
                 <blockquote key={i} className="testimonial-card">
                   <p>{item.text}</p>
                   <footer>
-                    {item.image && <img src={item.image} alt="" aria-hidden="true" />}
+                    {item.image && <img src={safeMediaSrc(item.image)} alt="" aria-hidden="true" />}
                     <cite>{item.author}</cite>
                   </footer>
                 </blockquote>
@@ -47,7 +48,7 @@ const Testimonials: React.FC<SectionProps<'testimonials'>> = ({ content, variant
             <blockquote key={i} className="testimonial-card">
               <p>{item.text}</p>
               <footer>
-                {item.image && <img src={item.image} alt="" aria-hidden="true" />}
+                {item.image && <img src={safeMediaSrc(item.image)} alt="" aria-hidden="true" />}
                 <cite>{item.author}</cite>
               </footer>
             </blockquote>
