@@ -108,7 +108,7 @@ class SectionSchemaValidatorTest {
         List<String> violations = violations("[" + section("carousel", "default", "{}") + "]");
 
         assertEquals(1, violations.size());
-        assertEquals("/0/type: unbekannter Typ 'carousel' (erlaubt: hero, about, services, portfolio, blog, contact, custom, blog-post)", violations.get(0));
+        assertEquals("/0/type: unbekannter Typ 'carousel' (erlaubt: hero, about, services, portfolio, blog, contact, custom, blog-post, header, footer)", violations.get(0));
     }
 
     @Test
@@ -302,10 +302,10 @@ class SectionSchemaValidatorTest {
     }
 
     @Test
-    void theTypesOfThePackagedSchema_areTheEightTheServiceKnows() {
+    void theTypesOfThePackagedSchema_areTenTheServiceKnows() {
         List<String> violations = validator.violations(json("[{\"id\":\"s\",\"type\":\"x\"}]"), 10);
 
-        assertEquals("/0/type: unbekannter Typ 'x' (erlaubt: hero, about, services, portfolio, blog, contact, custom, blog-post)", violations.get(0));
+        assertEquals("/0/type: unbekannter Typ 'x' (erlaubt: hero, about, services, portfolio, blog, contact, custom, blog-post, header, footer)", violations.get(0));
         assertSame(SectionSchemaValidator.shared(), SectionSchemaValidator.shared());
     }
 }

@@ -16,6 +16,7 @@ export const uiResources = {
   de: {
     ui: {
       hero: { scrollDown: 'Zum nächsten Abschnitt' },
+      portfolio: { carousel: 'Portfolio-Präsentation', prev: 'Vorheriges Projekt', next: 'Nächstes Projekt', dots: 'Projektauswahl' },
       header: {
         language: 'Zu Englisch wechseln (EN)',
         colorMode: {
@@ -29,6 +30,7 @@ export const uiResources = {
   en: {
     ui: {
       hero: { scrollDown: 'Go to next section' },
+      portfolio: { carousel: 'Portfolio slideshow', prev: 'Previous project', next: 'Next project', dots: 'Select project' },
       header: {
         language: 'Switch to German (DE)',
         colorMode: {

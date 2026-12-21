@@ -15,7 +15,7 @@ jest.mock('../context/ContentContext', () => ({
   useContent: () => ({ langOf: (path: string) => mockLangOf(path) }),
 }));
 jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ i18n: { resolvedLanguage: 'de', language: 'de' } }),
+  useTranslation: () => ({ t: (key: string, fb?: string) => fb ?? key, i18n: { resolvedLanguage: 'de', language: 'de' } }),
 }));
 
 const content = {

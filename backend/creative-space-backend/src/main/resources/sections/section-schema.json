@@ -291,7 +291,12 @@
         },
         "variant": {
           "type": "string",
-          "const": "default"
+          "enum": [
+            "default",
+            "grid",
+            "masonry",
+            "featured"
+          ]
         },
         "visible": {
           "type": "boolean"
@@ -671,6 +676,95 @@
             }
           },
           "description": "A blog post as the page of its own, without its `published` flag (that is the page's published revision)."
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "variant",
+        "visible",
+        "anchor",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique within a page: the translation snapshot keys depend on it.",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "const": "header"
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "classic",
+            "floating",
+            "minimal"
+          ]
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "anchor": {
+          "type": "string",
+          "description": "The element id the navigation links to.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "content": {
+          "type": "object",
+          "properties": {},
+          "description": "Structural sections: content is managed via branding settings, not the section envelope."
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "variant",
+        "visible",
+        "anchor",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique within a page: the translation snapshot keys depend on it.",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "const": "footer"
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "large-cta",
+            "minimal",
+            "multi-column"
+          ]
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "anchor": {
+          "type": "string",
+          "description": "The element id the navigation links to.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "content": {
+          "type": "object",
+          "properties": {}
         }
       },
       "required": [

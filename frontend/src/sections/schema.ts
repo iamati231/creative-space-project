@@ -15,7 +15,7 @@
  *    translation service need to know them). It becomes the schema keyword `x-translatable`.
  */
 
-export type SectionType = 'hero' | 'about' | 'services' | 'portfolio' | 'blog' | 'contact' | 'custom' | 'blog-post';
+export type SectionType = 'hero' | 'about' | 'services' | 'portfolio' | 'blog' | 'contact' | 'custom' | 'blog-post' | 'header' | 'footer';
 
 /** The mark of an open object: unknown fields are allowed (the generator emits no `additionalProperties: false` for it). */
 interface Open {
@@ -180,6 +180,10 @@ interface CustomContent extends Open {
   button?: Link;
 }
 
+/** Structural sections: content is managed via branding settings, not the section envelope. */
+interface HeaderContent extends Open {}
+interface FooterContent extends Open {}
+
 /** A blog post as the page of its own, without its `published` flag (that is the page's published revision). */
 interface BlogPostContent extends Open {
   /** @x-translatable true */
@@ -221,8 +225,10 @@ export type Section =
   | Envelope<'hero', 'default' | 'split' | 'editorial' | 'bento', HeroContent>
   | Envelope<'about', 'default', AboutContent>
   | Envelope<'services', 'default' | 'bento' | 'list' | 'split', ServicesContent>
-  | Envelope<'portfolio', 'default', PortfolioContent>
+  | Envelope<'portfolio', 'default' | 'grid' | 'masonry' | 'featured', PortfolioContent>
   | Envelope<'blog', 'default', BlogContent>
   | Envelope<'contact', 'default', ContactContent>
   | Envelope<'custom', 'text' | 'cards', CustomContent>
-  | Envelope<'blog-post', 'default', BlogPostContent>;
+  | Envelope<'blog-post', 'default', BlogPostContent>
+  | Envelope<'header', 'classic' | 'floating' | 'minimal', HeaderContent>
+  | Envelope<'footer', 'large-cta' | 'minimal' | 'multi-column', FooterContent>;

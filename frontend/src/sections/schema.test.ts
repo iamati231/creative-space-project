@@ -70,7 +70,9 @@ describe('the section schema', () => {
         (marked[typeOf(alternative)] ||= []).push(at);
       })
     );
-    alternatives.map(typeOf).forEach((type) => expect({ type, marked: (marked[type] ?? []).length > 0 }).toEqual({ type, marked: true }));
+    // Structural sections (header, footer) carry no inline content — their text lives in branding settings.
+    const STRUCTURAL = new Set(['header', 'footer']);
+    alternatives.map(typeOf).filter((type) => !STRUCTURAL.has(type)).forEach((type) => expect({ type, marked: (marked[type] ?? []).length > 0 }).toEqual({ type, marked: true }));
     // A few that the editor and the translation snapshot rely on.
     expect(marked.hero).toEqual(expect.arrayContaining(['title', 'subtitle', 'buttons.primary.label']));
     expect(marked.contact).toEqual(expect.arrayContaining(['heading', 'form.successMsg', 'socials[].label']));
