@@ -1549,26 +1549,40 @@ exports[`contact/minimal filled 1`] = `
 exports[`cta/default empty 1`] = `
 <div>
   <section
-    data-section-placeholder="true"
+    class="cta-banner"
     id="cta"
-  />
+  >
+    <div
+      class="container cta-banner__inner"
+    />
+  </section>
 </div>
 `;
 
 exports[`cta/default filled 1`] = `
 <div>
   <section
-    data-section-placeholder="true"
+    class="cta-banner"
     id="cta"
   >
     <div
-      class="container"
+      class="container cta-banner__inner"
     >
-      <h2
-        class="section-title"
+      <p
+        class="cta-banner__label"
       >
         Jetzt starten
+      </p>
+      <h2
+        class="cta-banner__heading"
+      >
+        Bereit?
       </h2>
+      <p
+        class="cta-banner__text"
+      >
+        Nehmen Sie Kontakt auf.
+      </p>
     </div>
   </section>
 </div>
@@ -1715,16 +1729,24 @@ exports[`custom/text filled 1`] = `
 exports[`faq/default empty 1`] = `
 <div>
   <section
-    data-section-placeholder="true"
+    class="faq faq--accordion"
     id="faq"
-  />
+  >
+    <div
+      class="container"
+    >
+      <dl
+        class="faq-accordion"
+      />
+    </div>
+  </section>
 </div>
 `;
 
 exports[`faq/default filled 1`] = `
 <div>
   <section
-    data-section-placeholder="true"
+    class="faq faq--accordion"
     id="faq"
   >
     <div
@@ -1735,6 +1757,40 @@ exports[`faq/default filled 1`] = `
       >
         FAQ
       </h2>
+      <dl
+        class="faq-accordion"
+      >
+        <div
+          class="faq-accordion__item"
+        >
+          <dt>
+            <button
+              aria-controls="faq-panel-0"
+              aria-expanded="false"
+              class="faq-accordion__btn"
+              id="faq-btn-0"
+            >
+              Wie?
+              <span
+                aria-hidden="true"
+                class="faq-accordion__icon"
+              >
+                +
+              </span>
+            </button>
+          </dt>
+          <dd
+            aria-labelledby="faq-btn-0"
+            hidden=""
+            id="faq-panel-0"
+            role="region"
+          >
+            <p>
+              So.
+            </p>
+          </dd>
+        </div>
+      </dl>
     </div>
   </section>
 </div>
@@ -1743,16 +1799,24 @@ exports[`faq/default filled 1`] = `
 exports[`gallery/default empty 1`] = `
 <div>
   <section
-    data-section-placeholder="true"
+    class="gallery gallery--default"
     id="gallery"
-  />
+  >
+    <div
+      class="container"
+    >
+      <div
+        class="gallery-grid"
+      />
+    </div>
+  </section>
 </div>
 `;
 
 exports[`gallery/default filled 1`] = `
 <div>
   <section
-    data-section-placeholder="true"
+    class="gallery gallery--default"
     id="gallery"
   >
     <div
@@ -1763,6 +1827,9 @@ exports[`gallery/default filled 1`] = `
       >
         Galerie
       </h2>
+      <div
+        class="gallery-grid"
+      />
     </div>
   </section>
 </div>
@@ -2365,26 +2432,35 @@ exports[`portfolio/default filled 1`] = `
 exports[`rich-text/default empty 1`] = `
 <div>
   <section
-    data-section-placeholder="true"
+    class="rich-text"
     id="rich-text"
-  />
+  >
+    <div
+      class="container rich-text__inner"
+    />
+  </section>
 </div>
 `;
 
 exports[`rich-text/default filled 1`] = `
 <div>
   <section
-    data-section-placeholder="true"
+    class="rich-text"
     id="rich-text"
   >
     <div
-      class="container"
+      class="container rich-text__inner"
     >
       <h2
         class="section-title"
       >
         Text
       </h2>
+      <div
+        class="rich-text__body"
+      >
+        Inhalt folgt.
+      </div>
     </div>
   </section>
 </div>
@@ -2733,16 +2809,24 @@ exports[`services/split filled 1`] = `
 exports[`testimonials/default empty 1`] = `
 <div>
   <section
-    data-section-placeholder="true"
+    class="testimonials testimonials--grid"
     id="testimonials"
-  />
+  >
+    <div
+      class="container"
+    >
+      <div
+        class="testimonials-grid"
+      />
+    </div>
+  </section>
 </div>
 `;
 
 exports[`testimonials/default filled 1`] = `
 <div>
   <section
-    data-section-placeholder="true"
+    class="testimonials testimonials--grid"
     id="testimonials"
   >
     <div
@@ -2753,6 +2837,22 @@ exports[`testimonials/default filled 1`] = `
       >
         Stimmen
       </h2>
+      <div
+        class="testimonials-grid"
+      >
+        <blockquote
+          class="testimonial-card"
+        >
+          <p>
+            Toller Service
+          </p>
+          <footer>
+            <cite>
+              Anna M.
+            </cite>
+          </footer>
+        </blockquote>
+      </div>
     </div>
   </section>
 </div>
@@ -2761,16 +2861,24 @@ exports[`testimonials/default filled 1`] = `
 exports[`timeline/default empty 1`] = `
 <div>
   <section
-    data-section-placeholder="true"
+    class="timeline"
     id="timeline"
-  />
+  >
+    <div
+      class="container"
+    >
+      <ol
+        class="timeline__list"
+      />
+    </div>
+  </section>
 </div>
 `;
 
 exports[`timeline/default filled 1`] = `
 <div>
   <section
-    data-section-placeholder="true"
+    class="timeline"
     id="timeline"
   >
     <div
@@ -2781,6 +2889,32 @@ exports[`timeline/default filled 1`] = `
       >
         Geschichte
       </h2>
+      <ol
+        class="timeline__list"
+      >
+        <li
+          class="timeline__item"
+        >
+          <div
+            aria-hidden="true"
+            class="timeline__marker"
+          />
+          <div
+            class="timeline__content"
+          >
+            <h3
+              class="timeline__title"
+            >
+              2010
+            </h3>
+            <p
+              class="timeline__text"
+            >
+              Gründung
+            </p>
+          </div>
+        </li>
+      </ol>
     </div>
   </section>
 </div>
