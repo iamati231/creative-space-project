@@ -1,4 +1,4 @@
-﻿package de.creativespace.backend.pages;
+package de.creativespace.backend.pages;
 
 import de.creativespace.backend.pages.LegacyContentMapper.Finding;
 import de.creativespace.backend.pages.LegacyContentMapper.Input;
