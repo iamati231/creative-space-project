@@ -189,6 +189,7 @@ interface FooterContent extends Open {}
 interface GalleryContent extends Open {
   /** @x-translatable true */
   sectionTitle?: string;
+  images?: Image[];
 }
 
 interface RichTextContent extends Open {
@@ -293,9 +294,9 @@ export type Section =
   | Envelope<'blog-post', 'default', BlogPostContent>
   | Envelope<'header', 'classic' | 'floating' | 'minimal', HeaderContent>
   | Envelope<'footer', 'large-cta' | 'minimal' | 'multi-column', FooterContent>
-  | Envelope<'gallery', 'default', GalleryContent>
+  | Envelope<'gallery', 'grid' | 'masonry' | 'lightbox', GalleryContent>
   | Envelope<'rich-text', 'default', RichTextContent>
   | Envelope<'cta', 'default', CtaContent>
   | Envelope<'timeline', 'default', TimelineContent>
-  | Envelope<'testimonials', 'default', TestimonialsContent>
-  | Envelope<'faq', 'default', FaqContent>;
+  | Envelope<'testimonials', 'grid' | 'featured', TestimonialsContent>
+  | Envelope<'faq', 'accordion' | 'split', FaqContent>;

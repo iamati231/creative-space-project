@@ -803,7 +803,11 @@
         },
         "variant": {
           "type": "string",
-          "const": "default"
+          "enum": [
+            "grid",
+            "masonry",
+            "lightbox"
+          ]
         },
         "visible": {
           "type": "boolean"
@@ -820,6 +824,21 @@
             "sectionTitle": {
               "type": "string",
               "x-translatable": true
+            },
+            "images": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "src": {
+                    "type": "string"
+                  },
+                  "alt": {
+                    "type": "string",
+                    "x-translatable": true
+                  }
+                }
+              }
             }
           }
         }
@@ -1026,7 +1045,10 @@
         },
         "variant": {
           "type": "string",
-          "const": "default"
+          "enum": [
+            "grid",
+            "featured"
+          ]
         },
         "visible": {
           "type": "boolean"
@@ -1089,7 +1111,10 @@
         },
         "variant": {
           "type": "string",
-          "const": "default"
+          "enum": [
+            "accordion",
+            "split"
+          ]
         },
         "visible": {
           "type": "boolean"
