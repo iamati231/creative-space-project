@@ -1,4 +1,4 @@
-package de.creativespace.backend.pages;
+﻿package de.creativespace.backend.pages;
 
 import de.creativespace.backend.pages.LegacyContentMapper.Finding;
 import de.creativespace.backend.pages.LegacyContentMapper.Input;
@@ -861,7 +861,7 @@ class LegacyContentMapperTest {
         }
 
         Map<String, Set<String>> marked = translatableBySchema();
-        assertEquals(Set.of("hero", "about", "services", "portfolio", "blog", "contact", "custom", "blog-post"), marked.keySet());
+        assertEquals(Set.of("hero", "about", "services", "portfolio", "blog", "contact", "custom", "blog-post", "header", "footer"), marked.keySet());
         List<String> problems = new ArrayList<>();
         marked.forEach((type, marks) -> marks.forEach(mark -> {
             boolean inTheSite = exercised.getOrDefault(type, Set.of()).stream().anyMatch(path -> covers(mark, path));
