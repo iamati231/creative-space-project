@@ -17,6 +17,8 @@ import SettingsEditor from './components/admin/SettingsEditor';
 import BlogManager from './components/admin/BlogManager';
 import LivePreview from './components/admin/LivePreview';
 import PageBuilder from './components/admin/PageBuilder';
+import PagesManager from './components/admin/PagesManager';
+import PageEditor from './components/admin/PageEditor';
 import ContactInbox from './components/admin/ContactInbox';
 import SeoSettings from './components/admin/SeoSettings';
 import MediaLibrary from './components/admin/MediaLibrary';
@@ -61,6 +63,8 @@ function App() {
                       <Route path="/admin/users" element={<UserManager />} />
                       <Route path="/admin/live-preview" element={<LivePreview />} />
                       <Route path="/admin/page-builder" element={<PageBuilder />} />
+                      <Route path="/admin/pages" element={<PagesManager />} />
+                      <Route path="/admin/pages/:id" element={<PageEditor />} />
                     </Route>
                   </Routes>
                 </ErrorBoundary>

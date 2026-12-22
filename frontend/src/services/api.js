@@ -419,6 +419,82 @@ const api = {
     return response.json();
   },
 
+  // Admin: Pages
+  pagesList: (token) =>
+    apiFetch(`${API_BASE}/admin/pages`, { headers: authHeaders(token) }).then(r => r.json()),
+
+  pageGet: (token, id) =>
+    apiFetch(`${API_BASE}/admin/pages/${id}`, { headers: authHeaders(token) }).then(r => r.json()),
+
+  pageRevisions: (token, id) =>
+    apiFetch(`${API_BASE}/admin/pages/${id}/revisions`, { headers: authHeaders(token) }).then(r => r.json()),
+
+  pageCreate: async (token, draft) => {
+    const r = await apiFetch(`${API_BASE}/admin/pages`, {
+      method: 'POST',
+      headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify(draft),
+    });
+    const payload = await r.json();
+    if (!r.ok) throw Object.assign(new Error(payload?.message || 'Fehler'), { status: r.status, payload });
+    return payload;
+  },
+
+  pageSaveDraft: async (token, id, draft) => {
+    const r = await apiFetch(`${API_BASE}/admin/pages/${id}/draft`, {
+      method: 'PUT',
+      headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify(draft),
+    });
+    const payload = await r.json();
+    if (!r.ok) throw Object.assign(new Error(payload?.message || 'Fehler'), { status: r.status, payload });
+    return payload;
+  },
+
+  pagePublish: async (token, id, expectedVersion) => {
+    const r = await apiFetch(`${API_BASE}/admin/pages/${id}/publish`, {
+      method: 'POST',
+      headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ expectedVersion }),
+    });
+    const payload = await r.json();
+    if (!r.ok) throw Object.assign(new Error(payload?.message || 'Fehler'), { status: r.status, payload });
+    return payload;
+  },
+
+  pageUnpublish: async (token, id, expectedVersion) => {
+    const r = await apiFetch(`${API_BASE}/admin/pages/${id}/unpublish`, {
+      method: 'POST',
+      headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ expectedVersion }),
+    });
+    const payload = await r.json();
+    if (!r.ok) throw Object.assign(new Error(payload?.message || 'Fehler'), { status: r.status, payload });
+    return payload;
+  },
+
+  pageDiscardDraft: async (token, id, expectedVersion) => {
+    const r = await apiFetch(`${API_BASE}/admin/pages/${id}/discard-draft`, {
+      method: 'POST',
+      headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ expectedVersion }),
+    });
+    const payload = await r.json();
+    if (!r.ok) throw Object.assign(new Error(payload?.message || 'Fehler'), { status: r.status, payload });
+    return payload;
+  },
+
+  pageRestore: async (token, id, revisionId, expectedVersion) => {
+    const r = await apiFetch(`${API_BASE}/admin/pages/${id}/revisions/${revisionId}/restore`, {
+      method: 'POST',
+      headers: authHeaders(token, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ expectedVersion }),
+    });
+    const payload = await r.json();
+    if (!r.ok) throw Object.assign(new Error(payload?.message || 'Fehler'), { status: r.status, payload });
+    return payload;
+  },
+
   // Admin: Auto-translate with DeepL
   autoTranslate: async (token, data) => {
     const response = await apiFetch(`${API_BASE}/admin/translations/auto-translate`, {

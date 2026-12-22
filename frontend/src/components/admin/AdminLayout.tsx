@@ -28,6 +28,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
     { to: '/admin/branding', icon: 'fas fa-palette', label: t('admin.branding'), testId: 'admin-nav-branding' },
     { to: '/admin/content', icon: 'fas fa-file-alt', label: t('admin.content'), testId: 'admin-nav-content' },
     { to: '/admin/blog', icon: 'fas fa-blog', label: 'Blog', testId: 'admin-nav-blog' },
+    { to: '/admin/pages', icon: 'fas fa-copy', label: 'Seiten', testId: 'admin-nav-pages' },
     { to: '/admin/settings', icon: 'fas fa-cog', label: t('admin.settings'), testId: 'admin-nav-settings' },
     { to: '/admin/seo', icon: 'fas fa-search', label: 'SEO', testId: 'admin-nav-seo' },
     { to: '/admin/contacts', icon: 'fas fa-inbox', label: 'Kontakt Inbox', testId: 'admin-nav-contacts' },

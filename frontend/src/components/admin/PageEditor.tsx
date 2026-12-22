@@ -1,0 +1,413 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import AdminLayout from './AdminLayout';
+import { useAuth } from '../../context/AuthContext';
+import api from '../../services/api';
+import { safeHref } from '../../utils/safeUrl';
+import './PageEditor.css';
+
+type PageState = 'DRAFT' | 'PUBLISHED' | 'PUBLISHED_WITH_DRAFT' | 'UNPUBLISHED';
+type PageType = 'STANDARD' | 'BLOG_INDEX' | 'CUSTOM';
+
+interface RevisionView {
+  id: number;
+  pageId: number;
+  slug: string;
+  title: string;
+  home: boolean;
+  type: PageType;
+  navVisible: boolean;
+  navOrder: number;
+  createdAt: string;
+}
+
+interface PageView {
+  id: number;
+  state: PageState;
+  version: number;
+  draftRevisionId: number | null;
+  publishedRevisionId: number | null;
+  draft: RevisionView | null;
+  published: RevisionView | null;
+  lastModified: string;
+}
+
+const STATE_LABEL: Record<PageState, string> = {
+  DRAFT: 'Entwurf',
+  PUBLISHED: 'Veröffentlicht',
+  PUBLISHED_WITH_DRAFT: 'Veröffentl. + Entwurf',
+  UNPUBLISHED: 'Unveröffentlicht',
+};
+
+function slugify(value: string) {
+  return value.toLowerCase().trim()
+    .replace(/[äÄ]/g, 'ae').replace(/[öÖ]/g, 'oe').replace(/[üÜ]/g, 'ue').replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+}
+
+interface ConflictDialogProps {
+  serverPage: PageView;
+  onKeepServer: () => void;
+  onOverwrite: () => void;
+}
+
+function ConflictDialog({ serverPage, onKeepServer, onOverwrite }: ConflictDialogProps) {
+  const src = serverPage.draft ?? serverPage.published;
+  return (
+    <div className="pe-modal-backdrop">
+      <div className="pe-modal" role="alertdialog" aria-labelledby="pe-conflict-title">
+        <h2 id="pe-conflict-title"><i className="fas fa-exclamation-triangle" /> Bearbeitungskonflikt</h2>
+        <p>Diese Seite wurde zwischenzeitlich von jemand anderem geändert.</p>
+        <div className="pe-conflict-info">
+          <strong>Aktuelle Server-Version:</strong>
+          <ul>
+            <li>Titel: {src?.title}</li>
+            <li>Slug: /{src?.slug}</li>
+            <li>Status: {STATE_LABEL[serverPage.state]}</li>
+            <li>Version: {serverPage.version}</li>
+          </ul>
+        </div>
+        <div className="pe-modal-actions">
+          <button className="pe-btn pe-btn--secondary" onClick={onKeepServer}>
+            Server-Version übernehmen
+          </button>
+          <button className="pe-btn pe-btn--danger" onClick={onOverwrite}>
+            Meine Version erzwingen
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PageEditor() {
+  const { id } = useParams<{ id: string }>();
+  const isNew = id === 'new' || id === undefined;
+  const { token } = useAuth();
+  const navigate = useNavigate();
+
+  const [page, setPage] = useState<PageView | null>(null);
+  const [revisions, setRevisions] = useState<RevisionView[]>([]);
+  const [loading, setLoading] = useState(!isNew);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [conflict, setConflict] = useState<PageView | null>(null);
+  const [showRevisions, setShowRevisions] = useState(false);
+
+  // Form state
+  const [title, setTitle] = useState('');
+  const [slug, setSlug] = useState('');
+  const [home, setHome] = useState(false);
+  const [navVisible, setNavVisible] = useState(true);
+  const [navOrder, setNavOrder] = useState(0);
+  const [pageType, setPageType] = useState<PageType>('STANDARD');
+  const [slugTouched, setSlugTouched] = useState(false);
+
+  const populateForm = useCallback((p: PageView) => {
+    const src = p.draft ?? p.published;
+    if (!src) return;
+    setTitle(src.title);
+    setSlug(src.slug);
+    setHome(src.home);
+    setNavVisible(src.navVisible);
+    setNavOrder(src.navOrder);
+    setPageType(src.type);
+    setSlugTouched(true);
+  }, []);
+
+  useEffect(() => {
+    if (isNew) return;
+    const numId = Number(id);
+    Promise.all([
+      api.pageGet(token, numId),
+      api.pageRevisions(token, numId),
+    ]).then(([pageRes, revRes]: any[]) => {
+      setPage(pageRes.data);
+      setRevisions(revRes.data ?? []);
+      populateForm(pageRes.data);
+    }).catch(() => setError('Seite konnte nicht geladen werden.'))
+      .finally(() => setLoading(false));
+  }, [id, isNew, token, populateForm]);
+
+  const notify = (msg: string) => {
+    setMessage(msg);
+    setTimeout(() => setMessage(''), 2500);
+  };
+
+  const handleTitleChange = (v: string) => {
+    setTitle(v);
+    if (!slugTouched) setSlug(slugify(v));
+  };
+
+  const draft = () => ({
+    expectedVersion: page?.version ?? 0,
+    slug,
+    title,
+    home,
+    type: pageType,
+    navVisible,
+    navOrder,
+    content: page?.draft ? undefined : null,
+    translationsSnapshot: null,
+    seo: null,
+  });
+
+  const handleConflict = (err: any, retryWith: (overrideVersion: number) => void) => {
+    if (err?.status === 409 && err?.payload?.data) {
+      setConflict(err.payload.data);
+    } else {
+      setError(err?.message ?? 'Unbekannter Fehler');
+    }
+  };
+
+  const saveDraft = async (overrideVersion?: number) => {
+    setSaving(true); setError('');
+    try {
+      const body = { ...draft(), ...(overrideVersion !== undefined ? { expectedVersion: overrideVersion } : {}) };
+      if (isNew) {
+        const res: any = await api.pageCreate(token, { ...body, expectedVersion: undefined });
+        setPage(res.data);
+        populateForm(res.data);
+        navigate(`/admin/pages/${res.data.id}`, { replace: true });
+        notify('Seite erstellt');
+      } else {
+        const res: any = await api.pageSaveDraft(token, Number(id), body);
+        setPage(res.data);
+        notify('Entwurf gespeichert');
+      }
+    } catch (err: any) {
+      handleConflict(err, saveDraft);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const publish = async (overrideVersion?: number) => {
+    if (!page) return;
+    setSaving(true); setError('');
+    try {
+      const res: any = await api.pagePublish(token, page.id, overrideVersion ?? page.version);
+      setPage(res.data);
+      notify('Seite veröffentlicht');
+    } catch (err: any) {
+      handleConflict(err, publish);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const unpublish = async (overrideVersion?: number) => {
+    if (!page) return;
+    setSaving(true); setError('');
+    try {
+      const res: any = await api.pageUnpublish(token, page.id, overrideVersion ?? page.version);
+      setPage(res.data);
+      notify('Veröffentlichung zurückgezogen');
+    } catch (err: any) {
+      handleConflict(err, unpublish);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const discardDraft = async (overrideVersion?: number) => {
+    if (!page || !window.confirm('Entwurf wirklich verwerfen?')) return;
+    setSaving(true); setError('');
+    try {
+      const res: any = await api.pageDiscardDraft(token, page.id, overrideVersion ?? page.version);
+      setPage(res.data);
+      populateForm(res.data);
+      notify('Entwurf verworfen');
+    } catch (err: any) {
+      handleConflict(err, discardDraft);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const restore = async (revisionId: number) => {
+    if (!page || !window.confirm('Diese Revision als Entwurf wiederherstellen?')) return;
+    setSaving(true); setError('');
+    try {
+      const res: any = await api.pageRestore(token, page.id, revisionId, page.version);
+      setPage(res.data);
+      populateForm(res.data);
+      const revRes: any = await api.pageRevisions(token, page.id);
+      setRevisions(revRes.data ?? []);
+      notify('Revision wiederhergestellt');
+    } catch (err: any) {
+      setError(err?.message ?? 'Fehler');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const resolveConflict = (keepServer: boolean) => {
+    const serverPage = conflict!;
+    setConflict(null);
+    if (keepServer) {
+      setPage(serverPage);
+      populateForm(serverPage);
+    } else {
+      // overwrite with server version number so the backend accepts it
+      saveDraft(serverPage.version);
+    }
+  };
+
+  const preview = () => {
+    const target = slug || (page?.draft?.slug ?? page?.published?.slug);
+    if (target) window.open(safeHref(`/${target}?preview=true`) ?? '', '_blank', 'noopener');
+  };
+
+  if (loading) return <AdminLayout><div className="pe-loading">Laden…</div></AdminLayout>;
+
+  const state = page?.state;
+  const canPublish = state === 'DRAFT' || state === 'PUBLISHED_WITH_DRAFT';
+  const canUnpublish = state === 'PUBLISHED' || state === 'PUBLISHED_WITH_DRAFT';
+  const canDiscard = state === 'DRAFT' || state === 'PUBLISHED_WITH_DRAFT';
+
+  return (
+    <AdminLayout>
+      <div className="pe-page">
+        {conflict && (
+          <ConflictDialog
+            serverPage={conflict}
+            onKeepServer={() => resolveConflict(true)}
+            onOverwrite={() => resolveConflict(false)}
+          />
+        )}
+
+        <div className="pe-topbar">
+          <button className="pe-back" onClick={() => navigate('/admin/pages')}>
+            <i className="fas fa-arrow-left" /> Alle Seiten
+          </button>
+          <div className="pe-topbar-right">
+            {state && (
+              <span className={`pe-state-badge pe-state--${state.toLowerCase().replace('_', '-')}`}>
+                {STATE_LABEL[state]}
+              </span>
+            )}
+            {page && (
+              <button className="pe-btn pe-btn--ghost" onClick={preview} title="Vorschau öffnen">
+                <i className="fas fa-external-link-alt" /> Vorschau
+              </button>
+            )}
+          </div>
+        </div>
+
+        <h1 className="pe-title">{isNew ? 'Neue Seite' : (title || 'Seite bearbeiten')}</h1>
+
+        {error && <div className="pe-error">{error} <button onClick={() => setError('')}>×</button></div>}
+        {message && <div className="pe-message">{message}</div>}
+
+        <div className="pe-layout">
+          <div className="pe-main">
+            <section className="pe-card">
+              <h2>Metadaten</h2>
+              <label className="pe-label">
+                Titel
+                <input className="pe-input" value={title} onChange={e => handleTitleChange(e.target.value)} placeholder="Seitentitel" />
+              </label>
+              <label className="pe-label">
+                Slug
+                <div className="pe-slug-row">
+                  <span className="pe-slug-prefix">/</span>
+                  <input
+                    className="pe-input"
+                    value={slug}
+                    onChange={e => { setSlugTouched(true); setSlug(slugify(e.target.value)); }}
+                    placeholder="seiten-slug"
+                  />
+                </div>
+              </label>
+              <label className="pe-label">
+                Typ
+                <select className="pe-select" value={pageType} onChange={e => setPageType(e.target.value as PageType)}>
+                  <option value="STANDARD">Standard</option>
+                  <option value="BLOG_INDEX">Blog-Index</option>
+                  <option value="CUSTOM">Benutzerdefiniert</option>
+                </select>
+              </label>
+              <div className="pe-checks">
+                <label className="pe-check">
+                  <input type="checkbox" checked={home} onChange={e => setHome(e.target.checked)} />
+                  Startseite
+                </label>
+                <label className="pe-check">
+                  <input type="checkbox" checked={navVisible} onChange={e => setNavVisible(e.target.checked)} />
+                  In Navigation sichtbar
+                </label>
+              </div>
+              <label className="pe-label pe-label--narrow">
+                Nav-Reihenfolge
+                <input className="pe-input" type="number" value={navOrder} onChange={e => setNavOrder(Number(e.target.value))} min={0} />
+              </label>
+            </section>
+
+            {page && (
+              <section className="pe-card">
+                <div className="pe-revisions-head">
+                  <h2>Revisionshistorie</h2>
+                  <button className="pe-btn pe-btn--ghost pe-btn--sm" onClick={() => setShowRevisions(v => !v)}>
+                    {showRevisions ? 'Ausblenden' : 'Anzeigen'}
+                  </button>
+                </div>
+                {showRevisions && (
+                  revisions.length === 0
+                    ? <p className="pe-muted">Keine Revisionen vorhanden.</p>
+                    : <ul className="pe-revisions">
+                        {revisions.map(rev => (
+                          <li key={rev.id} className="pe-revision">
+                            <div>
+                              <strong>{rev.title}</strong>
+                              <span className="pe-muted"> /{rev.slug}</span>
+                            </div>
+                            <div className="pe-revision-meta">
+                              <span className="pe-muted">{new Date(rev.createdAt).toLocaleString('de-DE')}</span>
+                              <button
+                                className="pe-btn pe-btn--ghost pe-btn--sm"
+                                onClick={() => restore(rev.id)}
+                                disabled={saving}
+                              >
+                                Wiederherstellen
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                )}
+              </section>
+            )}
+          </div>
+
+          <div className="pe-sidebar">
+            <section className="pe-card pe-actions">
+              <h2>Aktionen</h2>
+              <button className="pe-btn pe-btn--primary pe-btn--full" onClick={() => saveDraft()} disabled={saving}>
+                <i className="fas fa-save" /> Entwurf speichern
+              </button>
+              {canPublish && (
+                <button className="pe-btn pe-btn--success pe-btn--full" onClick={() => publish()} disabled={saving}>
+                  <i className="fas fa-globe" /> Veröffentlichen
+                </button>
+              )}
+              {canUnpublish && (
+                <button className="pe-btn pe-btn--secondary pe-btn--full" onClick={() => unpublish()} disabled={saving}>
+                  <i className="fas fa-eye-slash" /> Veröffentlichung zurückziehen
+                </button>
+              )}
+              {canDiscard && (
+                <button className="pe-btn pe-btn--danger pe-btn--full" onClick={() => discardDraft()} disabled={saving}>
+                  <i className="fas fa-trash-alt" /> Entwurf verwerfen
+                </button>
+              )}
+            </section>
+          </div>
+        </div>
+      </div>
+    </AdminLayout>
+  );
+}
+
+export default PageEditor;

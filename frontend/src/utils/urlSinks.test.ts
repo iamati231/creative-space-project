@@ -22,6 +22,7 @@ const EXEMPT: Array<{ file: string; needle: string; why: string }> = [
   { file: 'context/ThemeContext.js', needle: 'link.href = url', why: 'rel=icon is fetched as an image; the value is resolveAssetUrl(...), which only yields http(s)' },
   { file: 'utils/themePalette.ts', needle: 'link.href = `https://fonts.googleapis.com/', why: 'a fixed host, the family name is encoded' },
   { file: 'context/SettingsContext.js', needle: "canonical.setAttribute('href', url)", why: 'rel=canonical is never followed by the browser' },
+  { file: 'components/admin/PageEditor.tsx', needle: 'window.open(safeHref(`/${target}?preview=true`)', why: 'relative preview URL built from a backend slug, wrapped in safeHref' },
 ];
 
 function sources(dir: string): string[] {
