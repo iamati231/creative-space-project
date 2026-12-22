@@ -9,6 +9,17 @@ import './PageEditor.css';
 type PageState = 'DRAFT' | 'PUBLISHED' | 'PUBLISHED_WITH_DRAFT' | 'UNPUBLISHED';
 type PageType = 'STANDARD' | 'BLOG_INDEX' | 'CUSTOM';
 
+interface SeoFields {
+  title: string;
+  description: string;
+  keywords: string;
+  ogTitle: string;
+  ogDescription: string;
+  ogImage: string;
+  canonicalUrl: string;
+  robotsIndex: boolean;
+}
+
 interface RevisionView {
   id: number;
   pageId: number;
@@ -18,7 +29,19 @@ interface RevisionView {
   type: PageType;
   navVisible: boolean;
   navOrder: number;
+  seo: Partial<SeoFields> | null;
   createdAt: string;
+}
+
+const DEFAULT_SEO: SeoFields = {
+  title: '', description: '', keywords: '', ogTitle: '', ogDescription: '', ogImage: '', canonicalUrl: '',
+  robotsIndex: true,
+};
+
+// Drops empty text fields rather than storing clutter (PageService stores exactly the object it is sent).
+function cleanSeo(seo: SeoFields): Partial<SeoFields> {
+  const entries = Object.entries(seo).filter(([key, value]) => key === 'robotsIndex' || String(value).trim() !== '');
+  return Object.fromEntries(entries) as Partial<SeoFields>;
 }
 
 interface PageView {
@@ -103,6 +126,7 @@ function PageEditor() {
   const [navOrder, setNavOrder] = useState(0);
   const [pageType, setPageType] = useState<PageType>('STANDARD');
   const [slugTouched, setSlugTouched] = useState(false);
+  const [seo, setSeo] = useState<SeoFields>(DEFAULT_SEO);
 
   const populateForm = useCallback((p: PageView) => {
     const src = p.draft ?? p.published;
@@ -114,6 +138,7 @@ function PageEditor() {
     setNavOrder(src.navOrder);
     setPageType(src.type);
     setSlugTouched(true);
+    setSeo({ ...DEFAULT_SEO, ...(src.seo || {}) });
   }, []);
 
   useEffect(() => {
@@ -150,7 +175,7 @@ function PageEditor() {
     navOrder,
     content: page?.draft ? undefined : null,
     translationsSnapshot: null,
-    seo: null,
+    seo: cleanSeo(seo),
   });
 
   const handleConflict = (err: any, retryWith: (overrideVersion: number) => void) => {
@@ -343,6 +368,44 @@ function PageEditor() {
                 Nav-Reihenfolge
                 <input className="pe-input" type="number" value={navOrder} onChange={e => setNavOrder(Number(e.target.value))} min={0} />
               </label>
+            </section>
+
+            <section className="pe-card">
+              <h2>SEO</h2>
+              <label className="pe-label">
+                SEO-Titel
+                <input className="pe-input" value={seo.title} onChange={e => setSeo(s => ({ ...s, title: e.target.value }))} placeholder={title || 'Seitentitel wird verwendet'} />
+              </label>
+              <label className="pe-label">
+                Meta-Beschreibung
+                <textarea className="pe-input" value={seo.description} onChange={e => setSeo(s => ({ ...s, description: e.target.value }))} rows={2} />
+              </label>
+              <label className="pe-label">
+                Keywords
+                <input className="pe-input" value={seo.keywords} onChange={e => setSeo(s => ({ ...s, keywords: e.target.value }))} placeholder="kommagetrennt" />
+              </label>
+              <label className="pe-label">
+                Canonical-URL
+                <input className="pe-input" value={seo.canonicalUrl} onChange={e => setSeo(s => ({ ...s, canonicalUrl: e.target.value }))} placeholder="Automatisch aus Website-URL + Slug" />
+              </label>
+              <label className="pe-label">
+                Open-Graph-Titel
+                <input className="pe-input" value={seo.ogTitle} onChange={e => setSeo(s => ({ ...s, ogTitle: e.target.value }))} placeholder={seo.title || title || 'SEO-Titel wird verwendet'} />
+              </label>
+              <label className="pe-label">
+                Open-Graph-Beschreibung
+                <textarea className="pe-input" value={seo.ogDescription} onChange={e => setSeo(s => ({ ...s, ogDescription: e.target.value }))} rows={2} placeholder={seo.description || 'Meta-Beschreibung wird verwendet'} />
+              </label>
+              <label className="pe-label">
+                Open-Graph-Bild (URL)
+                <input className="pe-input" value={seo.ogImage} onChange={e => setSeo(s => ({ ...s, ogImage: e.target.value }))} placeholder="https://…" />
+              </label>
+              <div className="pe-checks">
+                <label className="pe-check">
+                  <input type="checkbox" checked={seo.robotsIndex} onChange={e => setSeo(s => ({ ...s, robotsIndex: e.target.checked }))} />
+                  Von Suchmaschinen indexieren lassen
+                </label>
+              </div>
             </section>
 
             {page && (
