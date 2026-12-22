@@ -15,9 +15,16 @@ public class AppProperties {
     private Admin admin = new Admin();
     private Jwt jwt = new Jwt();
     private RateLimit rateLimit = new RateLimit();
+    /** Where {@link de.creativespace.backend.pages.FrontendShell} fetches the built index.html to stamp
+     *  per-page SEO tags into (#43) - this project's own nginx/frontend service name in docker-compose.yml,
+     *  same scoping rationale as {@link RateLimit#trustedProxies}. */
+    private String frontendShellUrl = "http://frontend";
 
     public String getUploadDir() { return uploadDir; }
     public void setUploadDir(String uploadDir) { this.uploadDir = uploadDir; }
+
+    public String getFrontendShellUrl() { return frontendShellUrl; }
+    public void setFrontendShellUrl(String frontendShellUrl) { this.frontendShellUrl = frontendShellUrl; }
 
     public Cors getCors() { return cors; }
     public void setCors(Cors cors) { this.cors = cors; }
