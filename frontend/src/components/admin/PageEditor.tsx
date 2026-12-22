@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
+import { safeHref } from '../../utils/safeUrl';
 import './PageEditor.css';
 
 type PageState = 'DRAFT' | 'PUBLISHED' | 'PUBLISHED_WITH_DRAFT' | 'UNPUBLISHED';
@@ -256,7 +257,7 @@ function PageEditor() {
 
   const preview = () => {
     const target = slug || (page?.draft?.slug ?? page?.published?.slug);
-    if (target) window.open(`/${target}?preview=true`, '_blank', 'noopener');
+    if (target) window.open(safeHref(`/${target}?preview=true`) ?? '', '_blank', 'noopener');
   };
 
   if (loading) return <AdminLayout><div className="pe-loading">Laden…</div></AdminLayout>;
