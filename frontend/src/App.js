@@ -9,6 +9,7 @@ import AOS from 'aos';
 import 'aos/dist/aos.css';
 import { getAosConfig } from './utils/aosConfig';
 import HomeRoute from './components/HomeRoute';
+import PageRenderer from './components/PageRenderer';
 import AdminLogin from './components/admin/AdminLogin';
 import AdminDashboard from './components/admin/AdminDashboard';
 import BrandingSettings from './components/admin/BrandingSettings';
@@ -47,6 +48,7 @@ function App() {
                     {/* Public Routes */}
                     <Route path="/" element={<HomeRoute />} />
                     <Route path="/blog/:slug" element={<BlogDetailPage />} />
+                    <Route path="/:slug" element={<PageRenderer />} />
 
                     {/* Admin Routes */}
                     <Route path="/admin/login" element={<AdminLogin />} />

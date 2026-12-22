@@ -14,6 +14,10 @@ interface PageRepository extends JpaRepository<Page, Long> {
 
     Optional<Page> findByActiveSlug(String activeSlug);
 
+    Optional<Page> findByPreviousSlug(String previousSlug);
+
+    boolean existsByActiveSlug(String activeSlug);
+
     List<Page> findByLegacyRefIsNotNullOrderById();
 
     long countByLegacyRefIsNotNull();

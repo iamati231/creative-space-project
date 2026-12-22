@@ -202,6 +202,10 @@ public class PageService {
             throw conflict("Es ist bereits eine andere Seite als Startseite veröffentlicht.", page);
         }
         page.setPublishedRevisionId(draftId);
+        String oldSlug = page.getActiveSlug();
+        if (oldSlug != null && !oldSlug.equals(draft.getSlug())) {
+            page.setPreviousSlug(oldSlug);
+        }
         page.setActiveSlug(draft.getSlug());
         page.setActiveIsHome(draft.isHome());
         if (page.getPublishedAt() == null) {
