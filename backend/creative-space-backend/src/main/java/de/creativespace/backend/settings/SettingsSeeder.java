@@ -271,6 +271,7 @@ public class SettingsSeeder implements CommandLineRunner {
         init("site.tagline", "Kreativität trifft Innovation.", "SYSTEM", "Tagline / Slogan");
         init("site.url",     "http://localhost",           "SYSTEM", "Öffentliche URL der Website");
         init("system.theme.migrationVersion", "0", "SYSTEM", "Interner Stand der Theme-Default-Migration (siehe migrateThemeDefaults)");
+        init("website.mode", "hybrid", "SYSTEM", "Website-Strukturmodus: one-pager | multi-page | hybrid");
     }
 
     // ── CONTACT ─────────────────────────────────────────────────────────────────

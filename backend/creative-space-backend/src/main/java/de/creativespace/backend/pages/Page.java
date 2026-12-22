@@ -35,6 +35,10 @@ public class Page {
     @Column(name = "active_slug", columnDefinition = "TEXT")
     private String activeSlug;
 
+    /** The slug that was active just before the most recent slug change; used for HTTP 301 redirects. */
+    @Column(name = "previous_slug", columnDefinition = "TEXT")
+    private String previousSlug;
+
     @Column(name = "active_is_home", nullable = false)
     private boolean activeIsHome;
 

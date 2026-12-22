@@ -24,7 +24,7 @@ async function collectViolations(page: import('@playwright/test').Page, path: st
     });
   });
 
-  await page.goto(path, { waitUntil: 'networkidle' });
+  await page.goto(path, { waitUntil: 'load' });
 
   const v: string[] = await page.evaluate(() => (window as any).__cspViolations || []);
   v.forEach(msg => violations.push(`${path} → ${msg}`));

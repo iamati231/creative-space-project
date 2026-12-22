@@ -75,8 +75,11 @@ class RateLimitNginxTopologyIntegrationTest extends AbstractIntegrationTest {
         // here automatically instead of drifting out of sync with a hand-maintained copy.
         // Assumes Maven's conventional working directory (this module's root).
         String realConfig = Files.readString(Path.of("../../frontend/nginx.conf"), StandardCharsets.UTF_8);
-        String testConfig = realConfig.replace(
-                "http://backend:8080/", "http://host.testcontainers.internal:" + backendPort + "/");
+        // Replace both "http://backend:8080/" (proxy_pass with path, e.g. /api/) and
+        // "http://backend:8080;" (proxy_pass without path, e.g. the slug location block).
+        String testConfig = realConfig
+                .replace("http://backend:8080/", "http://host.testcontainers.internal:" + backendPort + "/")
+                .replace("http://backend:8080;", "http://host.testcontainers.internal:" + backendPort + ";");
 
         nginx = new GenericContainer<>(DockerImageName.parse("nginx:alpine"))
                 .withNetwork(nginxNetwork)

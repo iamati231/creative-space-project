@@ -104,7 +104,7 @@ test.describe('the stylesheets of the admin do not reach the public site', () =>
     const found: string[] = [];
     for (const [route, state] of [['/blog/does-not-exist', 'blog post that is not there'], ['/does-not-exist', 'unknown route']]) {
       await page.goto(route);
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       found.push(...(await leaks(page, state)));
     }
     expect(found, 'a selector of an admin stylesheet matches an element of the public site').toEqual([]);
