@@ -11,7 +11,12 @@ import CustomSection from '../components/CustomSection';
 import BlogPost from '../components/BlogPost';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
-import SectionPlaceholder from '../components/SectionPlaceholder';
+import Gallery from '../components/Gallery';
+import Testimonials from '../components/Testimonials';
+import Faq from '../components/Faq';
+import Cta from '../components/Cta';
+import Timeline from '../components/Timeline';
+import RichText from '../components/RichText';
 
 export interface SectionDefinition<T extends SectionType> {
   /** Every variant the schema accepts for the type; the first one is the layout a new section starts with. */
@@ -40,13 +45,12 @@ export const sectionRegistry: { [T in SectionType]: SectionDefinition<T> } = {
   // can enumerate their variants (issue #38). The components read content/variant from context/settings.
   header: { allowedVariants: ['classic', 'floating', 'minimal'], component: Header as ComponentType<SectionProps<'header'>> },
   footer: { allowedVariants: ['large-cta', 'minimal', 'multi-column'], component: Footer as ComponentType<SectionProps<'footer'>> },
-  // Stub sections: registered for Admin UI variant enumeration; real UI lands in issue #40.
-  gallery: { allowedVariants: ['default'], component: SectionPlaceholder as ComponentType<SectionProps<'gallery'>> },
-  'rich-text': { allowedVariants: ['default'], component: SectionPlaceholder as ComponentType<SectionProps<'rich-text'>> },
-  cta: { allowedVariants: ['default'], component: SectionPlaceholder as ComponentType<SectionProps<'cta'>> },
-  timeline: { allowedVariants: ['default'], component: SectionPlaceholder as ComponentType<SectionProps<'timeline'>> },
-  testimonials: { allowedVariants: ['default'], component: SectionPlaceholder as ComponentType<SectionProps<'testimonials'>> },
-  faq: { allowedVariants: ['default'], component: SectionPlaceholder as ComponentType<SectionProps<'faq'>> },
+  gallery: { allowedVariants: ['grid', 'masonry', 'lightbox'], component: Gallery },
+  'rich-text': { allowedVariants: ['default'], component: RichText },
+  cta: { allowedVariants: ['default'], component: Cta },
+  timeline: { allowedVariants: ['default'], component: Timeline },
+  testimonials: { allowedVariants: ['grid', 'featured'], component: Testimonials },
+  faq: { allowedVariants: ['accordion', 'split'], component: Faq },
 };
 
 /**

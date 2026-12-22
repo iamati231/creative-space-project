@@ -828,7 +828,7 @@ class LegacyContentMapperTest {
     private static final Set<String> ONLY_IN_THE_SCHEMA = Set.of(
             "hero.image.alt",
             // New section types added in #39 have no legacy content to migrate:
-            "gallery.sectionTitle",
+            "gallery.sectionTitle", "gallery.images.*.alt",
             "rich-text.sectionTitle", "rich-text.content",
             "cta.sectionTitle", "cta.heading", "cta.text", "cta.button.label",
             "timeline.sectionTitle", "timeline.items.*.title", "timeline.items.*.text",
