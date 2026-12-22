@@ -11,8 +11,12 @@ export default function PageRenderer() {
   const [page, setPage] = useState(undefined); // undefined = loading, null = not found
 
   useEffect(() => {
+    let cancelled = false;
     setPage(undefined);
-    api.fetchPage(slug).then(setPage);
+    api.fetchPage(slug)
+      .then((p) => { if (!cancelled) setPage(p); })
+      .catch(() => { if (!cancelled) setPage(null); });
+    return () => { cancelled = true; };
   }, [slug]);
 
   if (page === undefined) return null;
