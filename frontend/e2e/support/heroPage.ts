@@ -112,6 +112,18 @@ export async function standInForIcons(where: Page | BrowserContext): Promise<voi
   );
 }
 
+// Nothing moves in the heroes by itself, but the theme changes what is drawn once it has arrived: this ends the transitions that
+// this causes, so that a colour that is read is the colour that is shown. Not scroll-behavior (unlike prefers-reduced-motion,
+// base.css): hero-scroll-link.spec.ts opens a page through here and still needs the real, test-controlled one.
+const NO_MOTION_PATH = '/__e2e-no-motion.css';
+const NO_MOTION = '*, *::before, *::after { transition: none !important; animation: none !important; }';
+/** Ends transitions and animations from here on. A same-origin stylesheet `<link>`, not a `<style>` tag: CSP's style-src allows
+ * 'self' but not unsafe-inline (#84). */
+export async function endMotion(page: Page): Promise<void> {
+  await page.route((url) => url.pathname === NO_MOTION_PATH, (route) => route.fulfill({ contentType: 'text/css', body: NO_MOTION }));
+  await page.addStyleTag({ url: NO_MOTION_PATH });
+}
+
 /**
  * Opens a page that holds `heroes`, in one theme and one mode, and returns when it is settled. The page has a hero section for each
  * of them (`section#<id>`), and after them the sections of `following`, if there are any.
@@ -130,5 +142,6 @@ export async function openHeroes(
 
   await openSettled(page, `/?mirror=${SLUG}`, [...heroes, ...following].map((section) => section.id));
   await waitForTheme(page, theme, mode);
+  await endMotion(page);
   expect(problems, 'the real branding and settings answers, before the theme was put on them').toEqual([]);
 }
