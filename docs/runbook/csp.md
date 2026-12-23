@@ -48,8 +48,8 @@ Vollständige Ablösung ist kein Blocking-Criterium für Enforcement, da `style-
 
 ## Enforcement
 
-Umgesetzt in allen sechs `add_header`-Stellen in `frontend/nginx.conf`: jede sendet jetzt `Content-Security-Policy` (blockierend) **und** `Content-Security-Policy-Report-Only` (gleiche Policy, parallel) — kein separates Staging mit echtem Traffic vorhanden; Verifikation lief über `frontend/e2e/csp.spec.ts` (Startseite, Blog, Kontakt, Admin-Login, Admin-Vorschau, Hell/Dunkel).  
-img-src ist dabei bewusst `'self' https:` statt einer Host-Allowlist geworden (Begründung: Tabelle oben) — das war vorher als offene Frage markiert.
+Umgesetzt in allen sechs `add_header`-Stellen in `frontend/nginx.conf`: jede sendet jetzt `Content-Security-Policy` (blockierend) **und** `Content-Security-Policy-Report-Only` (gleiche Policy, parallel) — kein separates Staging mit echtem Traffic vorhanden; Verifikation lief über `frontend/e2e/csp.spec.ts` (Startseite, Blog, Kontakt, Admin-Login, Hell/Dunkel, **und** eingeloggt Branding/SEO/Live-Vorschau — die ungeloggte `/admin`-Variante leitet sofort auf `/admin/login` um und hatte die Admin-Screens, die Operator-Bild-URLs rendern, vorher nie geprüft).  
+img-src ist dabei bewusst `'self' https:` statt einer Host-Allowlist geworden (Begründung: Tabelle oben) — das war vorher als offene Frage markiert. Geprüft: kein `data:`/`blob:`-Bild existiert im Code (kein lokal importiertes Bild-Asset, kein `createObjectURL`/`readAsDataURL` für Vorschauen — Uploads warten auf die Server-Antwort und zeigen dann die echte `/api/public/assets/…`-URL), daher keine dieser Schemata in der Policy nötig.
 
 Danach weiter beobachten (Logs von `/api/csp-report`); bei unerwarteten Verstößen sofort Rollback (s. u.).
 
