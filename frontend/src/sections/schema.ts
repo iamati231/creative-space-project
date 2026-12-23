@@ -257,6 +257,8 @@ interface BlogPostContent extends Open {
   image?: string;
   date?: string;
   author?: string;
+  /** @x-translatable true */
+  tags?: string[];
 }
 
 // ── The envelope: closed, and one alternative per type and its variants ──

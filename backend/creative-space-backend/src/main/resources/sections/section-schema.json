@@ -685,6 +685,13 @@
             },
             "author": {
               "type": "string"
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "x-translatable": true
             }
           },
           "description": "A blog post as the page of its own, without its `published` flag (that is the page's published revision)."

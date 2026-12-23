@@ -69,7 +69,7 @@ class SectionSchemaValidatorTest {
                 "{\"id\":\"team\",\"type\":\"custom\",\"variant\":\"cards\",\"visible\":true,\"anchor\":\"team\",\"content\":{\"title\":\"T\",\"heading\":\"H\","
                         + "\"cards\":[{\"title\":\"A\",\"text\":\"a\",\"image\":\"/i.png\"}],\"button\":{\"label\":\"b\",\"href\":\"#\"}}}",
                 "{\"id\":\"post\",\"type\":\"blog-post\",\"variant\":\"default\",\"visible\":true,\"anchor\":\"blog-post\",\"content\":{\"title\":\"T\",\"excerpt\":\"E\","
-                        + "\"content\":\"C\",\"image\":\"/p.jpg\",\"date\":\"01.01.2026\",\"author\":\"A\"}}") + "]";
+                        + "\"content\":\"C\",\"image\":\"/p.jpg\",\"date\":\"01.01.2026\",\"author\":\"A\",\"tags\":[\"Design\",\"Tipps\"]}}") + "]";
         assertEquals(List.of(), violations(sections));
     }
 

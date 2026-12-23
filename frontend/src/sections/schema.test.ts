@@ -76,7 +76,7 @@ describe('the section schema', () => {
     // A few that the editor and the translation snapshot rely on.
     expect(marked.hero).toEqual(expect.arrayContaining(['title', 'subtitle', 'buttons.primary.label']));
     expect(marked.contact).toEqual(expect.arrayContaining(['heading', 'form.successMsg', 'socials[].label']));
-    expect(marked['blog-post']).toEqual(expect.arrayContaining(['title', 'excerpt', 'content']));
+    expect(marked['blog-post']).toEqual(expect.arrayContaining(['title', 'excerpt', 'content', 'tags']));
   });
 
   it('has no posts field on the blog section: the posts are pages of their own', () => {
