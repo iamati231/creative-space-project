@@ -833,7 +833,9 @@ class LegacyContentMapperTest {
             "cta.sectionTitle", "cta.heading", "cta.text", "cta.button.label",
             "timeline.sectionTitle", "timeline.items.*.title", "timeline.items.*.text",
             "testimonials.sectionTitle", "testimonials.items.*.text",
-            "faq.sectionTitle", "faq.items.*.question", "faq.items.*.answer"
+            "faq.sectionTitle", "faq.items.*.question", "faq.items.*.answer",
+            // Tags added in #50 are new, not migrated: the legacy site never had them either.
+            "blog-post.tags"
     );
 
     /**
