@@ -169,14 +169,18 @@ test.describe('Images are requested only when needed', () => {
   test('blog images far below the fold wait until they approach the viewport', async ({ page }) => {
     const { requested } = await stubImages(page, { width: 400, height: 300 });
     // Push the blog ~6000px down: beyond Chromium's lazy-load distance on any connection type.
-    // The blog only renders once the content API answers, i.e. after DOMContentLoaded.
-    await page.addInitScript(() => {
+    // The blog only renders once the content API answers, i.e. after DOMContentLoaded. A <link>, not
+    // a <style>: CSP's style-src allows 'self' but not unsafe-inline (#84).
+    const PUSH_DOWN_PATH = '/__e2e-blog-pushdown.css';
+    await page.route((url) => url.pathname === PUSH_DOWN_PATH, (route) => route.fulfill({ contentType: 'text/css', body: '#blog { margin-top: 6000px !important; }' }));
+    await page.addInitScript((href) => {
       document.addEventListener('DOMContentLoaded', () => {
-        const style = document.createElement('style');
-        style.textContent = '#blog { margin-top: 6000px !important; }';
-        document.head.appendChild(style);
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = href;
+        document.head.appendChild(link);
       });
-    });
+    }, PUSH_DOWN_PATH);
     await openHome(page);
 
     const cards = page.locator('#blog .blog-card img');
