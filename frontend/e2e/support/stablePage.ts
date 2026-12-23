@@ -30,6 +30,10 @@ const STAND_IN_PHOTO = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" hei
 export async function makeDeterministic(page: Page, baseURL: string): Promise<void> {
   const own = new URL(baseURL).origin;
   await page.clock.install({ time: CLOCK_START });
+  // The app already honours prefers-reduced-motion (base.css); emulating it ends transitions/animations
+  // the same way NO_MOTION's addStyleTag used to, but without injecting a <style> element - which CSP
+  // enforcement (#84) now blocks (style-src has no unsafe-inline, only style-src-attr does).
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(() => window.localStorage.setItem('theme', 'light'));
   await page.route(
     (url) => url.origin !== own,

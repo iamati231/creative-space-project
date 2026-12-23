@@ -112,10 +112,6 @@ export async function standInForIcons(where: Page | BrowserContext): Promise<voi
   );
 }
 
-// Nothing moves in the heroes by itself, but the theme changes what is drawn once it has arrived: this ends the transitions that
-// this causes, so that a colour that is read is the colour that is shown.
-export const NO_MOTION = '*, *::before, *::after { transition: none !important; animation: none !important; }';
-
 /**
  * Opens a page that holds `heroes`, in one theme and one mode, and returns when it is settled. The page has a hero section for each
  * of them (`section#<id>`), and after them the sections of `following`, if there are any.
@@ -134,6 +130,5 @@ export async function openHeroes(
 
   await openSettled(page, `/?mirror=${SLUG}`, [...heroes, ...following].map((section) => section.id));
   await waitForTheme(page, theme, mode);
-  await page.addStyleTag({ content: NO_MOTION });
   expect(problems, 'the real branding and settings answers, before the theme was put on them').toEqual([]);
 }
