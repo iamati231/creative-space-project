@@ -2,9 +2,8 @@
 
 ## Aktueller Status
 
-**Report-Only** (`Content-Security-Policy-Report-Only`).  
-Verstöße werden geloggt, aber nicht blockiert.  
-Enforcement-Schritt ist im Issue #84 beschrieben und erfolgt nach Verifikation im Staging.
+**Enforcement aktiv** (`Content-Security-Policy`).  
+`Content-Security-Policy-Report-Only` läuft mit der gleichen Policy parallel weiter (Übergangszeit, erkennt neue Verstöße ohne zusätzliches Risiko).
 
 ## Quellen und Direktiven
 
@@ -15,8 +14,7 @@ Enforcement-Schritt ist im Issue #84 beschrieben und erfolgt nach Verifikation i
 | Google Fonts CSS | `style-src https://fonts.googleapis.com` | `@import` in `App.css` / `index.css` |
 | Google Fonts Dateien | `font-src https://fonts.gstatic.com` | Von Fonts-CSS nachgeladen |
 | Font Awesome CSS + Webfonts | `style-src https://cdnjs.cloudflare.com`, `font-src https://cdnjs.cloudflare.com` | `@import` in `index.css` |
-| Unsplash-Bilder | `img-src https://images.unsplash.com` | Hero-Hintergrund + Portfolio/About-Seed |
-| Eigene Assets | `img-src 'self'` | `/api/public/assets/…` |
+| Bilder (jede Herkunft) | `img-src 'self' https:` | `branding.logoUrl`, `seo.ogImage` und Content-Bilder akzeptieren im Code jede `http(s)`-URL (`resolveAssetUrl`, kein Host-Filter) — eine Allowlist (z. B. nur Unsplash + `'self'`) würde ein von einem Operator gesetztes Logo/OG-Bild von einem anderen Host stillschweigend unsichtbar machen. Bilder können keinen Code ausführen, daher vertretbar. |
 | API-Requests | `connect-src 'self'` | `REACT_APP_BACKEND_URL` = `/api` (nginx-Proxy) |
 | Admin Live-Preview (`<iframe src="/">`) | `frame-src 'self'`, `frame-ancestors 'self'` | Gleiche Herkunft, kein Cross-Origin-Frame |
 | Inline `style={…}` Attribute (42 Stellen) | `style-src-attr 'unsafe-inline'` | React-Komponenten; Schritt-für-Schritt ablösbar durch CSS-Klassen (s.u.) |
@@ -50,17 +48,14 @@ Vollständige Ablösung ist kein Blocking-Criterium für Enforcement, da `style-
 
 ## Enforcement
 
-Nach erfolgreicher Report-Only-Phase im Staging:
+Umgesetzt in allen sechs `add_header`-Stellen in `frontend/nginx.conf`: jede sendet jetzt `Content-Security-Policy` (blockierend) **und** `Content-Security-Policy-Report-Only` (gleiche Policy, parallel) — kein separates Staging mit echtem Traffic vorhanden; Verifikation lief über `frontend/e2e/csp.spec.ts` (Startseite, Blog, Kontakt, Admin-Login, Admin-Vorschau, Hell/Dunkel).  
+img-src ist dabei bewusst `'self' https:` statt einer Host-Allowlist geworden (Begründung: Tabelle oben) — das war vorher als offene Frage markiert.
 
-1. In `frontend/nginx.conf` Headerbezeichnung von  
-   `Content-Security-Policy-Report-Only` auf `Content-Security-Policy` ändern (alle drei `add_header`-Zeilen).
-2. Parallel `Content-Security-Policy-Report-Only` mit der gleichen Policy für eine Übergangszeit behalten — um neue Verstöße frühzeitig zu erkennen.
-3. PR + Review + Deployment.
-4. Mindestens eine Woche Staging-Logs beobachten; bei Verstößen sofort Rollback (s.u.).
+Danach weiter beobachten (Logs von `/api/csp-report`); bei unerwarteten Verstößen sofort Rollback (s. u.).
 
 ## Rollback
 
-Header wieder auf `Content-Security-Policy-Report-Only` setzen — gleiche drei Stellen in `nginx.conf`.  
+In allen sechs Stellen in `nginx.conf` die `Content-Security-Policy`-Zeile löschen (die `Content-Security-Policy-Report-Only`-Zeile bleibt unverändert stehen).  
 Kein Datenverlust, kein Downtime-Risiko.
 
 ## Verwandte Dokumente
