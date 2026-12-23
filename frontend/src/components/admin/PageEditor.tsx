@@ -7,7 +7,7 @@ import { safeHref } from '../../utils/safeUrl';
 import './PageEditor.css';
 
 type PageState = 'DRAFT' | 'PUBLISHED' | 'PUBLISHED_WITH_DRAFT' | 'UNPUBLISHED';
-type PageType = 'STANDARD' | 'BLOG_INDEX' | 'CUSTOM';
+type PageType = 'STANDARD' | 'BLOG_POST' | 'BLOG_INDEX';
 
 interface SeoFields {
   title: string;
@@ -44,6 +44,42 @@ const DEFAULT_SEO: SeoFields = {
 function cleanSeo(seo: SeoFields): Partial<SeoFields> {
   const entries = Object.entries(seo).filter(([key, value]) => key === 'robotsIndex' || String(value).trim() !== '');
   return Object.fromEntries(entries) as Partial<SeoFields>;
+}
+
+interface BlogPostFields {
+  title: string;
+  excerpt: string;
+  content: string;
+  image: string;
+  date: string;
+  author: string;
+  /** Comma-separated in the UI, like seo.keywords; the schema stores it as string[] (#50). */
+  tags: string;
+}
+
+const DEFAULT_BLOG_POST: BlogPostFields = { title: '', excerpt: '', content: '', image: '', date: '', author: '', tags: '' };
+
+/** The one `blog-post` section a BLOG_POST page's content is, or {} for a type that was never one (new page, or switched type). */
+function extractBlogPost(revision: RevisionView | null): BlogPostFields {
+  const post: any = revision?.type === 'BLOG_POST' ? ((revision.content as any[])?.[0]?.content ?? {}) : {};
+  return {
+    title: post.title ?? '',
+    excerpt: post.excerpt ?? '',
+    content: post.content ?? '',
+    image: post.image ?? '',
+    date: post.date ?? '',
+    author: post.author ?? '',
+    tags: Array.isArray(post.tags) ? post.tags.join(', ') : '',
+  };
+}
+
+function buildBlogPostContent(fields: BlogPostFields): unknown[] {
+  const { title, excerpt, content, image, date, author, tags } = fields;
+  const tagList = tags.split(',').map(t => t.trim()).filter(Boolean);
+  return [{
+    id: 'post', type: 'blog-post', variant: 'default', visible: true, anchor: 'blog-post',
+    content: { title, excerpt, content, image, date, author, ...(tagList.length > 0 ? { tags: tagList } : {}) },
+  }];
 }
 
 interface PageView {
@@ -129,6 +165,7 @@ function PageEditor() {
   const [pageType, setPageType] = useState<PageType>('STANDARD');
   const [slugTouched, setSlugTouched] = useState(false);
   const [seo, setSeo] = useState<SeoFields>(DEFAULT_SEO);
+  const [blogPost, setBlogPost] = useState<BlogPostFields>(DEFAULT_BLOG_POST);
 
   const populateForm = useCallback((p: PageView) => {
     const src = p.draft ?? p.published;
@@ -141,6 +178,7 @@ function PageEditor() {
     setPageType(src.type);
     setSlugTouched(true);
     setSeo({ ...DEFAULT_SEO, ...(src.seo || {}) });
+    setBlogPost(extractBlogPost(src));
   }, []);
 
   useEffect(() => {
@@ -168,9 +206,9 @@ function PageEditor() {
   };
 
   const draft = () => {
-    // PageEditor has no UI for a page's content/translations (sections) yet, only its metadata -
-    // so a save must send the existing revision's content/translationsSnapshot back unchanged,
-    // never null: null means "no sections" to the backend (PageService#content), which would
+    // PageEditor has no UI for translations yet, and none for content except the blog-post fields below -
+    // so a save must send the existing revision's content/translationsSnapshot back unchanged for every
+    // other type, never null: null means "no sections" to the backend (PageService#content), which would
     // silently wipe them, exactly as a null `seo` used to (see PageEditor.seo.test.tsx).
     const src = page?.draft ?? page?.published;
     return {
@@ -181,7 +219,7 @@ function PageEditor() {
       type: pageType,
       navVisible,
       navOrder,
-      content: src ? src.content : null,
+      content: pageType === 'BLOG_POST' ? buildBlogPostContent(blogPost) : (src ? src.content : null),
       translationsSnapshot: src ? src.translationsSnapshot : null,
       seo: cleanSeo(seo),
     };
@@ -359,8 +397,8 @@ function PageEditor() {
                 Typ
                 <select className="pe-select" value={pageType} onChange={e => setPageType(e.target.value as PageType)}>
                   <option value="STANDARD">Standard</option>
+                  <option value="BLOG_POST">Blog-Beitrag</option>
                   <option value="BLOG_INDEX">Blog-Index</option>
-                  <option value="CUSTOM">Benutzerdefiniert</option>
                 </select>
               </label>
               <div className="pe-checks">
@@ -378,6 +416,40 @@ function PageEditor() {
                 <input className="pe-input" type="number" value={navOrder} onChange={e => setNavOrder(Number(e.target.value))} min={0} />
               </label>
             </section>
+
+            {pageType === 'BLOG_POST' && (
+              <section className="pe-card">
+                <h2>Inhalt</h2>
+                <label className="pe-label">
+                  Überschrift
+                  <input className="pe-input" value={blogPost.title} onChange={e => setBlogPost(b => ({ ...b, title: e.target.value }))} placeholder="Titel des Beitrags" />
+                </label>
+                <label className="pe-label">
+                  Teaser
+                  <textarea className="pe-input" value={blogPost.excerpt} onChange={e => setBlogPost(b => ({ ...b, excerpt: e.target.value }))} rows={2} />
+                </label>
+                <label className="pe-label">
+                  Text
+                  <textarea className="pe-input" value={blogPost.content} onChange={e => setBlogPost(b => ({ ...b, content: e.target.value }))} rows={10} />
+                </label>
+                <label className="pe-label">
+                  Bild (URL)
+                  <input className="pe-input" value={blogPost.image} onChange={e => setBlogPost(b => ({ ...b, image: e.target.value }))} placeholder="https://…" />
+                </label>
+                <label className="pe-label pe-label--narrow">
+                  Datum
+                  <input className="pe-input" value={blogPost.date} onChange={e => setBlogPost(b => ({ ...b, date: e.target.value }))} placeholder="01.01.2026" />
+                </label>
+                <label className="pe-label">
+                  Autor
+                  <input className="pe-input" value={blogPost.author} onChange={e => setBlogPost(b => ({ ...b, author: e.target.value }))} />
+                </label>
+                <label className="pe-label">
+                  Tags
+                  <input className="pe-input" value={blogPost.tags} onChange={e => setBlogPost(b => ({ ...b, tags: e.target.value }))} placeholder="kommagetrennt" />
+                </label>
+              </section>
+            )}
 
             <section className="pe-card">
               <h2>SEO</h2>
