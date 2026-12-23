@@ -12,26 +12,10 @@
  * see playwright.config.ts), so they can't share this always-on-both-projects file.
  */
 import { test, expect } from '@playwright/test';
+import { collectViolations } from './support/csp';
 
 const PUBLIC_PAGES = ['/', '/blog', '/contact'];
 const ADMIN_PAGES  = ['/admin/login'];
-
-export async function collectViolations(page: import('@playwright/test').Page, path: string, waitUntil: 'load' | 'networkidle' = 'load'): Promise<string[]> {
-  const violations: string[] = [];
-
-  await page.addInitScript(() => {
-    document.addEventListener('securitypolicyviolation', (e: SecurityPolicyViolationEvent) => {
-      (window as any).__cspViolations = (window as any).__cspViolations || [];
-      (window as any).__cspViolations.push(`${e.violatedDirective}: ${e.blockedURI}`);
-    });
-  });
-
-  await page.goto(path, { waitUntil });
-
-  const v: string[] = await page.evaluate(() => (window as any).__cspViolations || []);
-  v.forEach(msg => violations.push(`${path} → ${msg}`));
-  return violations;
-}
 
 test.describe('CSP: no violations (public pages)', () => {
   for (const path of PUBLIC_PAGES) {

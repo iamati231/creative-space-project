@@ -9,9 +9,17 @@
  * Desktop-only, like the other admin specs (see playwright.config.ts): the login is
  * rate-limited (RATE_LIMIT_LOGIN_PER_MINUTE, default 5/min) and shared across the
  * whole E2E run, so this uses exactly one login for the whole file.
+ *
+ * Covers the three screens most likely to render an operator-chosen external URL.
+ * Dashboard, MediaLibrary, ContentEditor, SettingsEditor, UserManager, AuditLogViewer,
+ * ContactInbox and the legacy BlogManager admin screen are NOT checked here — grepping
+ * frontend/src found no <video>/<audio>/<embed>/<object>/<iframe> tag anywhere in the
+ * app, so media-src/object-src ('none' in both directions) have nothing to violate on
+ * any screen; the remaining risk (an unexpected img/font/style host) is the same kind
+ * of check this file already does for branding/SEO/live-preview, just unverified there.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { collectViolations } from './csp.spec';
+import { collectViolations } from './support/csp';
 
 const ADMIN_USERNAME = process.env.E2E_ADMIN_USERNAME || '';
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || '';
@@ -42,6 +50,7 @@ test.describe('CSP: authenticated admin screens', () => {
     violations.push(...await collectViolations(page, '/admin/live-preview', 'networkidle'));
     const frame = await (await page.locator('[data-testid="live-preview-iframe"]').elementHandle())!.contentFrame();
     expect(frame, 'the preview iframe').toBeTruthy();
+    await frame!.waitForSelector('.hero-buttons a');
     const iframeViolations: string[] = await frame!.evaluate(() => (window as any).__cspViolations || []);
     iframeViolations.forEach(msg => violations.push(`/admin/live-preview [iframe] → ${msg}`));
 
