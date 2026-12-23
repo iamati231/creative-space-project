@@ -30,6 +30,8 @@ interface RevisionView {
   navVisible: boolean;
   navOrder: number;
   seo: Partial<SeoFields> | null;
+  content: unknown;
+  translationsSnapshot: unknown;
   createdAt: string;
 }
 
@@ -165,18 +167,25 @@ function PageEditor() {
     if (!slugTouched) setSlug(slugify(v));
   };
 
-  const draft = () => ({
-    expectedVersion: page?.version ?? 0,
-    slug,
-    title,
-    home,
-    type: pageType,
-    navVisible,
-    navOrder,
-    content: page?.draft ? undefined : null,
-    translationsSnapshot: null,
-    seo: cleanSeo(seo),
-  });
+  const draft = () => {
+    // PageEditor has no UI for a page's content/translations (sections) yet, only its metadata -
+    // so a save must send the existing revision's content/translationsSnapshot back unchanged,
+    // never null: null means "no sections" to the backend (PageService#content), which would
+    // silently wipe them, exactly as a null `seo` used to (see PageEditor.seo.test.tsx).
+    const src = page?.draft ?? page?.published;
+    return {
+      expectedVersion: page?.version ?? 0,
+      slug,
+      title,
+      home,
+      type: pageType,
+      navVisible,
+      navOrder,
+      content: src ? src.content : null,
+      translationsSnapshot: src ? src.translationsSnapshot : null,
+      seo: cleanSeo(seo),
+    };
+  };
 
   const handleConflict = (err: any, retryWith: (overrideVersion: number) => void) => {
     if (err?.status === 409 && err?.payload?.data) {
