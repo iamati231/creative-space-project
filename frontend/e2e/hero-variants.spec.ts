@@ -319,7 +319,8 @@ test.describe('how it looks', () => {
       test(`${variant} · ${mode}`, async ({ page, baseURL }) => {
         await openHeroes(page, baseURL!, [{ variant, id: 'hero', picture: WITH_PICTURE.includes(variant) ? PICTURE : undefined }], { theme: 'classic', mode });
         // The header is the header's own spec: its logo and its menu come from the settings of the site, not from this page.
-        await page.addStyleTag({ content: 'header.header { visibility: hidden !important; }' });
+        // An inline style attribute (not a stylesheet), so CSP's style-src-attr allows it - style-src itself does not.
+        await page.locator('header.header').evaluate((el) => el.style.setProperty('visibility', 'hidden', 'important'));
         await expect(hero(page)).toHaveScreenshot(`hero-${variant}-${mode}.png`, { animations: 'disabled', scale: 'css', maxDiffPixelRatio: 0.001 });
       });
     }

@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { makeDeterministic, openSettled } from './stablePage';
 import { pinTheme, waitForTheme, type Mode, type Theme } from './themeMatrix';
-import { NO_MOTION } from './heroPage';
+import { endMotion } from './heroPage';
 import { serveContent } from './urlSafety';
 
 /**
@@ -59,7 +59,7 @@ export async function openHeader(page: Page, baseURL: string, { variant, theme =
   await openSettled(page, '/');
   await waitForTheme(page, theme, drawn);
   await expect(page.locator('header.header')).toHaveAttribute('data-header-variant', variant);
-  await page.addStyleTag({ content: NO_MOTION });
+  await endMotion(page);
   expect(problems, 'the real branding and settings answers, before the theme was put on them').toEqual([]);
 }
 

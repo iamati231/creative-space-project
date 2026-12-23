@@ -1,37 +1,23 @@
 /**
  * Content-Security-Policy smoke test.
  *
- * The nginx config sends Content-Security-Policy-Report-Only on every response.
  * Browsers fire the `securitypolicyviolation` event for Report-Only violations too,
- * so this test catches real violations without blocking the page.
+ * so this test catches real violations without blocking the page — and still catches
+ * them once the policy is enforced (#84), since enforcement just means the browser
+ * also blocks what it reports.
  *
- * Pages checked: home, blog list, contact, admin login, admin live-preview — both
- * color schemes.  Admin live-preview renders an <iframe src="/"> which exercises
- * frame-src 'self'.
+ * Pages checked here: home, blog list, contact, admin login — both color schemes.
+ * The authenticated admin screens (branding, SEO, live preview) are in
+ * csp-admin.spec.ts instead: admin specs are desktop-only (login is rate-limited,
+ * see playwright.config.ts), so they can't share this always-on-both-projects file.
  */
 import { test, expect } from '@playwright/test';
+import { collectViolations } from './support/csp';
 
 const PUBLIC_PAGES = ['/', '/blog', '/contact'];
-const ADMIN_PAGES  = ['/admin/login', '/admin'];
+const ADMIN_PAGES  = ['/admin/login'];
 
-async function collectViolations(page: import('@playwright/test').Page, path: string): Promise<string[]> {
-  const violations: string[] = [];
-
-  await page.addInitScript(() => {
-    document.addEventListener('securitypolicyviolation', (e: SecurityPolicyViolationEvent) => {
-      (window as any).__cspViolations = (window as any).__cspViolations || [];
-      (window as any).__cspViolations.push(`${e.violatedDirective}: ${e.blockedURI}`);
-    });
-  });
-
-  await page.goto(path, { waitUntil: 'load' });
-
-  const v: string[] = await page.evaluate(() => (window as any).__cspViolations || []);
-  v.forEach(msg => violations.push(`${path} → ${msg}`));
-  return violations;
-}
-
-test.describe('CSP: no violations (Report-Only)', () => {
+test.describe('CSP: no violations (public pages)', () => {
   for (const path of PUBLIC_PAGES) {
     test(`no violations on ${path}`, async ({ page }) => {
       const violations = await collectViolations(page, path);

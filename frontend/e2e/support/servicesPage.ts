@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test';
 import { makeDeterministic, openSettled } from './stablePage';
 import { pinTheme, waitForTheme, type Mode, type Theme } from './themeMatrix';
-import { NO_MOTION } from './heroPage';
+import { endMotion } from './heroPage';
 
 export type ServicesVariant = 'default' | 'bento' | 'list' | 'split';
 export const VARIANTS: ServicesVariant[] = ['default', 'bento', 'list', 'split'];
@@ -53,5 +53,5 @@ export async function openServices(
   );
   await openSettled(page, `/?mirror=${SLUG}`, ['services']);
   await waitForTheme(page, theme, mode);
-  await page.addStyleTag({ content: NO_MOTION });
+  await endMotion(page);
 }
