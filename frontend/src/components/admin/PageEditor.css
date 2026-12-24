@@ -77,8 +77,9 @@
 :where(.admin-layout) [data-editable]:hover { outline: 1px dashed currentColor; outline-offset: 2px; cursor: text; }
 :where(.admin-layout) [data-editable]:focus { outline: 2px solid currentColor; outline-offset: 2px; }
 :where(.admin-layout) [data-editable]:empty { display: inline-block; min-width: 4rem; }
-/* The name is drawn, not read: the empty alt text keeps it from a screen reader as the field's content; a browser without that syntax keeps the first line. */
-:where(.admin-layout) [data-editable]:empty::before { content: attr(data-placeholder); content: attr(data-placeholder) / ""; opacity: .6; }
+/* The name is drawn, not read: the empty alt text keeps it from a screen reader as the field's content; a browser without that syntax keeps the first line.
+   Italic, not faded: a fade takes it under the contrast of the text typed in its place. */
+:where(.admin-layout) [data-editable]:empty::before { content: attr(data-placeholder); content: attr(data-placeholder) / ""; font-style: italic; }
 :where(.admin-layout) [data-editable][aria-multiline="true"] { display: block; }
 /* .contact-item span of the site is for a second line of an entry: a field is the entry's text itself. */
 :where(.admin-layout) .contact-item [data-editable] { color: inherit; font-size: inherit; }
