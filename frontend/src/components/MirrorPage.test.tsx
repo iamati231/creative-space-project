@@ -4,7 +4,10 @@ import MirrorPage from './MirrorPage';
 import { usePage, type PageState } from '../sections/usePage';
 
 jest.mock('../sections/usePage', () => ({ usePage: jest.fn() }));
-jest.mock('./Header', () => ({ __esModule: true, default: () => <header data-testid="header" /> }));
+jest.mock('./Header', () => ({
+  __esModule: true,
+  default: ({ overHero }: { overHero?: boolean }) => <header data-testid="header" data-over-hero={String(overHero)} />,
+}));
 jest.mock('./Footer', () => ({ __esModule: true, default: () => <footer data-testid="footer" /> }));
 jest.mock('../sections/PageRenderer', () => ({
   PageRenderer: ({ page, mode }: any) => <div data-testid="page" data-mode={mode} data-slug={page.slug} />,
@@ -12,6 +15,10 @@ jest.mock('../sections/PageRenderer', () => ({
 
 const mockUsePage = usePage as jest.Mock;
 const PAGE = { slug: 'home', title: 'Start', type: 'STANDARD', sections: [] };
+const ready = (...types: string[]): PageState => ({
+  status: 'ready',
+  page: { ...PAGE, sections: types.map((type) => ({ id: type, type, visible: true, anchor: type, content: {} })) } as any,
+});
 
 function renderPage(slug: string, state: PageState) {
   mockUsePage.mockReturnValue(state);
@@ -46,5 +53,18 @@ describe('MirrorPage', () => {
     const { container } = renderPage('home', { status: 'loading' });
 
     expect(Array.from(container.children).map((e) => e.getAttribute('data-testid'))).toEqual(['header', 'footer']);
+  });
+
+  it.each<[string, PageState, boolean]>([
+    ['the page starts with a hero', ready('hero', 'cta'), true],
+    ['the page starts with something else', ready('cta', 'hero'), false],
+    ['an unknown section, which is not drawn, is before the hero', ready('nope', 'hero'), true],
+    ['the page has no sections', ready(), false],
+    ['there is no such page', { status: 'missing' }, false],
+    ['the page is still loading: the header stays as it is', { status: 'loading' }, true],
+  ])('tells the header whether it is over a hero: %s', (_name, state, overHero) => {
+    renderPage('home', state);
+
+    expect(screen.getByTestId('header')).toHaveAttribute('data-over-hero', String(overHero));
   });
 });
