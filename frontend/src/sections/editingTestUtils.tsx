@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { EditModeContext } from './EditModeContext';
 import type { EditModeContextValue } from './EditModeContext';
 
@@ -9,4 +9,13 @@ export function renderEditing(ui: React.ReactElement, onChange: EditModeContextV
   return render(ui, {
     wrapper: ({ children }) => <EditModeContext.Provider value={{ onChange }}>{children}</EditModeContext.Provider>,
   });
+}
+
+/** The accessible names of all editable fields, in reading order. */
+export const fieldNames = () => screen.getAllByRole('textbox').map((field) => field.getAttribute('aria-label'));
+
+/** Leaves a field with other text, as after typing in it. */
+export function setTextAndBlur(field: HTMLElement, text: string) {
+  field.textContent = text;
+  fireEvent.blur(field);
 }

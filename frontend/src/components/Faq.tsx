@@ -1,8 +1,13 @@
 import React, { useState, useRef, useCallback } from 'react';
+import { Editable } from '../sections/Editable';
+import { useEditing } from '../sections/EditModeContext';
+import { useEditableList } from '../sections/useEditableList';
 import type { SectionProps } from '../sections/types';
 
 const Faq: React.FC<SectionProps<'faq'>> = ({ content, variant, anchor = 'faq' }) => {
   const { sectionTitle, items = [] } = content;
+  const editing = useEditing();
+  const list = useEditableList('items', items, () => ({ question: '', answer: '' }));
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -20,14 +25,20 @@ const Faq: React.FC<SectionProps<'faq'>> = ({ content, variant, anchor = 'faq' }
     }
   }, [items.length]);
 
+  const heading = (sectionTitle || editing) && (
+    <h2 className="section-title"><Editable path="sectionTitle" placeholder="Abschnittstitel">{sectionTitle}</Editable></h2>
+  );
+  const question = (i: number) => <Editable path={`items.${i}.question`} placeholder="Frage">{items[i].question}</Editable>;
+  const answer = (i: number) => <Editable path={`items.${i}.answer`} placeholder="Antwort">{items[i].answer}</Editable>;
+
   if (variant === 'split') {
     return (
       <section id={anchor} className="faq faq--split">
         <div className="container">
-          {sectionTitle && <h2 className="section-title">{sectionTitle}</h2>}
+          {heading}
           <div className="faq-split__layout">
             <ul className="faq-split__questions" role="list">
-              {items.map((item, i) => (
+              {items.map((_, i) => (
                 <li key={i}>
                   <button
                     ref={el => { buttonRefs.current[i] = el; }}
@@ -36,17 +47,20 @@ const Faq: React.FC<SectionProps<'faq'>> = ({ content, variant, anchor = 'faq' }
                     onClick={() => toggle(i)}
                     onKeyDown={e => handleKeyDown(e, i)}
                   >
-                    {item.question}
+                    {question(i)}
                   </button>
+                  {list.controls(i)}
                 </li>
               ))}
             </ul>
-            <div className="faq-split__answer" role="region" aria-live="polite">
-              {openIndex !== null && items[openIndex] && (
-                <p>{items[openIndex].answer}</p>
-              )}
+            {/* Not a live region while editing: typed text would be announced on every change. */}
+            <div className="faq-split__answer" role="region" aria-live={editing ? undefined : 'polite'}>
+              {editing
+                ? items.map((_, i) => <p key={i}>{answer(i)}</p>)
+                : openIndex !== null && items[openIndex] && <p>{items[openIndex].answer}</p>}
             </div>
           </div>
+          {list.add}
         </div>
       </section>
     );
@@ -56,9 +70,9 @@ const Faq: React.FC<SectionProps<'faq'>> = ({ content, variant, anchor = 'faq' }
   return (
     <section id={anchor} className="faq faq--accordion">
       <div className="container">
-        {sectionTitle && <h2 className="section-title">{sectionTitle}</h2>}
+        {heading}
         <dl className="faq-accordion">
-          {items.map((item, i) => {
+          {items.map((_, i) => {
             const isOpen = openIndex === i;
             const panelId = `${anchor}-panel-${i}`;
             return (
@@ -73,22 +87,24 @@ const Faq: React.FC<SectionProps<'faq'>> = ({ content, variant, anchor = 'faq' }
                     onClick={() => toggle(i)}
                     onKeyDown={e => handleKeyDown(e, i)}
                   >
-                    {item.question}
+                    {question(i)}
                     <span className="faq-accordion__icon" aria-hidden="true">{isOpen ? '−' : '+'}</span>
                   </button>
+                  {list.controls(i)}
                 </dt>
                 <dd
                   id={panelId}
                   role="region"
                   aria-labelledby={`${anchor}-btn-${i}`}
-                  hidden={!isOpen}
+                  hidden={!isOpen && !editing}
                 >
-                  <p>{item.answer}</p>
+                  <p>{answer(i)}</p>
                 </dd>
               </div>
             );
           })}
         </dl>
+        {list.add}
       </div>
     </section>
   );
