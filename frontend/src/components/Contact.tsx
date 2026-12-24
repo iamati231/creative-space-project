@@ -305,11 +305,12 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
                   <label htmlFor="contact-upload" id="contact-upload-label">{formText('uploadLabel')}</label>
                   <div
                     className={`dropzone ${uploadBlocked ? 'disabled' : ''} ${isDragging ? 'dragging' : ''} ${files.length > 0 ? 'has-files' : ''}`}
-                    role="button"
-                    tabIndex={uploadBlocked ? -1 : 0}
+                    // No button while editing: its texts would be fields inside one.
+                    role={editing ? undefined : 'button'}
+                    tabIndex={editing ? undefined : uploadBlocked ? -1 : 0}
                     aria-labelledby="contact-upload-label"
                     aria-describedby="contact-upload-text contact-upload-hint"
-                    aria-disabled={uploadBlocked || editing}
+                    aria-disabled={uploadBlocked}
                     onDragEnter={uploadBlocked ? handleBlockedDrag : handleDragEnter}
                     onDragLeave={uploadBlocked ? handleBlockedDrag : handleDragLeave}
                     onDragOver={uploadBlocked ? handleBlockedDrag : handleDragOver}

@@ -192,12 +192,16 @@ describe('contact upload while editing', () => {
     expect(editor.container.querySelector('.file-item')).toBeNull();
   });
 
-  it('says that the dropzone is inert', () => {
+  it('has no button around the dropzone text, and nothing that marks it disabled', () => {
+    const attributes = (section: HTMLElement) =>
+      ['role', 'tabindex', 'aria-disabled'].map((name) => section.querySelector('.dropzone')!.getAttribute(name));
     const site = render(<Contact variant="default" content={content} />);
-    expect(site.container.querySelector('.dropzone')).toHaveAttribute('aria-disabled', 'false');
+    expect(attributes(site.container)).toEqual(['button', '0', 'false']);
     site.unmount();
 
     const editor = renderEditing(<Contact variant="default" content={content} />, onChange);
-    expect(editor.container.querySelector('.dropzone')).toHaveAttribute('aria-disabled', 'true');
+    expect(attributes(editor.container)).toEqual([null, null, 'false']);
+    const field = screen.getByRole('textbox', { name: 'Ablagetext' });
+    expect(field.closest('button, [role="button"], [aria-disabled="true"]')).toBeNull();
   });
 });
