@@ -1,9 +1,15 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { safeMediaSrc } from '../utils/safeUrl';
+import { Editable } from '../sections/Editable';
+import { useEditing } from '../sections/EditModeContext';
+import { useEditableList } from '../sections/useEditableList';
 import type { SectionProps } from '../sections/types';
 
 const Gallery: React.FC<SectionProps<'gallery'>> = ({ content, variant, anchor = 'gallery' }) => {
   const { sectionTitle, images = [] } = content;
+  const editing = useEditing();
+  // No `newItem`: a new image would have no `src`, which has no editor.
+  const list = useEditableList('images', images);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -39,7 +45,8 @@ const Gallery: React.FC<SectionProps<'gallery'>> = ({ content, variant, anchor =
   const grid = (
     <div className={variant === 'masonry' ? 'gallery-masonry' : 'gallery-grid'}>
       {images.map((img, i) => {
-        const isLightbox = variant === 'lightbox';
+        // In the editor the images are no buttons: its controls must not sit inside one.
+        const isLightbox = variant === 'lightbox' && !editing;
         return isLightbox ? (
           <button
             key={i}
@@ -52,6 +59,7 @@ const Gallery: React.FC<SectionProps<'gallery'>> = ({ content, variant, anchor =
         ) : (
           <figure key={i} className="gallery-grid__item">
             <img src={safeMediaSrc(img.src)} alt={img.alt || ''} loading="lazy" />
+            {list.controls(i)}
           </figure>
         );
       })}
@@ -61,7 +69,7 @@ const Gallery: React.FC<SectionProps<'gallery'>> = ({ content, variant, anchor =
   return (
     <section id={anchor} className={`gallery gallery--${variant}`}>
       <div className="container">
-        {sectionTitle && <h2 className="section-title">{sectionTitle}</h2>}
+        {(sectionTitle || editing) && <h2 className="section-title"><Editable path="sectionTitle" placeholder="Abschnittstitel">{sectionTitle}</Editable></h2>}
         {grid}
       </div>
 
