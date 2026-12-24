@@ -66,7 +66,10 @@ describe('useEditableList', () => {
 
   it('Hinzufügen appends newItem()', () => {
     renderEditing(<List items={['a']} newItem={() => 'neu'} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+    const add = screen.getByRole('button', { name: 'Hinzufügen' });
+    // The editor's CSS finds the button by this class: it sits outside the .pe-item-controls of the items.
+    expect(add).toHaveClass('pe-item-add');
+    fireEvent.click(add);
     expect(onChange).toHaveBeenCalledWith('items', ['a', 'neu']);
   });
 

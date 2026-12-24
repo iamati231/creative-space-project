@@ -13,11 +13,11 @@ export function useEditableList<T>(
   const editMode = useContext(EditModeContext);
   if (!editMode) return { controls: () => null, add: null };
 
-  const button = (label: string, text: string, next: () => T[], disabled?: boolean) => (
+  const button = (label: string, text: string, next: () => T[], props?: { disabled?: boolean; className?: string }) => (
     <button
       type="button"
       aria-label={label}
-      disabled={disabled}
+      {...props}
       // A control changes the list and nothing else: it must not reach a link, a form or a click handler around it.
       onClick={(event) => {
         event.preventDefault();
@@ -37,11 +37,11 @@ export function useEditableList<T>(
   return {
     controls: (index) => (
       <span className="pe-item-controls">
-        {button('Nach oben verschieben', '↑', () => swap(index, index - 1), index === 0)}
-        {button('Nach unten verschieben', '↓', () => swap(index, index + 1), index === items.length - 1)}
+        {button('Nach oben verschieben', '↑', () => swap(index, index - 1), { disabled: index === 0 })}
+        {button('Nach unten verschieben', '↓', () => swap(index, index + 1), { disabled: index === items.length - 1 })}
         {button('Entfernen', '×', () => items.filter((_, i) => i !== index))}
       </span>
     ),
-    add: newItem ? button('Hinzufügen', '+ Hinzufügen', () => [...items, newItem()]) : null,
+    add: newItem ? button('Hinzufügen', '+ Hinzufügen', () => [...items, newItem()], { className: 'pe-item-add' }) : null,
   };
 }
