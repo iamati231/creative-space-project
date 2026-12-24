@@ -11,8 +11,9 @@ export function renderEditing(ui: React.ReactElement, onChange: EditModeContextV
   });
 }
 
-/** The accessible names of all editable fields, in reading order. */
-export const fieldNames = () => screen.getAllByRole('textbox').map((field) => field.getAttribute('aria-label'));
+/** The accessible names of all editable fields, in reading order. The inputs of a form are textboxes too, and are left out. */
+export const fieldNames = () =>
+  screen.getAllByRole('textbox').filter((field) => field.hasAttribute('data-editable')).map((field) => field.getAttribute('aria-label'));
 
 /** Leaves a field with other text, as after typing in it. */
 export function setTextAndBlur(field: HTMLElement, text: string) {

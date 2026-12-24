@@ -3,9 +3,28 @@ import api from '../services/api';
 import { useSettings } from '../context/SettingsContext';
 import { socialLabel } from '../utils/socialLabel';
 import { safeHref } from '../utils/safeUrl';
+import { Editable } from '../sections/Editable';
+import { useEditing } from '../sections/EditModeContext';
+import { useEditableList } from '../sections/useEditableList';
 import type { SectionProps } from '../sections/types';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+// The German names of the fields in the editor.
+const INFO_NAMES = { address: 'Adresse', phone: 'Telefon', email: 'E-Mail-Adresse' };
+const FORM_NAMES = {
+  namePlaceholder: 'Feld Name',
+  emailPlaceholder: 'Feld E-Mail',
+  subjectPlaceholder: 'Feld Betreff',
+  messagePlaceholder: 'Feld Nachricht',
+  uploadLabel: 'Upload-Beschriftung',
+  dropzoneText: 'Ablagetext',
+  dropzoneDragging: 'Ablagetext beim Ziehen',
+  dropzoneHint: 'Upload-Hinweis',
+  submitLabel: 'Senden-Button',
+  sendingLabel: 'Button beim Senden',
+  successMsg: 'Erfolgsmeldung',
+};
 
 // Shared id/aria-invalid/aria-describedby wiring so every field (including ones with no
 // validation today, like subject) follows the same pattern instead of being hand-copied.
@@ -17,6 +36,8 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
   const { getContactNumber, getUiSetting, getFeatureEnabled } = useSettings();
   const uploadsEnabled = getFeatureEnabled('feature.contact.upload.enabled', true);
   const { sectionTitle, heading, subtext, info = {}, socials = [], form = {} } = content;
+  const editing = useEditing();
+  const socialList = useEditableList('socials', socials);
 
   const maxFiles = getContactNumber('contact.max.files', 5);
   const maxFileSizeMb = getContactNumber('contact.max.file.size.mb', 10);
@@ -131,27 +152,47 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
   const uploadBlocked = !uploadsEnabled || files.length >= maxFiles;
   const uploadHint = buildUploadHint(form.dropzoneHint, allowedTypes, maxFileSizeMb, maxFiles);
 
+  const titleText = <Editable path="sectionTitle" placeholder="Abschnittstitel">{sectionTitle}</Editable>;
+  const headingText = <Editable path="heading" placeholder="Überschrift">{heading}</Editable>;
+  const introText = <Editable path="subtext" placeholder="Untertext">{subtext}</Editable>;
+  const infoText = (key: keyof typeof INFO_NAMES) => <Editable path={`info.${key}`} placeholder={INFO_NAMES[key]}>{info[key]}</Editable>;
+  const formText = (key: keyof typeof FORM_NAMES) => <Editable path={`form.${key}`} placeholder={FORM_NAMES[key]}>{form[key]}</Editable>;
+  // For the form texts that are not on screen at rest: without this list they could not be edited.
+  const formTextList = (keys: (keyof typeof FORM_NAMES)[]) => editing && (
+    <dl className="pe-form-texts">
+      {keys.map((key) => (
+        <React.Fragment key={key}>
+          <dt>{FORM_NAMES[key]}</dt>
+          <dd>{formText(key)}</dd>
+        </React.Fragment>
+      ))}
+    </dl>
+  );
+
   if (variant === 'minimal') {
     return (
       <section id={anchor} className="contact contact--minimal">
         <div className="container">
-          <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>
+          <h2 className="section-title" data-aos="fade-right">{titleText}</h2>
           <div className="contact-info">
-            <h3>{heading}</h3>
-            <p>{subtext}</p>
+            <h3>{headingText}</h3>
+            <p>{introText}</p>
             <div className="contact-details">
-              <div className="contact-item"><i className="fas fa-map-marker-alt contact-icon"></i><strong>{info.address}</strong></div>
-              <div className="contact-item"><i className="fas fa-phone contact-icon"></i><strong>{info.phone}</strong></div>
-              <div className="contact-item"><i className="fas fa-envelope contact-icon"></i><strong>{info.email}</strong></div>
+              <div className="contact-item"><i className="fas fa-map-marker-alt contact-icon"></i><strong>{infoText('address')}</strong></div>
+              <div className="contact-item"><i className="fas fa-phone contact-icon"></i><strong>{infoText('phone')}</strong></div>
+              <div className="contact-item"><i className="fas fa-envelope contact-icon"></i><strong>{infoText('email')}</strong></div>
             </div>
             <div className="social-links">
               {socials.map((s: any, i: number) => {
                 const { label, kind } = socialLabel(s);
                 const linkLang = kind === 'generic' ? 'en' : undefined;
                 return (
-                  <a key={i} href={safeHref(s.href)} className="social-link" aria-label={label} lang={linkLang}>
-                    <i className={s.icon} aria-hidden="true"></i>
-                  </a>
+                  <React.Fragment key={i}>
+                    <a href={safeHref(s.href)} className="social-link" aria-label={label} lang={linkLang}>
+                      <i className={s.icon} aria-hidden="true"></i>
+                    </a>
+                    {socialList.controls(i)}
+                  </React.Fragment>
                 );
               })}
             </div>
@@ -165,33 +206,34 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
     return (
       <section id={anchor} className="contact contact--full-width">
         <div className="container">
-          <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>
+          <h2 className="section-title" data-aos="fade-right">{titleText}</h2>
           <form onSubmit={handleSubmit} className="contact-form" noValidate>
-            {status.success && <div className="alert alert-success">{form.successMsg}</div>}
+            {status.success && <div className="alert alert-success">{formText('successMsg')}</div>}
             {status.error && <div className="alert alert-error" lang={status.errorLang}>❌ {status.error}</div>}
             <div className="form-group">
-              <label htmlFor="contact-fw-name">{form.namePlaceholder}</label>
+              <label htmlFor="contact-fw-name">{formText('namePlaceholder')}</label>
               <input type="text" name="name" value={formData.name} onChange={handleChange} aria-required="true" {...fieldProps('contact-fw-name', errors.name)} />
               {errors.name && <div className="field-error" id="contact-fw-name-error">{errors.name}</div>}
             </div>
             <div className="form-group">
-              <label htmlFor="contact-fw-email">{form.emailPlaceholder}</label>
+              <label htmlFor="contact-fw-email">{formText('emailPlaceholder')}</label>
               <input type="email" name="email" value={formData.email} onChange={handleChange} aria-required="true" {...fieldProps('contact-fw-email', errors.email)} />
               {errors.email && <div className="field-error" id="contact-fw-email-error">{errors.email}</div>}
             </div>
             <div className="form-group">
-              <label htmlFor="contact-fw-subject">{form.subjectPlaceholder}</label>
+              <label htmlFor="contact-fw-subject">{formText('subjectPlaceholder')}</label>
               <input type="text" name="subject" value={formData.subject} onChange={handleChange} {...fieldProps('contact-fw-subject', errors.subject)} />
             </div>
             <div className="form-group">
-              <label htmlFor="contact-fw-message">{form.messagePlaceholder}</label>
+              <label htmlFor="contact-fw-message">{formText('messagePlaceholder')}</label>
               <textarea name="message" rows={6} value={formData.message} onChange={handleChange} aria-required="true" {...fieldProps('contact-fw-message', errors.message)} />
               {errors.message && <div className="field-error" id="contact-fw-message-error">{errors.message}</div>}
             </div>
             <button type="submit" className="btn btn-primary" disabled={status.loading}>
-              {status.loading ? <><i className="fas fa-spinner fa-spin"></i> {form.sendingLabel}</> : <><i className="fas fa-paper-plane"></i> {form.submitLabel}</>}
+              {status.loading ? <><i className="fas fa-spinner fa-spin"></i> {formText('sendingLabel')}</> : <><i className="fas fa-paper-plane"></i> {formText('submitLabel')}</>}
             </button>
           </form>
+          {formTextList(['successMsg', 'sendingLabel'])}
         </div>
       </section>
     );
@@ -200,17 +242,17 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
   return (
     <section id={anchor} className="contact">
       <div className="container">
-        <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>
+        <h2 className="section-title" data-aos="fade-right">{titleText}</h2>
 
         <div className="contact-content">
           <div className="contact-info" data-aos="fade-right" data-aos-delay="100">
-            <h3>{heading}</h3>
-            <p>{subtext}</p>
+            <h3>{headingText}</h3>
+            <p>{introText}</p>
 
             <div className="contact-details">
-              <div className="contact-item"><i className="fas fa-map-marker-alt contact-icon"></i><strong>{info.address}</strong></div>
-              <div className="contact-item"><i className="fas fa-phone contact-icon"></i><strong>{info.phone}</strong></div>
-              <div className="contact-item"><i className="fas fa-envelope contact-icon"></i><strong>{info.email}</strong></div>
+              <div className="contact-item"><i className="fas fa-map-marker-alt contact-icon"></i><strong>{infoText('address')}</strong></div>
+              <div className="contact-item"><i className="fas fa-phone contact-icon"></i><strong>{infoText('phone')}</strong></div>
+              <div className="contact-item"><i className="fas fa-envelope contact-icon"></i><strong>{infoText('email')}</strong></div>
             </div>
 
             <div className="social-links">
@@ -218,9 +260,12 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
                 const { label, kind } = socialLabel(s);
                 const linkLang = kind === 'generic' ? 'en' : undefined;
                 return (
-                  <a key={i} href={safeHref(s.href)} className="social-link" aria-label={label} lang={linkLang}>
-                    <i className={s.icon} aria-hidden="true"></i>
-                  </a>
+                  <React.Fragment key={i}>
+                    <a href={safeHref(s.href)} className="social-link" aria-label={label} lang={linkLang}>
+                      <i className={s.icon} aria-hidden="true"></i>
+                    </a>
+                    {socialList.controls(i)}
+                  </React.Fragment>
                 );
               })}
             </div>
@@ -228,36 +273,36 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
 
           <div data-aos="fade-left" data-aos-delay="200">
             <form onSubmit={handleSubmit} className="contact-form" noValidate>
-              {status.success && <div className="alert alert-success">{form.successMsg}</div>}
+              {status.success && <div className="alert alert-success">{formText('successMsg')}</div>}
               {status.error && <div className="alert alert-error" lang={status.errorLang}>❌ {status.error}</div>}
 
               <div className="form-group">
-                <label htmlFor="contact-name">{form.namePlaceholder}</label>
+                <label htmlFor="contact-name">{formText('namePlaceholder')}</label>
                 <input type="text" name="name" value={formData.name} onChange={handleChange} aria-required="true" {...fieldProps('contact-name', errors.name)} />
                 {errors.name && <div className="field-error" id="contact-name-error">{errors.name}</div>}
               </div>
 
               <div className="form-group">
-                <label htmlFor="contact-email">{form.emailPlaceholder}</label>
+                <label htmlFor="contact-email">{formText('emailPlaceholder')}</label>
                 <input type="email" name="email" value={formData.email} onChange={handleChange} aria-required="true" {...fieldProps('contact-email', errors.email)} />
                 {errors.email && <div className="field-error" id="contact-email-error">{errors.email}</div>}
               </div>
 
               <div className="form-group">
-                <label htmlFor="contact-subject">{form.subjectPlaceholder}</label>
+                <label htmlFor="contact-subject">{formText('subjectPlaceholder')}</label>
                 <input type="text" name="subject" value={formData.subject} onChange={handleChange} {...fieldProps('contact-subject', errors.subject)} />
                 {errors.subject && <div className="field-error" id="contact-subject-error">{errors.subject}</div>}
               </div>
 
               <div className="form-group">
-                <label htmlFor="contact-message">{form.messagePlaceholder}</label>
+                <label htmlFor="contact-message">{formText('messagePlaceholder')}</label>
                 <textarea name="message" rows={4} value={formData.message} onChange={handleChange} aria-required="true" {...fieldProps('contact-message', errors.message)} />
                 {errors.message && <div className="field-error" id="contact-message-error">{errors.message}</div>}
               </div>
 
               {uploadsEnabled && (
                 <div className="form-group">
-                  <label htmlFor="contact-upload" id="contact-upload-label">{form.uploadLabel}</label>
+                  <label htmlFor="contact-upload" id="contact-upload-label">{formText('uploadLabel')}</label>
                   <div
                     className={`dropzone ${uploadBlocked ? 'disabled' : ''} ${isDragging ? 'dragging' : ''} ${files.length > 0 ? 'has-files' : ''}`}
                     role="button"
@@ -290,12 +335,14 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
                       accept={allowedTypes.map((ext) => `.${ext}`).join(',')}
                       onChange={(e) => addFiles(Array.from(e.target.files || []))}
                       style={{ display: 'none' }}
-                      disabled={uploadBlocked}
+                      // Also while editing, where a picked file would go nowhere: a disabled input opens no picker, neither
+                      // from the dropzone nor from its label.
+                      disabled={uploadBlocked || editing}
                       tabIndex={-1}
                     />
                     <div className="dropzone-content">
                       <i className={`fas ${isDragging ? 'fa-cloud-download-alt' : 'fa-cloud-upload-alt'} dropzone-icon`}></i>
-                      <p className="dropzone-text" id="contact-upload-text">{uploadBlocked ? `Maximal ${maxFiles} Dateien erreicht` : (isDragging ? form.dropzoneDragging : form.dropzoneText)}</p>
+                      <p className="dropzone-text" id="contact-upload-text">{uploadBlocked ? `Maximal ${maxFiles} Dateien erreicht` : formText(isDragging ? 'dropzoneDragging' : 'dropzoneText')}</p>
                       <span className="dropzone-hint" id="contact-upload-hint" lang={uploadHint.lang}>{uploadHint.text}</span>
                     </div>
                   </div>
@@ -320,9 +367,10 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
               )}
 
               <button type="submit" className="btn btn-primary btn-full" disabled={status.loading}>
-                {status.loading ? <><i className="fas fa-spinner fa-spin"></i> {form.sendingLabel}</> : <><i className="fas fa-paper-plane"></i> {form.submitLabel}</>}
+                {status.loading ? <><i className="fas fa-spinner fa-spin"></i> {formText('sendingLabel')}</> : <><i className="fas fa-paper-plane"></i> {formText('submitLabel')}</>}
               </button>
             </form>
+            {formTextList(uploadsEnabled ? ['successMsg', 'sendingLabel', 'dropzoneDragging', 'dropzoneHint'] : ['successMsg', 'sendingLabel'])}
           </div>
         </div>
       </div>
