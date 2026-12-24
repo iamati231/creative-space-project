@@ -162,7 +162,7 @@ git commit -m "feat(47): PageRenderer scopes an EditModeContext per section in e
 
 **Component rules (Tasks 5–18):**
 1. Wrap each listed field in `<Editable path="…" placeholder="<German field name>">`, changing no class, attribute or element.
-2. Empty fields stay reachable: with `const editing = useEditing();` a guard `{x && <el>…}` becomes `{(x || editing) && <el>…}`. An element gated on a URL or image keeps that gate (there is no URL/image editor); a button gated on its label also shows when `editing` and its URL exists.
+2. Empty fields stay reachable: with `const editing = useEditing();` a guard `{x && <el>…}` becomes `{(x || editing) && <el>…}`. An element gated on a URL or image keeps that gate (there is no URL/image editor); a button the site draws only for its label is also drawn when `editing` and its button object exists (`label || (editing && button)`), so a cleared label can be typed again.
 3. Arrays use `useEditableList(path, items, newItem)`: `{list.controls(i)}` inside the item's own non-interactive container, `{list.add}` right after the list container. Never put controls inside `<a>` or `<button>` (put them beside it in a fragment, or render a non-interactive element while editing). Never pass a sliced array: split layouts call `controls(i + 1)` for the rest. Omit `newItem` where a new item is unusable without an image or URL.
 4. Nothing is hidden or moving while editing: collapsed content is shown, autoplay is off, navigation buttons do nothing.
 5. Tests per component: with editing off there is no `[contenteditable]` and no edit control; one blur per field group calls `onChange` with the right path; an empty-content render in edit mode still offers every listed field. `sections.snapshot.test.tsx` passes unchanged.
