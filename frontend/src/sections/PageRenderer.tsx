@@ -16,7 +16,7 @@ export interface PageRendererProps {
   mode: 'live' | 'preview';
   /** The page is still loading: sections with a status line show it. */
   loading?: boolean;
-  /** The editor's inline editing, for `preview` only: `live` ignores it. */
+  /** The editor's inline editing. It takes `mode="preview"` and `onSectionsChange`: without them it is ignored. */
   editable?: boolean;
   /** An edit in an editable preview; `path` leads into the `content` of that section. */
   onSectionsChange?: (sectionId: string, path: string, value: unknown) => void;
@@ -40,7 +40,7 @@ function blockSubmit(event: React.FormEvent) {
  */
 export function PageRenderer({ page, mode, loading = false, editable = false, onSectionsChange }: PageRendererProps) {
   const { getFeatureEnabled } = useSettings();
-  const editing = mode === 'preview' && editable;
+  const editing = mode === 'preview' && editable && onSectionsChange !== undefined;
 
   const sections = page.sections.filter((section) => {
     if (!section.visible) return false;

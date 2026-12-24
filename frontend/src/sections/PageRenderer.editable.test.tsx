@@ -6,6 +6,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { PageRenderer } from './PageRenderer';
 import type { PageModel } from './types';
+import { watchGlobals } from './watchGlobals';
 
 const mockLinkClick = jest.fn();
 const mockSubmit = jest.fn();
@@ -34,34 +35,6 @@ jest.mock('./SectionRenderer', () => {
 const section = (id: string, type: string, title: string) =>
   ({ id, type, variant: 'default', visible: true, anchor: `anchor-${id}`, content: { title } }) as any;
 const PAGE: PageModel = { slug: 'home', title: 'Start', type: 'STANDARD', sections: [section('s1', 'hero', 'Hallo'), section('s2', 'about', 'Welt')] };
-
-/** The same watch as PageRenderer.preview.test.tsx, where its control test is. */
-function watchGlobals() {
-  const writes: string[] = [];
-  const spies = [
-    ...(['setItem', 'removeItem', 'clear'] as const).map((method) =>
-      jest.spyOn(Storage.prototype, method).mockImplementation(() => {
-        writes.push(`storage.${method}`);
-      }),
-    ),
-    jest.spyOn(document, 'cookie', 'set').mockImplementation(() => {
-      writes.push('cookie');
-    }),
-    jest.spyOn(document, 'title', 'set').mockImplementation(() => {
-      writes.push('title');
-    }),
-  ];
-  const observer = new MutationObserver(() => {});
-  observer.observe(document.documentElement, { attributes: true });
-  return {
-    done: () => {
-      const attributes = observer.takeRecords().map((record) => `root.${record.attributeName}`);
-      observer.disconnect();
-      spies.forEach((spy) => spy.mockRestore());
-      return [...writes, ...attributes];
-    },
-  };
-}
 
 const renderEditable = (onSectionsChange = jest.fn()) =>
   render(<PageRenderer mode="preview" editable page={PAGE} onSectionsChange={onSectionsChange} />);
@@ -93,9 +66,11 @@ describe('PageRenderer, editable preview', () => {
     expect(mockSubmit).not.toHaveBeenCalled();
   });
 
+  // Each case misses exactly one of the three things editing takes.
   it.each([
-    ['the site, even when editable is passed', { mode: 'live', editable: true }],
-    ['a preview that is not editable', { mode: 'preview' }],
+    ['the site, even when editable is passed', { mode: 'live', editable: true, onSectionsChange: () => {} }],
+    ['a preview that is not editable', { mode: 'preview', onSectionsChange: () => {} }],
+    ['an editable preview with nowhere to send the edits', { mode: 'preview', editable: true }],
   ] as const)('adds nothing to %s', (_, props) => {
     const { container } = render(<PageRenderer {...props} page={PAGE} />);
     expect(container.querySelectorAll('section')).toHaveLength(2);

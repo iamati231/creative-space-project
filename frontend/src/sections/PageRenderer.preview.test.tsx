@@ -10,38 +10,10 @@ import { MemoryRouter } from 'react-router-dom';
 import AOS from 'aos';
 import { PageRenderer } from './PageRenderer';
 import type { PageModel } from './types';
+import { watchGlobals } from './watchGlobals';
 
 jest.mock('aos', () => ({ init: jest.fn(), refresh: jest.fn() }));
 jest.mock('../services/api', () => ({ __esModule: true, default: {}, submitContact: jest.fn() }));
-
-function watchGlobals() {
-  const writes: string[] = [];
-  const spies = [
-    ...(['setItem', 'removeItem', 'clear'] as const).map((method) =>
-      jest.spyOn(Storage.prototype, method).mockImplementation(() => {
-        writes.push(`storage.${method}`);
-      }),
-    ),
-    jest.spyOn(document, 'cookie', 'set').mockImplementation(() => {
-      writes.push('cookie');
-    }),
-    jest.spyOn(document, 'title', 'set').mockImplementation(() => {
-      writes.push('title');
-    }),
-  ];
-  const observer = new MutationObserver(() => {});
-  observer.observe(document.documentElement, { attributes: true });
-  return {
-    writes,
-    /** Everything written since the watch began, the root element's attributes included. */
-    done: () => {
-      const attributes = observer.takeRecords().map((record) => `root.${record.attributeName}`);
-      observer.disconnect();
-      spies.forEach((spy) => spy.mockRestore());
-      return [...writes, ...attributes];
-    },
-  };
-}
 
 const section = (id: string, type: string, variant: string, content: Record<string, unknown>) =>
   ({ id, type, variant, visible: true, anchor: id, content }) as any;
