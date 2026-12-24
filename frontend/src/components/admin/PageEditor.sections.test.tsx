@@ -119,6 +119,19 @@ test('switching the type to Blog-Beitrag and back leaves no empty post section b
   expect(await savedContent()).toEqual([HERO]);
 });
 
+test('an edit to another section while the type is Blog-Beitrag adds no post section', async () => {
+  load([HERO]);
+  await screen.findByText('Hallo');
+  const type = screen.getByRole('combobox');
+
+  fireEvent.change(type, { target: { value: 'BLOG_POST' } });
+  setTextAndBlur(preview().getByText('Hallo'), 'Neu');
+  fireEvent.change(type, { target: { value: 'STANDARD' } });
+  save();
+
+  expect(await savedContent()).toEqual([{ ...HERO, content: { title: 'Neu' } }]);
+});
+
 test('keeping the server version after a conflict draws its sections and drops the local edit', async () => {
   const server = { ...HERO, content: { title: 'Vom Server' } };
   (api.pageSaveDraft as jest.Mock)

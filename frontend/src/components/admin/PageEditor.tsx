@@ -218,9 +218,9 @@ function PageEditor() {
   // What the preview draws and what a save sends: one list, so that they cannot disagree.
   const content = pageType === 'BLOG_POST' ? mergeBlogPost(withPost(sections), blogPost) : sections;
 
-  // The preview can show the post section before the state holds it: an edit adds it first, or it would be lost.
+  // The preview can show the post section before the state holds it: an edit to that one adds it first, or it would be lost.
   const onSectionsChange = (sectionId: string, path: string, value: unknown) =>
-    setSections(prev => (pageType === 'BLOG_POST' ? withPost(prev) : prev)
+    setSections(prev => (pageType === 'BLOG_POST' && !prev.some(s => s.id === sectionId) ? withPost(prev) : prev)
       .map(s => (s.id === sectionId ? setAtPath(s, `content.${path}`, value) as Section : s)));
 
   const draft = () => {
