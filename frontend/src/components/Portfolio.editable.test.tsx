@@ -12,7 +12,7 @@ const content = {
     { title: 'Gamma', subtitle: 'Foto', tag: 'Bild', bg: '/3.jpg' },
   ],
 };
-const NEW_ITEM = { title: '', subtitle: '', tag: '' };
+const EMPTY_SLIDE = { title: '', subtitle: '', tag: '' };
 
 const VARIANTS: SectionProps<'portfolio'>['variant'][] = ['default', 'grid', 'masonry', 'featured'];
 // accessible name, position among the fields of that name, path, stored text
@@ -25,7 +25,6 @@ const FIELDS: [string, number, string, string][] = [
 
 const onChange = jest.fn();
 const fieldNames = () => screen.getAllByRole('textbox').map((field) => field.getAttribute('aria-label'));
-const add = () => fireEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
 
 beforeEach(() => onChange.mockClear());
 
@@ -47,19 +46,19 @@ describe.each(VARIANTS)('portfolio/%s inline editing', (variant) => {
     expect(onChange).toHaveBeenCalledWith(path, 'Neu');
   });
 
-  it('offers the title and a way to add a first slide for empty content', () => {
+  it('offers the title, and nothing to add, for empty content', () => {
     renderEditing(<Portfolio variant={variant} content={{}} />, onChange);
     expect(fieldNames()).toEqual(['Abschnittstitel']);
-    add();
-    expect(onChange).toHaveBeenCalledWith('slides', [NEW_ITEM]);
+    // A new slide could never get its picture: there is no image editor.
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('offers every text field of a slide that is still empty', () => {
-    renderEditing(<Portfolio variant={variant} content={{ slides: [NEW_ITEM] }} />, onChange);
+    renderEditing(<Portfolio variant={variant} content={{ slides: [EMPTY_SLIDE] }} />, onChange);
     expect(fieldNames()).toEqual(['Abschnittstitel', 'Schlagwort', 'Projekttitel', 'Projektuntertitel']);
   });
 
-  it('adds, removes and moves slides with controls that stay visible', () => {
+  it('removes and moves slides with controls that stay visible', () => {
     const { container } = renderEditing(<Portfolio variant={variant} content={content} />, onChange);
     const [first, second, third] = content.slides;
     // The last slide: in the featured layout one of those after the featured one.
@@ -72,8 +71,7 @@ describe.each(VARIANTS)('portfolio/%s inline editing', (variant) => {
     expect(onChange).toHaveBeenLastCalledWith('slides', [first, second]);
     fireEvent.click(item.getByRole('button', { name: 'Nach oben verschieben' }));
     expect(onChange).toHaveBeenLastCalledWith('slides', [first, third, second]);
-    add();
-    expect(onChange).toHaveBeenLastCalledWith('slides', [first, second, third, NEW_ITEM]);
+    expect(screen.queryByRole('button', { name: 'Hinzufügen' })).toBeNull();
   });
 });
 

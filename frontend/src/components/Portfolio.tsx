@@ -187,7 +187,8 @@ function SliderVariant({ slides, list, langOf, uiLang }: VariantProps) {
 
 const Portfolio: React.FC<SectionProps<'portfolio'>> = ({ content, variant = 'default', loading: isLoading, anchor = 'portfolio' }) => {
   const { sectionTitle, slides = [] } = content;
-  const list = useEditableList('slides', slides, () => ({ title: '', subtitle: '', tag: '' }));
+  // No `newItem`: a new slide would have no picture (`bg`), which has no editor.
+  const list = useEditableList('slides', slides);
   const { langOf = () => 'de' } = useContent() as any;
   const { i18n } = useTranslation('ui');
   const uiLang = (i18n.resolvedLanguage || i18n.language || 'de').split('-')[0];
@@ -213,7 +214,6 @@ const Portfolio: React.FC<SectionProps<'portfolio'>> = ({ content, variant = 'de
               <SliderVariant slides={slides} list={list} langOf={langOf} uiLang={uiLang} />}
           </>
         )}
-        {list.add}
       </div>
     </section>
   );
