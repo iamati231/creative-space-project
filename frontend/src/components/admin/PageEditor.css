@@ -90,12 +90,21 @@
 :where(.admin-layout) .page-preview .contact-content { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
 :where(.admin-layout) .page-preview .contact-item strong { min-width: 0; overflow-wrap: anywhere; }
 
-/* The controls of a list: move, remove, add. In the admin's colours: the site's --card-bg is dark in dark mode. */
+/* The controls of a list (move, remove, add) and the handle of a section. In the admin's colours: the site's --card-bg is dark in dark mode. */
 :where(.admin-layout) .pe-item-controls { display: inline-flex; gap: .25rem; margin: .25rem; vertical-align: middle; }
 :where(.admin-layout) .pe-item-controls button,
-:where(.admin-layout) .pe-item-add { min-width: 24px; min-height: 24px; padding: 0 .5rem; border: 1px solid var(--border-subtle); border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family); cursor: pointer; }
+:where(.admin-layout) .pe-item-add,
+:where(.admin-layout) .pe-drag-handle { min-width: 24px; min-height: 24px; padding: 0 .5rem; border: 1px solid var(--border-subtle); border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family); cursor: pointer; }
 :where(.admin-layout) .pe-item-controls button:disabled { opacity: .5; cursor: default; }
 :where(.admin-layout) .pe-item-add { margin-top: .75rem; }
+
+/* The handle lies over the top left corner of its section and takes no room of its own. A dragged section is above its neighbours. */
+:where(.admin-layout) .pe-section { position: relative; }
+:where(.admin-layout) .pe-section--dragging { z-index: 6; }
+:where(.admin-layout) .pe-section-chrome { position: absolute; top: .5rem; left: .5rem; z-index: 5; }
+:where(.admin-layout) .pe-drag-handle { cursor: grab; touch-action: none; }
+/* Two colours: the ring is seen on a light section and on a dark one. `.pe-section` outranks the site's `[tabindex]:focus-visible`, which comes later in the bundle. */
+:where(.admin-layout) .pe-section .pe-drag-handle:focus-visible { outline: 2px solid var(--text-main); outline-offset: 0; box-shadow: 0 0 0 4px var(--admin-card-bg, #fff); }
 
 /* The form texts that are not on screen at rest: label over text, as the column they sit in can be narrow. */
 :where(.admin-layout) .pe-form-texts { margin-top: 1rem; padding: .75rem 1rem; border: 1px dashed var(--border-color); border-radius: 8px; font-size: .85rem; text-align: left; overflow-wrap: anywhere; }

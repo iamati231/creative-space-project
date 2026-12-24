@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { arrayMove } from '@dnd-kit/sortable';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
@@ -218,10 +219,23 @@ function PageEditor() {
   // What the preview draws and what a save sends: one list, so that they cannot disagree.
   const content = pageType === 'BLOG_POST' ? mergeBlogPost(withPost(sections), blogPost) : sections;
 
-  // The preview can show the post section before the state holds it: an edit to that one adds it first, or it would be lost.
+  // The preview can show the post section before the state holds it: an edit or a move of that one adds it first, or it would be lost.
+  const withPostFor = (prev: Section[], ...ids: string[]) =>
+    (pageType === 'BLOG_POST' && ids.some(id => !prev.some(s => s.id === id)) ? withPost(prev) : prev);
+
   const onSectionsChange = (sectionId: string, path: string, value: unknown) =>
-    setSections(prev => (pageType === 'BLOG_POST' && !prev.some(s => s.id === sectionId) ? withPost(prev) : prev)
+    setSections(prev => withPostFor(prev, sectionId)
       .map(s => (s.id === sectionId ? setAtPath(s, `content.${path}`, value) as Section : s)));
+
+  // By id in the whole list: the preview draws only some of the sections.
+  const onReorder = (activeId: string, overId: string) =>
+    setSections(prev => {
+      const list = withPostFor(prev, activeId, overId);
+      const from = list.findIndex(s => s.id === activeId);
+      const to = list.findIndex(s => s.id === overId);
+      // arrayMove would take -1 for the last section.
+      return from < 0 || to < 0 ? prev : arrayMove(list, from, to);
+    });
 
   const draft = () => {
     // PageEditor has no UI for translations yet: a save must send the existing revision's translationsSnapshot back unchanged,
@@ -461,6 +475,7 @@ function PageEditor() {
                 editable
                 page={{ slug, title, type: pageType, sections: shownSections }}
                 onSectionsChange={onSectionsChange}
+                onReorder={onReorder}
               />
             </section>
 

@@ -6,7 +6,7 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import PageEditor from './PageEditor';
 import api from '../../services/api';
-import { setTextAndBlur } from '../../sections/editingTestUtils';
+import { pressToDrag, setTextAndBlur, stackSectionRects } from '../../sections/editingTestUtils';
 
 let mockId = '7';
 jest.mock('../../services/api');
@@ -130,6 +130,53 @@ test('an edit to another section while the type is Blog-Beitrag adds no post sec
   save();
 
   expect(await savedContent()).toEqual([{ ...HERO, content: { title: 'Neu' } }]);
+});
+
+describe('moving a section', () => {
+  beforeEach(() => stackSectionRects());
+  afterEach(() => jest.restoreAllMocks());
+
+  const handle = (place: number) => preview().getByRole('button', { name: `Section ${place} verschieben` });
+
+  /** Moves the section at `place` down by one, with the keyboard. */
+  const moveDown = (place: number) => pressToDrag(handle(place), 'ArrowDown', 'Space');
+
+  test('saves it in its new place among all sections, hidden ones included, and keeps the focus on its handle', async () => {
+    const hidden = { ...section('s3', 'services', 'default', {}), visible: false };
+    load([HERO, hidden, ABOUT]);
+    await screen.findByText('Hallo');
+    handle(1).focus();
+
+    await moveDown(1);
+    await waitFor(() => expect(handle(2)).toHaveFocus());
+    save();
+
+    expect(await savedContent()).toEqual([hidden, ABOUT, HERO]);
+  });
+
+  test('onto the post a new BLOG_POST page shows adds that post', async () => {
+    (api.pageGet as jest.Mock).mockResolvedValue({ data: page([HERO], 'BLOG_POST') });
+    render(<PageEditor />);
+    await screen.findByText('Hallo');
+
+    await moveDown(1);
+    save();
+
+    expect((await savedContent()).map((s: any) => s.id)).toEqual(['post', 's1']);
+  });
+
+  test('that leaves the post alone adds none, as the type can still change back', async () => {
+    load([HERO, ABOUT]);
+    await screen.findByText('Hallo');
+    const type = screen.getByRole('combobox');
+
+    fireEvent.change(type, { target: { value: 'BLOG_POST' } });
+    await moveDown(1);
+    fireEvent.change(type, { target: { value: 'STANDARD' } });
+    save();
+
+    expect(await savedContent()).toEqual([ABOUT, HERO]);
+  });
 });
 
 test('keeping the server version after a conflict draws its sections and drops the local edit', async () => {

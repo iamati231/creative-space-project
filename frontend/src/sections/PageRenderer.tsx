@@ -1,4 +1,7 @@
 import React from 'react';
+import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import type { DragEndEvent } from '@dnd-kit/core';
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useSettings } from '../context/SettingsContext';
 import { definitionOf } from './registry';
 import { isDrawn } from './drawn';
@@ -21,6 +24,40 @@ export interface PageRendererProps {
   editable?: boolean;
   /** An edit in an editable preview; `path` leads into the `content` of that section. */
   onSectionsChange?: (sectionId: string, path: string, value: unknown) => void;
+  /** A section was moved by its handle to the place of another. Without it an editable preview has no handles. */
+  onReorder?: (activeId: string, overId: string) => void;
+}
+
+// dnd-kit's own instructions are English.
+const SORT_INSTRUCTIONS = {
+  draggable: 'Zum Verschieben die Leertaste drücken, mit den Pfeiltasten bewegen, mit der Leertaste ablegen, mit Escape abbrechen.',
+};
+
+/** A section of the sortable preview. `place` counts the drawn sections from 1 and names the handle. */
+function SortableSection({ id, place, children }: { id: string; place: number; children: React.ReactNode }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
+  return (
+    <div
+      ref={setNodeRef}
+      className={isDragging ? 'pe-section pe-section--dragging' : 'pe-section'}
+      // Moved and never scaled, as the sections differ in height.
+      style={{ transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined, transition }}
+    >
+      <div className="pe-section-chrome">
+        <button
+          type="button"
+          className="pe-drag-handle"
+          aria-label={`Section ${place} verschieben`}
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+        >
+          <i className="fas fa-grip-vertical" aria-hidden="true" />
+        </button>
+      </div>
+      {children}
+    </div>
+  );
 }
 
 // In the editor, following a link would lose the unsaved edits, and submitting the contact form would send a real message.
@@ -39,9 +76,11 @@ function blockSubmit(event: React.FormEvent) {
  * has no wrapper and does not count. A section whose feature flag is off renders nothing but keeps its place in the
  * alternation, which the site has always done and the pixel check depends on.
  */
-export function PageRenderer({ page, mode, loading = false, editable = false, onSectionsChange }: PageRendererProps) {
+export function PageRenderer({ page, mode, loading = false, editable = false, onSectionsChange, onReorder }: PageRendererProps) {
   const { getFeatureEnabled } = useSettings();
   const editing = mode === 'preview' && editable && onSectionsChange !== undefined;
+  const sortable = editing && onReorder !== undefined;
+  const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
 
   const sections = page.sections.filter((section) => {
     if (!section.visible) return false;
@@ -83,17 +122,37 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
       );
     }
     const slot = parity.get(section.id);
-    if (!slot) return <React.Fragment key={section.id}>{element}</React.Fragment>;
-    return (
-      <div key={section.id} data-section-parity={slot}>
-        {element}
-      </div>
+    const block = slot ? <div data-section-parity={slot}>{element}</div> : element;
+    // The handle and its wrapper go around the block, so that the block stays as the site's stylesheets know it.
+    return sortable ? (
+      <SortableSection key={section.id} id={section.id} place={index + 1}>
+        {block}
+      </SortableSection>
+    ) : (
+      <React.Fragment key={section.id}>{block}</React.Fragment>
     );
   });
 
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (over && over.id !== active.id) onReorder!(String(active.id), String(over.id));
+  };
+
   return mode === 'preview' ? (
     <div className="page-preview" onClickCapture={editing ? blockLink : undefined} onSubmitCapture={editing ? blockSubmit : undefined}>
-      {rendered}
+      {sortable ? (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={onDragEnd}
+          accessibility={{ screenReaderInstructions: SORT_INSTRUCTIONS }}
+        >
+          <SortableContext items={drawn.map((section) => section.id)} strategy={verticalListSortingStrategy}>
+            {rendered}
+          </SortableContext>
+        </DndContext>
+      ) : (
+        rendered
+      )}
     </div>
   ) : (
     <>{rendered}</>

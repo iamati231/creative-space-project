@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { EditModeContext } from './EditModeContext';
 import type { EditModeContextValue } from './EditModeContext';
 
@@ -19,4 +19,25 @@ export const fieldNames = () =>
 export function setTextAndBlur(field: HTMLElement, text: string) {
   field.textContent = text;
   fireEvent.blur(field);
+}
+
+/** jsdom lays nothing out: the sections of a sortable preview get places, one below the other. Restore it after the test. */
+export function stackSectionRects() {
+  jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const wrapper = this.closest('.pe-section');
+    const top = wrapper ? Array.from(document.querySelectorAll('.pe-section')).indexOf(wrapper) * 100 : 0;
+    return { top, bottom: top + 100, left: 0, right: 300, width: 300, height: 100, x: 0, y: top, toJSON: () => null };
+  });
+}
+
+/** Space on `target` picks a section up, then come `codes`: the arrows move it, Space drops it, Escape cancels. */
+export async function pressToDrag(target: HTMLElement, ...codes: string[]) {
+  const press = async (element: HTMLElement, code: string) => {
+    fireEvent.keyDown(element, { code });
+    // dnd-kit listens for the next key only after a tick.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
+  };
+  await press(target, 'Space');
+  // To the body and not to `target`: a field keeps its keys to itself.
+  for (const code of codes) await press(document.body, code);
 }

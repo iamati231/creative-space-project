@@ -1,0 +1,102 @@
+/**
+ * Sections are moved by a handle, with the pointer or the keyboard (#47). Only the editable preview has handles: the site and a
+ * plain preview keep their markup.
+ */
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import { PageRenderer } from './PageRenderer';
+import { pressToDrag, stackSectionRects } from './editingTestUtils';
+import type { PageModel } from './types';
+
+jest.mock('./SectionRenderer', () => {
+  const React = require('react');
+  const { Editable } = require('./Editable');
+  const h = React.createElement;
+  return {
+    // A field, and a plain input: the input lets its keys through, as the inputs of the contact form do.
+    SectionRenderer: (props: any) =>
+      h('section', null, h(Editable, { path: 'title' }, props.content.title), h('input', { 'aria-label': `Eingabe ${props.content.title}` })),
+  };
+});
+
+const section = (id: string, type: string, title: string, visible = true) =>
+  ({ id, type, variant: 'default', visible, anchor: id, content: { title } }) as any;
+const PAGE: PageModel = {
+  slug: 'home',
+  title: 'Start',
+  type: 'STANDARD',
+  sections: [section('s1', 'hero', 'Held'), section('s2', 'about', 'Versteckt', false), section('s3', 'services', 'Leistungen'), section('s4', 'faq', 'Fragen')],
+};
+
+beforeEach(() => stackSectionRects());
+afterEach(() => jest.restoreAllMocks());
+
+const renderSortable = (onReorder = jest.fn()) =>
+  render(<PageRenderer mode="preview" editable page={PAGE} onSectionsChange={jest.fn()} onReorder={onReorder} />);
+
+const handles = () => screen.getAllByRole('button', { name: /verschieben$/ });
+
+describe('PageRenderer, moving sections', () => {
+  it('gives every drawn section a handle, numbered in the order drawn, with German instructions', () => {
+    const { container } = renderSortable();
+
+    expect(handles().map((handle) => handle.getAttribute('aria-label'))).toEqual([
+      'Section 1 verschieben',
+      'Section 2 verschieben',
+      'Section 3 verschieben',
+    ]);
+    for (const handle of handles()) {
+      expect(handle).toHaveAttribute('aria-roledescription', 'sortable');
+      expect(document.getElementById(handle.getAttribute('aria-describedby')!)).toHaveTextContent(
+        'Zum Verschieben die Leertaste drücken, mit den Pfeiltasten bewegen, mit der Leertaste ablegen, mit Escape abbrechen.',
+      );
+    }
+    // The site's stylesheets ask for the sections of the alternation as children of their wrapper.
+    expect(container.querySelectorAll('[data-section-parity] > section')).toHaveLength(2);
+  });
+
+  it('Space, ArrowDown, Space on the first handle moves the first section to the place of the second', async () => {
+    const onReorder = jest.fn();
+    renderSortable(onReorder);
+
+    await pressToDrag(handles()[0], 'ArrowDown', 'Space');
+
+    expect(onReorder.mock.calls).toEqual([['s1', 's3']]);
+  });
+
+  it('moves nothing when the move is cancelled with Escape, or the section is dropped where it was', async () => {
+    const onReorder = jest.fn();
+    renderSortable(onReorder);
+
+    await pressToDrag(handles()[0], 'ArrowDown', 'Escape');
+    await pressToDrag(handles()[0], 'Space');
+
+    expect(onReorder).not.toHaveBeenCalled();
+  });
+
+  it('picks nothing up for a space typed into a field or an input of a section', async () => {
+    const onReorder = jest.fn();
+    renderSortable(onReorder);
+
+    await pressToDrag(screen.getByText('Held'), 'ArrowDown', 'Space');
+    await pressToDrag(screen.getByLabelText('Eingabe Held'), 'ArrowDown', 'Space');
+    expect(onReorder).not.toHaveBeenCalled();
+
+    // Control: the same keys from a handle do move.
+    await pressToDrag(handles()[0], 'ArrowDown', 'Space');
+    expect(onReorder).toHaveBeenCalledTimes(1);
+  });
+
+  // Each case misses exactly one of the things moving takes.
+  it.each([
+    ['the site', { mode: 'live', editable: true, onSectionsChange: () => {}, onReorder: () => {} }],
+    ['a preview that is not editable', { mode: 'preview', onSectionsChange: () => {}, onReorder: () => {} }],
+    ['an editable preview with nowhere to send the edits', { mode: 'preview', editable: true, onReorder: () => {} }],
+    ['an editable preview with nowhere to send a move', { mode: 'preview', editable: true, onSectionsChange: () => {} }],
+  ] as const)('gives %s no handle and no wrapper', (_, props) => {
+    const { container } = render(<PageRenderer {...props} page={PAGE} />);
+
+    expect(screen.queryByRole('button', { name: /verschieben/ })).not.toBeInTheDocument();
+    expect(container.querySelector('.pe-section')).toBeNull();
+  });
+});
