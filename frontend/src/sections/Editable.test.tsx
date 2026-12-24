@@ -81,7 +81,7 @@ describe('Editable', () => {
     expect(blurMulti).not.toHaveBeenCalled();
   });
 
-  it('shows a multiline field as it is stored, whatever CSS is around it, and leaves a single-line field unstyled', () => {
+  it('gives every field pre-wrap, and only a multiline one the text as it is stored (no text-transform)', () => {
     renderEditing(
       <>
         <Editable path="title">Hallo</Editable>
@@ -89,8 +89,17 @@ describe('Editable', () => {
       </>,
     );
     const [single, multi] = screen.getAllByRole('textbox');
+    expect(single).toHaveStyle({ whiteSpace: 'pre-wrap' });
+    expect(single.style.textTransform).toBe('');
     expect(multi).toHaveStyle({ whiteSpace: 'pre-wrap', textTransform: 'none' });
-    expect(single).not.toHaveAttribute('style');
+  });
+
+  it('leaves an untouched multiline value that ends in a line break alone', () => {
+    renderEditing(<Editable path="text" multiline>{'a\n'}</Editable>);
+    const field = screen.getByRole('textbox');
+    Object.defineProperty(field, 'innerText', { value: 'a\n' });
+    fireEvent.blur(field);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('keeps the line breaks of a multiline field', () => {

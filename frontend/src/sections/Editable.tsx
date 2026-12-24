@@ -23,8 +23,9 @@ export function Editable({ path, children, multiline, placeholder = 'Text' }: Ed
       aria-label={placeholder}
       data-editable
       data-placeholder={placeholder}
-      // innerText is the text as rendered: set inline, so that no CSS around a multiline field changes what a blur stores.
-      style={multiline ? { whiteSpace: 'pre-wrap', textTransform: 'none' } : undefined}
+      // Inline, so that no CSS around the field changes what is stored: without pre-wrap the browser types a non-breaking space where
+      // a plain one would not show, and innerText (multiline) reads the text as rendered, capitals included.
+      style={{ whiteSpace: 'pre-wrap', textTransform: multiline ? 'none' : undefined }}
       // Labels sit inside links, buttons and <label>s: a click edits the text and must not follow, press or check them.
       onClick={(event) => {
         event.preventDefault();
@@ -40,9 +41,12 @@ export function Editable({ path, children, multiline, placeholder = 'Text' }: Ed
       }}
       onBlur={(event) => {
         const { innerText, textContent } = event.currentTarget;
+        const stored = children ?? '';
+        const raw = (multiline ? innerText ?? textContent : textContent) ?? '';
+        if (raw === stored) return; // untouched: a blur never rewrites
         // innerText has the line breaks the browser inserts, plus one of its own at the end.
-        const text = multiline ? (innerText ?? textContent).replace(/\n$/, '') : textContent;
-        if (text !== (children ?? '')) editMode.onChange(path, text);
+        const text = multiline ? raw.replace(/\n$/, '') : raw;
+        if (text !== stored) editMode.onChange(path, text);
       }}
       onPaste={(event) => {
         event.preventDefault();
