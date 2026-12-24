@@ -31,13 +31,13 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    // pages-migration, pages-history, url-safety-admin and csp-admin check data, API responses and the admin preview, not a viewport: running them on
-    // both projects would only repeat their writes (and logins, which are rate limited) on the shared stack, and double their
-    // entries in the totals.
+    // pages-migration, pages-history, url-safety-admin, csp-admin and section-editor-inline check data, API responses, the admin preview and
+    // editing in it, not a viewport: running them on both projects would only repeat their writes (and logins, which are rate limited) on the
+    // shared stack, and double their entries in the totals.
     // hero-variants-matrix checks colours, which do not depend on the viewport: ten page loads on one project are the whole matrix.
     // hero-actions, header-utility and header-matrix set the width of the page themselves, at eight, at fifteen and at sixteen sizes, and admin-css-isolation reads the
     // stylesheets of the admin and asks the DOM of the pages: none of them has anything to ask of a second device.
     // hero-photo-preload uses the DevTools protocol (CDP) to measure network priority: the same test on a second device adds nothing.
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /(pages-migration|pages-history|url-safety-admin|csp-admin|hero-variants-matrix|hero-actions|header-utility|header-matrix|admin-css-isolation|hero-photo-preload)\.spec\.ts/ },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /(pages-migration|pages-history|url-safety-admin|csp-admin|section-editor-inline|hero-variants-matrix|hero-actions|header-utility|header-matrix|admin-css-isolation|hero-photo-preload)\.spec\.ts/ },
   ],
 });
