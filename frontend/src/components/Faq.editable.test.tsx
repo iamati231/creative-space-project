@@ -27,6 +27,9 @@ const add = () => fireEvent.click(screen.getByRole('button', { name: 'Hinzufüge
 /** The answers that can be read: the accordion keeps the closed ones in the DOM, in hidden panels. */
 const shownAnswers = (container: HTMLElement) =>
   Array.from(container.querySelectorAll('p')).filter((p) => !p.closest('[hidden]')).map((p) => p.textContent);
+/** What each question button says about its answer. */
+const expanded = (container: HTMLElement) =>
+  Array.from(container.querySelectorAll('[aria-expanded]')).map((button) => button.getAttribute('aria-expanded'));
 
 beforeEach(() => onChange.mockClear());
 
@@ -37,6 +40,7 @@ describe.each(VARIANTS)('faq/%s inline editing', (variant) => {
     expect(shownAnswers(container)).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: /Wann/ }));
     expect(shownAnswers(container)).toEqual(['Heute.']);
+    expect(expanded(container)).toEqual(['false', 'true', 'false']);
     // Only the split layout announces the answer it swaps in.
     expect(container.querySelectorAll('[aria-live="polite"]')).toHaveLength(variant === 'split' ? 1 : 0);
   });
@@ -53,24 +57,25 @@ describe.each(VARIANTS)('faq/%s inline editing', (variant) => {
   it('neither opens nor closes when a click goes into a question to edit it', () => {
     const { container } = renderEditing(<Faq variant={variant} content={content} />, onChange);
     const field = screen.getAllByRole('textbox', { name: 'Frage' })[1];
-    const button = field.closest('button')!;
-    // Not `hidden`: every panel is shown while editing.
-    const state = () => [button.getAttribute('aria-expanded'), container.querySelectorAll('.is-open, .is-active').length];
+    // Neither `hidden` nor `aria-expanded` can tell: every answer is shown, and said to be, while editing.
+    const marked = () => container.querySelectorAll('.is-open, .is-active').length;
 
     fireEvent.click(field);
-    expect(state()).toEqual(['false', 0]);
+    expect(marked()).toBe(0);
     // The button around the field still toggles, so these lines can fail.
-    fireEvent.click(button);
-    expect(state()).toEqual(['true', 1]);
+    fireEvent.click(field.closest('button')!);
+    expect(marked()).toBe(1);
     fireEvent.click(field);
-    expect(state()).toEqual(['true', 1]);
+    expect(marked()).toBe(1);
   });
 
-  it('shows every answer while editing, and announces none of the typing', () => {
+  it('shows every answer while editing, says so, and announces none of the typing', () => {
     const { container } = renderEditing(<Faq variant={variant} content={content} />, onChange);
     expect(shownAnswers(container)).toEqual(['So.', 'Heute.', 'Hier.']);
+    expect(expanded(container)).toEqual(['true', 'true', 'true']);
     fireEvent.click(container.querySelector('button')!);
     expect(shownAnswers(container)).toEqual(['So.', 'Heute.', 'Hier.']);
+    expect(expanded(container)).toEqual(['true', 'true', 'true']);
     expect(container.querySelector('[aria-live]')).toBeNull();
   });
 

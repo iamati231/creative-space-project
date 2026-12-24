@@ -43,7 +43,7 @@ const Faq: React.FC<SectionProps<'faq'>> = ({ content, variant, anchor = 'faq' }
                   <button
                     ref={el => { buttonRefs.current[i] = el; }}
                     className={`faq-split__q-btn${openIndex === i ? ' is-active' : ''}`}
-                    aria-expanded={openIndex === i}
+                    aria-expanded={openIndex === i || editing}
                     onClick={() => toggle(i)}
                     onKeyDown={e => handleKeyDown(e, i)}
                   >
@@ -82,7 +82,7 @@ const Faq: React.FC<SectionProps<'faq'>> = ({ content, variant, anchor = 'faq' }
                     ref={el => { buttonRefs.current[i] = el; }}
                     id={`${anchor}-btn-${i}`}
                     className="faq-accordion__btn"
-                    aria-expanded={isOpen}
+                    aria-expanded={isOpen || editing}
                     aria-controls={panelId}
                     onClick={() => toggle(i)}
                     onKeyDown={e => handleKeyDown(e, i)}
