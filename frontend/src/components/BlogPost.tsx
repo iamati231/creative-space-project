@@ -16,7 +16,7 @@ const BlogPost: React.FC<SectionProps<'blog-post'>> = ({ content: post }) => {
     <article className="blog-article-card">
       <div className="blog-article-top">
         {/* Going back would leave the editor, and the unsaved edits with it. */}
-        <button type="button" className="btn btn-secondary blog-back-btn" onClick={() => !editing && navigate(-1)}>← Zurück</button>
+        <button type="button" className="btn btn-secondary blog-back-btn" aria-disabled={editing || undefined} onClick={() => !editing && navigate(-1)}>← Zurück</button>
         <span className="blog-reading-time">{readingMinutes} Min. Lesezeit</span>
       </div>
 

@@ -105,8 +105,8 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
-    if (uploadsEnabled) addFiles(Array.from(e.dataTransfer.files));
-  }, [uploadsEnabled, files, maxFiles, maxFileSizeMb, allowedTypes]);
+    if (uploadsEnabled && !editing) addFiles(Array.from(e.dataTransfer.files));
+  }, [uploadsEnabled, editing, files, maxFiles, maxFileSizeMb, allowedTypes]);
 
   const removeFile = (index: number) => setFiles((prev) => prev.filter((_, i) => i !== index));
 
@@ -309,7 +309,7 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
                     tabIndex={uploadBlocked ? -1 : 0}
                     aria-labelledby="contact-upload-label"
                     aria-describedby="contact-upload-text contact-upload-hint"
-                    aria-disabled={uploadBlocked}
+                    aria-disabled={uploadBlocked || editing}
                     onDragEnter={uploadBlocked ? handleBlockedDrag : handleDragEnter}
                     onDragLeave={uploadBlocked ? handleBlockedDrag : handleDragLeave}
                     onDragOver={uploadBlocked ? handleBlockedDrag : handleDragOver}

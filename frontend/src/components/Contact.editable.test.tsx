@@ -143,7 +143,7 @@ describe.each<Variant>(['default', 'minimal'])('contact/%s social links while ed
   });
 });
 
-describe('contact file picker', () => {
+describe('contact upload while editing', () => {
   const ROUTES: [string, (section: HTMLElement) => void][] = [
     ['a click on the dropzone', (section) => fireEvent.click(section.querySelector('.dropzone')!)],
     ['Enter on the dropzone', (section) => fireEvent.keyDown(section.querySelector('.dropzone')!, { key: 'Enter' })],
@@ -174,5 +174,30 @@ describe('contact file picker', () => {
     const clicked = jest.spyOn(input(container), 'click');
     fireEvent.click(screen.getByRole('textbox', { name: 'Ablagetext' }));
     expect(clicked).not.toHaveBeenCalled();
+  });
+
+  // `fireEvent` returns false when the event was cancelled: left alone, the browser would open the dropped file.
+  const drop = (section: HTMLElement) =>
+    fireEvent.drop(section.querySelector('.dropzone')!, { dataTransfer: { files: [new File(['x'], 'plan.pdf')] } });
+
+  it('takes no dropped file, and still cancels the drop', () => {
+    // Editing off first: the drop does add the file, so the last expectation can fail.
+    const site = render(<Contact variant="default" content={content} />);
+    expect(drop(site.container)).toBe(false);
+    expect(site.container.querySelector('.file-item')).not.toBeNull();
+    site.unmount();
+
+    const editor = renderEditing(<Contact variant="default" content={content} />, onChange);
+    expect(drop(editor.container)).toBe(false);
+    expect(editor.container.querySelector('.file-item')).toBeNull();
+  });
+
+  it('says that the dropzone is inert', () => {
+    const site = render(<Contact variant="default" content={content} />);
+    expect(site.container.querySelector('.dropzone')).toHaveAttribute('aria-disabled', 'false');
+    site.unmount();
+
+    const editor = renderEditing(<Contact variant="default" content={content} />, onChange);
+    expect(editor.container.querySelector('.dropzone')).toHaveAttribute('aria-disabled', 'true');
   });
 });

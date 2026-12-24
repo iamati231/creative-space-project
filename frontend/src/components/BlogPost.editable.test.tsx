@@ -22,7 +22,8 @@ const FIELDS = [
 
 const onChange = jest.fn();
 const body = () => screen.getByRole('textbox', { name: 'Beitragstext' });
-const goBack = () => fireEvent.click(screen.getByRole('button', { name: /Zurück/ }));
+const backButton = () => screen.getByRole('button', { name: /Zurück/ });
+const goBack = () => fireEvent.click(backButton());
 
 beforeEach(() => {
   onChange.mockClear();
@@ -35,12 +36,14 @@ describe('blog-post inline editing', () => {
     expect(container.querySelector('[contenteditable]')).toBeNull();
     for (const [, , stored] of FIELDS) expect(container.textContent).toContain(stored);
     expect(container.querySelector('.blog-article-content')!.textContent).toBe(content.content);
+    expect(backButton()).not.toHaveAttribute('aria-disabled');
     goBack();
     expect(mockNavigate).toHaveBeenCalledWith(-1);
   });
 
-  it('does not leave the editor by the back button', () => {
+  it('does not leave the editor by the back button, and says that it is inert', () => {
     renderEditing(<BlogPost variant="default" content={content} />, onChange);
+    expect(backButton()).toHaveAttribute('aria-disabled', 'true');
     goBack();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
