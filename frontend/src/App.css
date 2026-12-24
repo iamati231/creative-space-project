@@ -355,10 +355,11 @@
 
 /* ── Floating: existing transparent→blur behavior — no extra rules needed ── */
 
-/* ── Minimal: transparent over the hero only. Once scrolled (.sticky) or on a
-   sub-route (.solid), it falls back to the same solid background + themed text
-   every other variant already gets — the generic .header.sticky/.solid rules
-   and the base .nav ul li a { color: var(--text-color) } apply unopposed. */
+/* ── Minimal: transparent over the hero only. Once scrolled (.sticky) or without a
+   hero under it (.solid: a sub-route, a page that starts with something else), it
+   falls back to the same solid background + themed text every other variant
+   already gets — the generic .header.sticky/.solid rules and the base
+   .nav ul li a { color: var(--text-color) } apply unopposed. */
 .header[data-header-variant="minimal"]:not(.sticky):not(.solid) {
   background-color: transparent;
   box-shadow: none;
