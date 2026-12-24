@@ -3,6 +3,7 @@ import { useSettings } from '../context/SettingsContext';
 import { definitionOf } from './registry';
 import { SectionRenderer, SectionRendererProps } from './SectionRenderer';
 import SectionBoundary from './SectionBoundary';
+import { EditModeContext } from './EditModeContext';
 import type { PageModel } from './types';
 
 export interface PageRendererProps {
@@ -15,6 +16,20 @@ export interface PageRendererProps {
   mode: 'live' | 'preview';
   /** The page is still loading: sections with a status line show it. */
   loading?: boolean;
+  /** The editor's inline editing, for `preview` only: `live` ignores it. */
+  editable?: boolean;
+  /** An edit in an editable preview; `path` leads into the `content` of that section. */
+  onSectionsChange?: (sectionId: string, path: string, value: unknown) => void;
+}
+
+// In the editor, following a link would lose the unsaved edits, and submitting the contact form would send a real message.
+function blockLink(event: React.MouseEvent) {
+  if ((event.target as Element).closest('a')) event.preventDefault();
+}
+
+function blockSubmit(event: React.FormEvent) {
+  event.preventDefault();
+  event.stopPropagation();
 }
 
 /**
@@ -23,8 +38,9 @@ export interface PageRendererProps {
  * has no wrapper and does not count. A section whose feature flag is off renders nothing but keeps its place in the
  * alternation, which the site has always done and the pixel check depends on.
  */
-export function PageRenderer({ page, mode, loading = false }: PageRendererProps) {
+export function PageRenderer({ page, mode, loading = false, editable = false, onSectionsChange }: PageRendererProps) {
   const { getFeatureEnabled } = useSettings();
+  const editing = mode === 'preview' && editable;
 
   const sections = page.sections.filter((section) => {
     if (!section.visible) return false;
@@ -56,11 +72,18 @@ export function PageRenderer({ page, mode, loading = false }: PageRendererProps)
       content: section.content,
       loading,
     } as SectionRendererProps;
-    const element = (
+    let element = (
       <SectionBoundary label={`section "${section.id}" (${section.type})`} resetKey={section.content}>
         <SectionRenderer {...props} />
       </SectionBoundary>
     );
+    if (editing) {
+      element = (
+        <EditModeContext.Provider value={{ onChange: (path, value) => onSectionsChange!(section.id, path, value) }}>
+          {element}
+        </EditModeContext.Provider>
+      );
+    }
     const slot = parity.get(section.id);
     if (!slot) return <React.Fragment key={section.id}>{element}</React.Fragment>;
     return (
@@ -70,5 +93,11 @@ export function PageRenderer({ page, mode, loading = false }: PageRendererProps)
     );
   });
 
-  return mode === 'preview' ? <div className="page-preview">{rendered}</div> : <>{rendered}</>;
+  return mode === 'preview' ? (
+    <div className="page-preview" onClickCapture={editing ? blockLink : undefined} onSubmitCapture={editing ? blockSubmit : undefined}>
+      {rendered}
+    </div>
+  ) : (
+    <>{rendered}</>
+  );
 }
