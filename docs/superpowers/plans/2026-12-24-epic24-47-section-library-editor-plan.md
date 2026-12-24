@@ -186,7 +186,7 @@ git commit -m "feat(47): Hero is inline-editable (title, subtitle, button labels
 **Files:** Modify `frontend/src/components/About.tsx`; test `About.editable.test.tsx`. Follows Task 5's pattern.
 
 - `<Editable>`: `sectionTitle`, `heading`, `badge`, `button.label`.
-- `useEditableList('paragraphs', paragraphs, () => '')` — items are plain strings, each `<Editable path={`paragraphs.${i}`} multiline>` inside the element that renders it today.
+- `useEditableList('paragraphs', paragraphs, () => '')` — items are plain strings, each `<Editable path={`paragraphs.${i}`}>` inside the element that renders it today (single-line: the site collapses line breaks there).
 - `useEditableList('stats', stats, () => ({ value: '', label: '' }))` — each item: `value` and `label` in `<Editable path={`stats.${i}.value`}>`/`.label`.
 - Test cases: verbatim-with-no-context (reuse `FILLED.about` fixtures, all 3 variants), onChange for one scalar field, onChange for a paragraph edit, onChange for a stat's label edit, add/remove a paragraph.
 - [ ] Steps 1–5 as Task 5 (write failing tests, confirm fail, implement, confirm pass incl. full snapshot run, commit — `git commit -m "feat(47): About is inline-editable (text, paragraphs, stats)"`).
@@ -268,7 +268,7 @@ git commit -m "feat(47): Hero is inline-editable (title, subtitle, button labels
 **Files:** Modify `frontend/src/components/Faq.tsx`; test `Faq.editable.test.tsx`.
 
 - `<Editable>`: `sectionTitle`.
-- `useEditableList('items', items, () => ({ question: '', answer: '' }))` — each item: `question` (inside the `<button>` of both variants), `answer` (`multiline`). While editing, the accordion shows every panel (`hidden={!isOpen && !editing}`) and the split variant lists every answer, not only the open one; controls sit beside the `<button>`, not in it.
+- `useEditableList('items', items, () => ({ question: '', answer: '' }))` — each item: `question` (inside the `<button>` of both variants), `answer` (single-line: the site collapses line breaks there). While editing, the accordion shows every panel (`hidden={!isOpen && !editing}`) and the split variant lists every answer, not only the open one; controls sit beside the `<button>`, not in it.
 - **Review Focus case (the clearest instance):** `question` sits inside a `<button onClick={() => toggle(i)}>`. Test: "clicking into a question to edit it does not toggle the accordion" — render with context, click the question's `role=textbox`, assert `aria-expanded` on the button did not change and the answer panel's `hidden` state is unchanged.
 - Other test cases: verbatim for both variants (reuse `FILLED.faq`), onChange for a question and an answer.
 - [ ] Steps 1–5 — `git commit -m "feat(47): Faq is inline-editable; editing a question doesn't toggle it"`.
