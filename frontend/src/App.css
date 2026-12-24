@@ -2142,7 +2142,8 @@
 /* ==========================================
    12. FOOTER
 =========================================== */
-footer {
+/* The site footer only: a testimonial has a <footer> too. :where() keeps the specificity of the bare element. */
+footer:where([data-footer-variant]) {
   background: var(--brand-bg-dark);
   color: white;
   padding: 5rem 0 2rem;

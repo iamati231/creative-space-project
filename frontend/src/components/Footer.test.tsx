@@ -3,6 +3,11 @@ import { render, screen } from '@testing-library/react';
 import { contrastRatio, MIN_CONTRAST_TEXT, resolvePalette } from '../utils/themePalette';
 import { TOP_THEME_TEMPLATES } from '../config/themeTemplates';
 import Footer from './Footer';
+import Testimonials from './Testimonials';
+
+const fs = require('fs');
+const path = require('path');
+const { listSelectors, parseRules } = require('../utils/cssRules');
 
 const CONTENT = {
   footer: {
@@ -49,11 +54,40 @@ describe('Footer renders for every variant', () => {
   });
 });
 
+// ── The site footer's styles stay on the site footer ──────────────────────────
+// A bare `footer {}` once painted the testimonial authors' <footer> as a navy block. This asks the DOM which elements each footer
+// rule of App.css is for, so a reach through any other spelling (`section footer`, `blockquote footer`) fails too.
+describe('footer rules of App.css', () => {
+  const css: string = fs.readFileSync(path.join(__dirname, '..', 'App.css'), 'utf8');
+
+  test('no rule reaches the <footer> of a testimonial except the testimonials’ own', () => {
+    const { container } = render(
+      <Testimonials variant="featured" content={{ items: [{ text: 'a', author: 'b' }, { text: 'c', author: 'd' }] }} />,
+    );
+    const footers = Array.from(container.querySelectorAll('footer'));
+    expect(footers).toHaveLength(2); // the featured quote and a grid card
+    const reaching = (listSelectors(css) as string[])
+      .filter((selector) => selector.includes('footer') && !selector.includes('testimonial'))
+      .filter((selector) => footers.some((footer) => footer.matches(selector)));
+    expect(reaching).toEqual([]);
+  });
+
+  test.each(['multi-column', 'minimal', 'large-cta'])('the site footer (%s) keeps its dark paint and focus ring', (v) => {
+    mockVariant = v;
+    const footer = render(<Footer />).container.querySelector('footer') as HTMLElement;
+    const paint = (parseRules(css) as Array<{ selector: string; body: string }>).filter(
+      (rule) => rule.body.includes('var(--brand-bg-dark)') && rule.selector.includes('footer') && footer.matches(rule.selector),
+    );
+    expect(paint).toHaveLength(1);
+    expect(paint[0].body).toContain('--focus-ring: var(--focus-ring-dark)');
+  });
+});
+
 // ── Footer-link contrast (Issue #29) ───────────────────────────────────────────
 // The footer's link/heading text colors are fixed CSS constants (App.css: .footer-nav a /
 // .footer-col-nav a { color: rgba(255,255,255,0.6) }, headings solid white) - deliberately
-// theme-independent, confirmed via grep. Its background is NOT: footer { background:
-// var(--brand-bg-dark) } is set per-theme by ThemeContext (applyPaletteVars -> resolvePalette(
+// theme-independent, confirmed via grep. Its background is NOT: the site footer rule's
+// var(--brand-bg-dark) is set per-theme by ThemeContext (applyPaletteVars -> resolvePalette(
 // values).dark.background), so a preset with a lighter dark-mode background could leave this
 // fixed-opacity text failing contrast even though a hardcoded single background always passed.
 // Resolving each preset's real background via resolvePalette (the same function the live app
