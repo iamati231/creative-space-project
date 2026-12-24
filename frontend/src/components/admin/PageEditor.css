@@ -104,6 +104,10 @@
 /* A card clips what does not fit in it: on a small one the overlay scrolls, and its content stays at the bottom while it fits. */
 :where(.admin-layout) .portfolio-card .portfolio-card__overlay { justify-content: flex-start; overflow-y: auto; padding: .75rem; background: linear-gradient(to top, rgba(0, 0, 0, .85), rgba(0, 0, 0, .5)); }
 :where(.admin-layout) .portfolio-card .portfolio-card__overlay > :first-child { margin-top: auto; }
+/* The site colours the overlay's paragraphs for a light page (styles/base.css `p`): a field pointed at, edited or waiting for text is white. */
+:where(.admin-layout) .portfolio-card__overlay [data-editable]:hover,
+:where(.admin-layout) .portfolio-card__overlay [data-editable]:focus,
+:where(.admin-layout) .portfolio-card__overlay [data-editable]:empty { color: #fff; }
 
 /* The answers of the split FAQ, all listed while editing: apart from each other. */
 :where(.admin-layout) .faq-split__answer p + p { margin-top: .75rem; padding-top: .75rem; border-top: 1px dashed currentColor; }
