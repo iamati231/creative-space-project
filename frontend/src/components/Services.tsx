@@ -1,5 +1,7 @@
 import React from 'react';
 import SectionStatus from './SectionStatus';
+import { Editable } from '../sections/Editable';
+import { useEditableList } from '../sections/useEditableList';
 import type { SectionProps } from '../sections/types';
 
 /**
@@ -11,14 +13,23 @@ import type { SectionProps } from '../sections/types';
  */
 const Services: React.FC<SectionProps<'services'>> = ({ content, variant, loading: isLoading, anchor = 'services' }) => {
   const { sectionTitle, items = [] } = content;
+  const list = useEditableList('items', items, () => ({ icon: '', title: '', text: '' }));
 
-  const heading = <h2 className="section-title" data-aos="fade-right">{sectionTitle}</h2>;
+  const heading = <h2 className="section-title" data-aos="fade-right"><Editable path="sectionTitle" placeholder="Abschnittstitel">{sectionTitle}</Editable></h2>;
   const status = (
     <SectionStatus
       loading={Boolean(isLoading)}
       empty={!isLoading && items.length === 0}
       emptyLabel="Noch keine Leistungen hinterlegt."
     />
+  );
+  // The texts and controls of one item, the same in every layout: in the flex rows they sit in the text column.
+  const texts = (service: any, index: number) => (
+    <>
+      <h3><Editable path={`items.${index}.title`} placeholder="Leistungstitel">{service.title}</Editable></h3>
+      <p><Editable path={`items.${index}.text`} placeholder="Leistungstext">{service.text}</Editable></p>
+      {list.controls(index)}
+    </>
   );
 
   if (variant === 'bento') {
@@ -36,12 +47,12 @@ const Services: React.FC<SectionProps<'services'>> = ({ content, variant, loadin
                   data-aos-delay={service.delay}
                 >
                   <i className={service.icon}></i>
-                  <h3>{service.title}</h3>
-                  <p>{service.text}</p>
+                  {texts(service, index)}
                 </div>
               ))}
             </div>
           )}
+          {list.add}
         </div>
       </section>
     );
@@ -57,14 +68,12 @@ const Services: React.FC<SectionProps<'services'>> = ({ content, variant, loadin
               {items.map((service: any, index: number) => (
                 <li key={index} className="services-list__item" data-aos="fade-up" data-aos-delay={service.delay}>
                   <i className={service.icon} aria-hidden="true"></i>
-                  <div>
-                    <h3>{service.title}</h3>
-                    <p>{service.text}</p>
-                  </div>
+                  <div>{texts(service, index)}</div>
                 </li>
               ))}
             </ul>
           )}
+          {list.add}
         </div>
       </section>
     );
@@ -81,12 +90,7 @@ const Services: React.FC<SectionProps<'services'>> = ({ content, variant, loadin
                 // DOM order = visual order: odd items have icon first, text second (icon on the left visually).
                 const isOdd = index % 2 === 1;
                 const icon = <div className="services-split__icon"><i className={service.icon} aria-hidden="true"></i></div>;
-                const text = (
-                  <div className="services-split__text">
-                    <h3>{service.title}</h3>
-                    <p>{service.text}</p>
-                  </div>
-                );
+                const text = <div className="services-split__text">{texts(service, index)}</div>;
                 return (
                   <li key={index} className="services-split__item" data-aos="fade-up" data-aos-delay={service.delay}>
                     {isOdd ? <>{icon}{text}</> : <>{text}{icon}</>}
@@ -95,6 +99,7 @@ const Services: React.FC<SectionProps<'services'>> = ({ content, variant, loadin
               })}
             </ul>
           )}
+          {list.add}
         </div>
       </section>
     );
@@ -116,12 +121,12 @@ const Services: React.FC<SectionProps<'services'>> = ({ content, variant, loadin
                 data-aos-delay={service.delay}
               >
                 <i className={service.icon}></i>
-                <h3>{service.title}</h3>
-                <p>{service.text}</p>
+                {texts(service, index)}
               </div>
             ))}
           </div>
         )}
+        {list.add}
       </div>
     </section>
   );
