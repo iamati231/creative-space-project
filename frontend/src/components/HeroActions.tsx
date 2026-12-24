@@ -1,4 +1,6 @@
 import React from 'react';
+import { Editable } from '../sections/Editable';
+import { useEditing } from '../sections/EditModeContext';
 import { safeHref } from '../utils/safeUrl';
 
 interface HeroButton {
@@ -20,23 +22,26 @@ interface HeroActionsProps {
  * The icon in front of a label is decoration: it is hidden from a screen reader (with the icon font its glyph is generated content, which the
  * browser would put into the name of the link), and the label alone is the name of the button.
  *
- * A button without a label is not drawn: an outlined pill with nothing in it is no call to action. Both links go through `safeHref`,
- * like every URL a page holds.
+ * A button without a label is not drawn: an outlined pill with nothing in it is no call to action. In the editor one with a target is
+ * drawn all the same, so that its label can be typed. Both links go through `safeHref`, like every URL a page holds.
  */
 const HeroActions: React.FC<HeroActionsProps> = ({ primary, secondary }) => {
-  if (!primary?.label && !secondary?.label) return null;
+  const editing = useEditing();
+  const showPrimary = !!(primary?.label || (editing && primary?.href));
+  const showSecondary = !!(secondary?.label || (editing && secondary?.href));
+  if (!showPrimary && !showSecondary) return null;
   return (
     <div className="hero-buttons">
-      {primary?.label && (
-        <a href={safeHref(primary.href)} className="btn btn-primary">
+      {showPrimary && (
+        <a href={safeHref(primary?.href)} className="btn btn-primary">
           <i className="fas fa-paper-plane" aria-hidden="true"></i>
-          {primary.label}
+          <Editable path="buttons.primary.label" placeholder="Erster Button">{primary?.label}</Editable>
         </a>
       )}
-      {secondary?.label && (
-        <a href={safeHref(secondary.href)} className="btn btn-secondary">
+      {showSecondary && (
+        <a href={safeHref(secondary?.href)} className="btn btn-secondary">
           <i className="fas fa-eye" aria-hidden="true"></i>
-          {secondary.label}
+          <Editable path="buttons.secondary.label" placeholder="Zweiter Button">{secondary?.label}</Editable>
         </a>
       )}
     </div>
