@@ -40,10 +40,14 @@ export function Editable({ path, children, multiline, placeholder = 'Text' }: Ed
         }
       }}
       onBlur={(event) => {
-        const { innerText, textContent } = event.currentTarget;
+        const field = event.currentTarget;
+        const { innerText, textContent } = field;
         const stored = children ?? '';
         const raw = (multiline ? innerText ?? textContent : textContent) ?? '';
         if (raw === stored) return; // untouched: a blur never rewrites
+        // Back to the stored text before the change is reported: React draws a new value over it, and has nothing to draw when the
+        // value stays (a shown fallback that was deleted). The element stays, so focus and the tab order do too.
+        field.textContent = stored;
         // innerText has the line breaks the browser inserts, plus one of its own at the end.
         const text = multiline ? raw.replace(/\n$/, '') : raw;
         if (text !== stored) editMode.onChange(path, text);

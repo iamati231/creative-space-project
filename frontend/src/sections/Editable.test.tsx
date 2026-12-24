@@ -35,8 +35,44 @@ describe('Editable', () => {
         <Editable path="text" multiline />
       </>,
     );
-    screen.getAllByRole('textbox').forEach((field) => fireEvent.blur(field));
+    const fields = screen.getAllByRole('textbox');
+    fields.forEach((field) => fireEvent.blur(field));
     expect(onChange).not.toHaveBeenCalled();
+    // Nor is a field replaced: the very same elements are still there.
+    screen.getAllByRole('textbox').forEach((field, i) => expect(field).toBe(fields[i]));
+  });
+
+  // What a section shows for an empty value (a fallback) stays the same when that value is emptied again: React sees nothing new.
+  it('shows the stored text again after an edit the state does not take', () => {
+    renderEditing(<Editable path="title">Hallo</Editable>);
+    const field = screen.getByRole('textbox');
+    field.textContent = '';
+    fireEvent.blur(field);
+    expect(onChange).toHaveBeenCalledWith('title', '');
+    expect(screen.getByRole('textbox').textContent).toBe('Hallo');
+    // Still the same element: a replaced one loses the focus on a window switch and sends Tab back into the field after Enter.
+    expect(screen.getByRole('textbox')).toBe(field);
+  });
+
+  it('drops a trailing line break from the field that it does not store', () => {
+    renderEditing(<Editable path="text" multiline>a</Editable>);
+    const field = screen.getByRole('textbox');
+    field.textContent = 'a\n';
+    fireEvent.blur(field);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox').textContent).toBe('a');
+  });
+
+  it('shows a later change from outside after an edit that replaced the text node', () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <EditModeContext.Provider value={{ onChange }}>{children}</EditModeContext.Provider>
+    );
+    const { rerender } = render(<Editable path="title">Alt</Editable>, { wrapper });
+    const field = screen.getByRole('textbox');
+    field.textContent = 'Neu';
+    fireEvent.blur(field);
+    rerender(<Editable path="title">Von außen</Editable>);
+    expect(screen.getByRole('textbox').textContent).toBe('Von außen');
   });
 
   it('swallows a click, so a link around the field is not followed', () => {

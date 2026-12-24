@@ -31,7 +31,7 @@ const FIELDS: Record<Variant, Field[]> = {
   statistics: SHARED,
 };
 const FIELDS_OF_EMPTY_CONTENT: Record<Variant, string[]> = {
-  default: ['Abschnittstitel', 'Überschrift', 'Badge'],
+  default: ['Abschnittstitel', 'Überschrift', 'Button', 'Badge'],
   editorial: ['Abschnittstitel', 'Überschrift'],
   statistics: ['Abschnittstitel', 'Überschrift'],
 };
@@ -94,19 +94,30 @@ describe('about button while editing', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('shows the fallback again after the label was cleared', () => {
+  it('shows the fallback again after the label was cleared, and after the shown fallback was deleted', () => {
     const { rerender } = renderEditing(<About variant="default" content={content} />);
-    const field = screen.getByRole('textbox', { name: 'Button' });
-    field.textContent = '';
-    fireEvent.blur(field);
-    expect(onChange).toHaveBeenCalledWith('button.label', '');
+    const button = () => screen.getByRole('textbox', { name: 'Button' });
+    const clear = () => {
+      const field = button();
+      field.textContent = '';
+      fireEvent.blur(field);
+      expect(onChange).toHaveBeenLastCalledWith('button.label', '');
+    };
+    clear();
     rerender(<About variant="default" content={{ ...content, button: { href: '#x', label: '' } }} />);
-    expect(field.textContent).toBe('Mehr erfahren');
+    expect(button().textContent).toBe('Mehr erfahren');
+    clear(); // the stored label is empty already, so the state does not change
+    expect(button().textContent).toBe('Mehr erfahren');
   });
 
-  it('default draws its button without a button object too, but offers no field that would create one', () => {
-    const { container } = renderEditing(<About variant="default" content={{}} />);
-    expect(container.querySelector('a.btn')).toHaveTextContent('Mehr erfahren');
-    expect(screen.queryByRole('textbox', { name: 'Button' })).toBeNull();
+  it('default: the button it draws without a button object is editable too', () => {
+    renderEditing(<About variant="default" content={{}} />);
+    const field = screen.getByRole('textbox', { name: 'Button' });
+    expect(field.textContent).toBe('Mehr erfahren');
+    fireEvent.blur(field);
+    expect(onChange).not.toHaveBeenCalled();
+    field.textContent = 'Schreiben';
+    fireEvent.blur(field);
+    expect(onChange).toHaveBeenCalledWith('button.label', 'Schreiben');
   });
 });

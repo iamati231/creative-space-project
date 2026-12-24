@@ -60,17 +60,23 @@ describe('custom/text while editing', () => {
 
   it('shows the fallback for an empty text, and again after it was cleared; an untouched blur writes nothing', () => {
     const { rerender } = renderEditing(<CustomSection variant="text" content={{}} />);
-    const field = screen.getByRole('textbox', { name: 'Textinhalt' });
-    expect(field.textContent).toBe(FALLBACK);
-    fireEvent.blur(field);
+    const text = () => screen.getByRole('textbox', { name: 'Textinhalt' });
+    const clear = () => {
+      const field = text();
+      field.textContent = '';
+      fireEvent.blur(field);
+      expect(onChange).toHaveBeenLastCalledWith('text', '');
+    };
+    expect(text().textContent).toBe(FALLBACK);
+    fireEvent.blur(text());
     expect(onChange).not.toHaveBeenCalled();
 
     rerender(<CustomSection variant="text" content={{ text: 'Eigener Text' }} />);
-    field.textContent = '';
-    fireEvent.blur(field);
-    expect(onChange).toHaveBeenCalledWith('text', '');
+    clear();
     rerender(<CustomSection variant="text" content={{ text: '' }} />);
-    expect(field.textContent).toBe(FALLBACK);
+    expect(text().textContent).toBe(FALLBACK);
+    clear(); // the stored text is empty already, so the state does not change
+    expect(text().textContent).toBe(FALLBACK);
   });
 
   it('keeps a button whose label was cleared, which the site does not draw', () => {

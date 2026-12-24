@@ -56,11 +56,9 @@ const About: React.FC<SectionProps<'about'>> = ({ content, variant, anchor = 'ab
       {statList.add}
     </>
   );
-  // A button the content does not have gets no field: typing into it would create a button without a target.
-  const buttonText = button?.label || 'Mehr erfahren';
   const link = (
     <a href={safeHref(button?.href) ?? '#'} className="btn btn-primary" lang={btnLang !== uiLang ? btnLang : undefined}>
-      {button ? <Editable path="button.label" placeholder="Button">{buttonText}</Editable> : buttonText}
+      <Editable path="button.label" placeholder="Button">{button?.label || 'Mehr erfahren'}</Editable>
     </a>
   );
 
