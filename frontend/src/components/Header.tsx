@@ -43,7 +43,12 @@ const ModeIcon: React.FC<{ mode: string }> = ({ mode }) => (
 
 const FOCUSABLE = 'a[href]:not([tabindex="-1"]), button:not([disabled]):not([tabindex="-1"])';
 
-const Header: React.FC = () => {
+interface HeaderProps {
+  /** False where the page does not start with a hero: there is no dark band for the transparent header with white text to sit on. */
+  overHero?: boolean;
+}
+
+const Header: React.FC<HeaderProps> = ({ overHero = true }) => {
   const content = useContent() as any;
   const { langOf = () => 'de' } = content;
   const { getLogo, colorMode, setColorMode } = useTheme() as any;
@@ -174,7 +179,7 @@ const Header: React.FC = () => {
   const headerClasses = [
     'header',
     isSticky ? 'sticky' : '',
-    !isHomePage ? 'solid' : '',
+    !isHomePage || !overHero ? 'solid' : '',
   ].filter(Boolean).join(' ');
 
   return (

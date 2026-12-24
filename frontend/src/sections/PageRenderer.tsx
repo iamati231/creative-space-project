@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSettings } from '../context/SettingsContext';
 import { definitionOf } from './registry';
+import { isDrawn } from './drawn';
 import { SectionRenderer, SectionRendererProps } from './SectionRenderer';
 import SectionBoundary from './SectionBoundary';
 import type { PageModel } from './types';
@@ -42,10 +43,7 @@ export function PageRenderer({ page, mode, loading = false }: PageRendererProps)
 
   // What is drawn: on the site a section whose feature flag is off is not (it keeps its place in the alternation above, but it is not there
   // to link to: the arrow of a hero names the section after it).
-  const drawn = sections.filter((section) => {
-    const feature = definitionOf(section.type)!.feature;
-    return !(mode === 'live' && feature && !getFeatureEnabled(feature, true));
-  });
+  const drawn = sections.filter((section) => isDrawn(section, mode, getFeatureEnabled));
 
   const rendered = drawn.map((section, index) => {
     const props = {
