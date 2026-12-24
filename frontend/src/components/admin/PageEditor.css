@@ -82,6 +82,8 @@
 :where(.admin-layout) [data-editable][aria-multiline="true"] { display: block; }
 /* .contact-item span of the site is for a second line of an entry: a field is the entry's text itself. */
 :where(.admin-layout) .contact-item [data-editable] { color: inherit; font-size: inherit; }
+/* The site lets the mouse through some content (the dropzone's): a field has to take a drag and a double click all the same. */
+:where(.admin-layout) [data-editable] { pointer-events: auto; }
 
 /* The controls of a list: move, remove, add. */
 :where(.admin-layout) .pe-item-controls { display: inline-flex; gap: .25rem; margin: .25rem; vertical-align: middle; }
