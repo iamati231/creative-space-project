@@ -1,7 +1,7 @@
 import React from 'react';
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import type { DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import type { CollisionDetection, DragEndEvent, KeyboardCoordinateGetter } from '@dnd-kit/core';
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useSettings } from '../context/SettingsContext';
 import { definitionOf } from './registry';
 import { isDrawn } from './drawn';
@@ -31,6 +31,31 @@ export interface PageRendererProps {
 // dnd-kit's own instructions are English.
 const SORT_INSTRUCTIONS = {
   draggable: 'Zum Verschieben die Leertaste drücken, mit den Pfeiltasten bewegen, mit der Leertaste ablegen, mit Escape abbrechen.',
+};
+
+// An arrow moves a section one place. Not by dnd-kit's sortableKeyboardCoordinates: it chooses among the places beyond the top edge
+// of the moved section, and a tall one still covers places it has passed, so it goes back and forth.
+const sectionKeyboardCoordinates: KeyboardCoordinateGetter = (event, { context: { active, over, droppableRects, collisionRect } }) => {
+  const step = event.code === 'ArrowDown' ? 1 : event.code === 'ArrowUp' ? -1 : 0;
+  const own = active?.data.current?.sortable;
+  if (!step || !own || !collisionRect) return;
+  // The arrow must not scroll the page as well.
+  event.preventDefault();
+  const at = over?.data.current?.sortable ?? own;
+  const rect = droppableRects.get(at.items[at.index + step]);
+  // Where the list will draw it: bottom on bottom below its own place, top on top above it.
+  return rect && { x: rect.left, y: at.index + step > own.index ? rect.bottom - collisionRect.height : rect.top };
+};
+
+// The centre of a section far taller than its target stays nearer its own place, which `closestCenter` reads as no move. So by
+// keyboard the edge that was lined up decides; a pointer has coordinates and goes by the centres.
+const sectionCollision: CollisionDetection = (args) => {
+  const own = args.droppableRects.get(args.active.id);
+  if (args.pointerCoordinates || !own) return closestCenter(args);
+  const edge = args.collisionRect.top > own.top ? 'bottom' : 'top';
+  return Array.from(args.droppableRects, ([id, rect]) => ({ id, away: Math.abs(rect[edge] - args.collisionRect[edge]) })).sort(
+    (a, b) => a.away - b.away,
+  );
 };
 
 /** A section of the sortable preview. `place` counts the drawn sections from 1 and names the handle. */
@@ -80,7 +105,7 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
   const { getFeatureEnabled } = useSettings();
   const editing = mode === 'preview' && editable && onSectionsChange !== undefined;
   const sortable = editing && onReorder !== undefined;
-  const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sectionKeyboardCoordinates }));
 
   const sections = page.sections.filter((section) => {
     if (!section.visible) return false;
@@ -142,7 +167,7 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
       {sortable ? (
         <DndContext
           sensors={sensors}
-          collisionDetection={closestCenter}
+          collisionDetection={sectionCollision}
           onDragEnd={onDragEnd}
           accessibility={{ screenReaderInstructions: SORT_INSTRUCTIONS }}
         >

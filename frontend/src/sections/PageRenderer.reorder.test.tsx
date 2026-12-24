@@ -31,8 +31,8 @@ const PAGE: PageModel = {
 beforeEach(() => stackSectionRects());
 afterEach(() => jest.restoreAllMocks());
 
-const renderSortable = (onReorder = jest.fn()) =>
-  render(<PageRenderer mode="preview" editable page={PAGE} onSectionsChange={jest.fn()} onReorder={onReorder} />);
+const renderSortable = (onReorder = jest.fn(), page = PAGE) =>
+  render(<PageRenderer mode="preview" editable page={page} onSectionsChange={jest.fn()} onReorder={onReorder} />);
 
 const handles = () => screen.getAllByRole('button', { name: /verschieben$/ });
 
@@ -62,6 +62,25 @@ describe('PageRenderer, moving sections', () => {
     await pressToDrag(handles()[0], 'ArrowDown', 'Space');
 
     expect(onReorder.mock.calls).toEqual([['s1', 's3']]);
+  });
+
+  // A full-height hero among short banners. A keyboard move lines up an edge of the section with the same edge of its target, so the
+  // centre of the tall one stays near its own place, and it still covers places it has passed.
+  const FOUR = { ...PAGE, sections: [...PAGE.sections, section('s5', 'cta', 'Los')] };
+  it.each([
+    ['a tall section down', [500, 120, 120, 120], 0, ['ArrowDown'], ['s1', 's3']],
+    ['a tall section down three places', [500, 120, 120, 120], 0, ['ArrowDown', 'ArrowDown', 'ArrowDown'], ['s1', 's5']],
+    ['a tall section up', [120, 500, 120, 120], 1, ['ArrowUp'], ['s3', 's1']],
+    ['a short section up past a tall one', [500, 120, 120, 120], 1, ['ArrowUp'], ['s3', 's1']],
+    ['a tall section down, back, and up past its own place', [120, 500, 120, 120], 1, ['ArrowDown', 'ArrowUp', 'ArrowUp'], ['s3', 's1']],
+  ] as const)('moves %s', async (_, heights, from, arrows, move) => {
+    stackSectionRects([...heights]);
+    const onReorder = jest.fn();
+    renderSortable(onReorder, FOUR);
+
+    await pressToDrag(handles()[from], ...arrows, 'Space');
+
+    expect(onReorder.mock.calls).toEqual([[...move]]);
   });
 
   it('moves nothing when the move is cancelled with Escape, or the section is dropped where it was', async () => {
