@@ -1,9 +1,10 @@
 /**
  * #47: the texts of a STANDARD page's section, typed into the preview of the page editor, saved as a draft and published, all
- * through the real UI. Setup and cleanup as in blog-post-authoring.spec.ts (through the API, every page put back afterwards),
- * the login as in csp-admin.spec.ts. Desktop only (playwright.config.ts): it writes pages, and logins are rate limited.
+ * through the real UI. The page is created through the API and every page put back afterwards, as in blog-post-authoring.spec.ts.
+ * One login, through the UI, whose token serves the API calls too: the backend allows 5 a minute, and CI retries a failed test.
+ * Desktop only (playwright.config.ts): it writes pages.
  */
-import { test, expect, type APIRequestContext } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
 const ADMIN_USERNAME = process.env.E2E_ADMIN_USERNAME || '';
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || '';
@@ -15,50 +16,38 @@ const HERO = {
   content: { title: 'Alter Titel', subtitle: 'Bleibt stehen', buttons: { primary: { label: 'Alter Button', href: '/e2e-nirgendwo' } } },
 };
 
-let api: APIRequestContext;
 let auth: Record<string, string>;
 let baseline = '';
-let pageId = 0;
 
 const asJson = () => ({ ...auth, 'Content-Type': 'application/json' });
 
 test.describe('Admin: editing the sections of a page in place (#47)', () => {
   test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'E2E_ADMIN_USERNAME/E2E_ADMIN_PASSWORD not set');
 
-  test.beforeAll(async ({ playwright }, testInfo) => {
-    api = await playwright.request.newContext({ baseURL: testInfo.project.use.baseURL });
-    const login = await api.post('/api/auth/login', { data: { username: ADMIN_USERNAME, password: ADMIN_PASSWORD } });
-    expect(login.ok(), `admin login: ${login.status()}`).toBeTruthy();
-    auth = { Authorization: `Bearer ${(await login.json()).data.token}` };
-    const exported = await api.get('/api/admin/pages/export', { headers: auth });
-    expect(exported.ok(), `snapshot of the pages: ${exported.status()}`).toBeTruthy();
-    baseline = await exported.text();
-    const created = await api.post('/api/admin/pages', {
-      headers: asJson(),
-      data: { slug: SLUG, title: 'E2E Inline', type: 'STANDARD', home: false, navVisible: false, content: [HERO] },
-    });
-    expect(created.ok(), `create: ${created.status()} ${await created.text()}`).toBeTruthy();
-    pageId = (await created.json()).data.id;
+  // A hook, not the end of the test: it runs when the test failed or timed out, too.
+  test.afterEach(async ({ request }) => {
+    if (!baseline) return;
+    const restored = await request.post('/api/admin/pages/import?mode=REPLACE', { headers: asJson(), data: baseline });
+    expect(restored.ok(), `putting the pages back: ${restored.status()} ${await restored.text()}`).toBeTruthy();
   });
 
-  test.afterAll(async () => {
-    if (!api) return;
-    try {
-      if (baseline) {
-        const restored = await api.post('/api/admin/pages/import?mode=REPLACE', { headers: asJson(), data: baseline });
-        expect(restored.ok(), `putting the pages back: ${restored.status()} ${await restored.text()}`).toBeTruthy();
-      }
-    } finally {
-      await api.dispose();
-    }
-  });
-
-  test('type into the hero, save the draft, publish: the public page has the new texts', async ({ page }) => {
+  test('type into the hero, save the draft, publish: the public page has the new texts', async ({ page, request }) => {
     await page.goto('/admin/login');
     await page.getByTestId('admin-username-input').fill(ADMIN_USERNAME);
     await page.getByTestId('admin-password-input').fill(ADMIN_PASSWORD);
     await page.getByTestId('admin-login-submit').click();
     await page.waitForURL('**/admin/dashboard');
+    auth = { Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem('admin_token'))}` };
+
+    const exported = await request.get('/api/admin/pages/export', { headers: auth });
+    expect(exported.ok(), `snapshot of the pages: ${exported.status()}`).toBeTruthy();
+    baseline = await exported.text();
+    const created = await request.post('/api/admin/pages', {
+      headers: asJson(),
+      data: { slug: SLUG, title: 'E2E Inline', type: 'STANDARD', home: false, navVisible: false, content: [HERO] },
+    });
+    expect(created.ok(), `create: ${created.status()} ${await created.text()}`).toBeTruthy();
+    const pageId = (await created.json()).data.id;
     await page.goto(`/admin/pages/${pageId}`);
 
     const heading = page.getByRole('heading', { name: 'Inhalt', exact: true });
@@ -87,7 +76,7 @@ test.describe('Admin: editing the sections of a page in place (#47)', () => {
     await page.getByRole('button', { name: 'Veröffentlichen' }).click();
     expect((await published).status(), 'publish').toBe(200);
 
-    const direct = await api.get(`/api/pages/${SLUG}`);
+    const direct = await request.get(`/api/pages/${SLUG}`);
     expect(direct.ok(), `GET /api/pages/${SLUG}: ${direct.status()}`).toBeTruthy();
     // The whole section: the two texts are new, and everything else is as it was.
     expect((await direct.json()).data.content).toEqual([{
