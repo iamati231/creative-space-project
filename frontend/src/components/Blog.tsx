@@ -6,6 +6,7 @@ import { slugify } from '../utils/slug';
 import ResponsiveImage from './ResponsiveImage';
 import SectionStatus from './SectionStatus';
 import { useContent } from '../context/ContentContext';
+import { Editable } from '../sections/Editable';
 import type { SectionProps } from '../sections/types';
 
 const Blog: React.FC<SectionProps<'blog'>> = ({ content, variant, anchor = 'blog' }) => {
@@ -32,13 +33,13 @@ const Blog: React.FC<SectionProps<'blog'>> = ({ content, variant, anchor = 'blog
           </div>
           <h3 lang={postTitleLang !== uiLang ? postTitleLang : undefined}>{post.title}</h3>
           <p lang={excerptLang !== uiLang ? excerptLang : undefined}>{post.excerpt}</p>
-          <Link to={`/blog/${slug}`} className="blog-link" lang={readMoreLang !== uiLang ? readMoreLang : undefined}>{readMoreLabel}</Link>
+          <Link to={`/blog/${slug}`} className="blog-link" lang={readMoreLang !== uiLang ? readMoreLang : undefined}><Editable path="readMoreLabel" placeholder="Linktext">{readMoreLabel}</Editable></Link>
         </div>
       </div>
     );
   };
 
-  const heading = <h2 className="section-title" lang={titleLang !== uiLang ? titleLang : undefined} data-aos="fade-right">{sectionTitle}</h2>;
+  const heading = <h2 className="section-title" lang={titleLang !== uiLang ? titleLang : undefined} data-aos="fade-right"><Editable path="sectionTitle" placeholder="Abschnittstitel">{sectionTitle}</Editable></h2>;
   const status = <SectionStatus loading={Boolean(isLoading)} empty={!isLoading && posts.length === 0} emptyLabel="Noch keine Blogbeiträge veröffentlicht." />;
 
   if (variant === 'magazine') {
