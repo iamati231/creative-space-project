@@ -116,6 +116,6 @@
 :where(.admin-layout) .faq-split__answer { counter-reset: pe-faq; }
 :where(.admin-layout) .faq-split__q-btn::before,
 :where(.admin-layout) .faq-split__answer p::before { counter-increment: pe-faq; content: counter(pe-faq) ". "; }
-/* The site turns a hovered or open question white on `--color-primary`, which is defined nowhere: the text being edited would vanish. */
+/* A hovered or open question in the call to action's colours, so the text being edited stays readable: the site's `--color-primary` is defined nowhere, white on white. */
 :where(.admin-layout) .page-preview .faq-split__q-btn:hover,
-:where(.admin-layout) .page-preview .faq-split__q-btn.is-active { color: inherit; }
+:where(.admin-layout) .page-preview .faq-split__q-btn.is-active { background: var(--cta-background); color: var(--cta-text); border-color: var(--primary-color); }
