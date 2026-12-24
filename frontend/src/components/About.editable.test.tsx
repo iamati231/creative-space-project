@@ -61,6 +61,12 @@ describe.each(VARIANTS)('about/%s inline editing', (variant) => {
     expect(onChange).toHaveBeenCalledWith(path, 'Neu');
   });
 
+  it('has single-line paragraph fields: the site shows no line breaks in them', () => {
+    renderEditing(<About variant={variant} content={content} />);
+    const fields = screen.getAllByRole('textbox', { name: 'Absatz' });
+    expect(fields.map((field) => field.getAttribute('aria-multiline'))).toEqual(['false', 'false']);
+  });
+
   it('offers the text fields it draws and both lists for empty content', () => {
     renderEditing(<About variant={variant} content={{}} />);
     const names = screen.getAllByRole('textbox').map((field) => field.getAttribute('aria-label'));

@@ -32,7 +32,7 @@ const About: React.FC<SectionProps<'about'>> = ({ content, variant, anchor = 'ab
         const pLang = langOf(`content.about.paragraphs.${i}`);
         return (
           <p key={i} lang={pLang !== uiLang ? pLang : undefined}>
-            <Editable path={`paragraphs.${i}`} placeholder="Absatz" multiline>{p}</Editable>
+            <Editable path={`paragraphs.${i}`} placeholder="Absatz">{p}</Editable>
             {paragraphList.controls(i)}
           </p>
         );
