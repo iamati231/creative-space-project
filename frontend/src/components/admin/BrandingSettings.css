@@ -114,9 +114,10 @@
   font-size: 0.95rem;
 }
 
-:where(.admin-layout) .form-group input[type="text"],
-:where(.admin-layout) .form-group input[type="number"],
-:where(.admin-layout) .form-group select {
+/* Not in the page editor's preview (.page-preview): it shows the site's contact form (#47). */
+:where(.admin-layout) .form-group input[type="text"]:where(:not(.page-preview *)),
+:where(.admin-layout) .form-group input[type="number"]:where(:not(.page-preview *)),
+:where(.admin-layout) .form-group select:where(:not(.page-preview *)) {
   width: 100%;
   padding: 0.65rem 0.9rem;
   border: 1.5px solid var(--border-subtle);
@@ -130,9 +131,9 @@
   margin-bottom: 0.75rem;
 }
 
-:where(.admin-layout) .form-group input[type="text"]:focus,
-:where(.admin-layout) .form-group input[type="number"]:focus,
-:where(.admin-layout) .form-group select:focus {
+:where(.admin-layout) .form-group input[type="text"]:where(:not(.page-preview *)):focus,
+:where(.admin-layout) .form-group input[type="number"]:where(:not(.page-preview *)):focus,
+:where(.admin-layout) .form-group select:where(:not(.page-preview *)):focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
