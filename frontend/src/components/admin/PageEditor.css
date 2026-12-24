@@ -111,3 +111,8 @@
 
 /* The answers of the split FAQ, all listed while editing: apart from each other. */
 :where(.admin-layout) .faq-split__answer p + p { margin-top: .75rem; padding-top: .75rem; border-top: 1px dashed currentColor; }
+/* Numbered like their questions: apart from the order, nothing ties an answer to its question. */
+:where(.admin-layout) .faq-split__questions,
+:where(.admin-layout) .faq-split__answer { counter-reset: pe-faq; }
+:where(.admin-layout) .faq-split__q-btn::before,
+:where(.admin-layout) .faq-split__answer p::before { counter-increment: pe-faq; content: counter(pe-faq) ". "; }
