@@ -3,7 +3,7 @@
  * plain preview keep their markup.
  */
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { PageRenderer } from './PageRenderer';
 import { pressToDrag, stackSectionRects } from './editingTestUtils';
 import type { PageModel } from './types';
@@ -34,7 +34,7 @@ afterEach(() => jest.restoreAllMocks());
 const renderSortable = (onReorder = jest.fn(), page = PAGE) =>
   render(<PageRenderer mode="preview" editable page={page} onSectionsChange={jest.fn()} onReorder={onReorder} />);
 
-const handles = () => screen.getAllByRole('button', { name: /verschieben$/ });
+const handles = () => screen.getAllByRole('button', { name: /^Section \d+ verschieben$/ });
 
 describe('PageRenderer, moving sections', () => {
   it('gives every drawn section a handle, numbered in the order drawn, with German instructions', () => {
@@ -62,6 +62,25 @@ describe('PageRenderer, moving sections', () => {
     await pressToDrag(handles()[0], 'ArrowDown', 'Space');
 
     expect(onReorder.mock.calls).toEqual([['s1', 's3']]);
+  });
+
+  // Moving without dragging and without a keyboard (WCAG 2.5.7).
+  it('gives every drawn section a button up and one down, to the places of its drawn neighbours', () => {
+    const onReorder = jest.fn();
+    renderSortable(onReorder);
+    const button = (place: number, direction: string) => screen.getByRole('button', { name: `Section ${place} nach ${direction} verschieben` });
+
+    // The hidden section between the two is no neighbour.
+    fireEvent.click(button(1, 'unten'));
+    fireEvent.click(button(2, 'oben'));
+    expect(onReorder.mock.calls).toEqual([['s1', 's3'], ['s3', 's1']]);
+
+    // The ends lead nowhere.
+    for (const end of [button(1, 'oben'), button(3, 'unten')]) {
+      expect(end).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(end);
+    }
+    expect(onReorder).toHaveBeenCalledTimes(2);
   });
 
   // A full-height hero among short banners. A keyboard move lines up an edge of the section with the same edge of its target, so the
@@ -112,7 +131,7 @@ describe('PageRenderer, moving sections', () => {
     ['a preview that is not editable', { mode: 'preview', onSectionsChange: () => {}, onReorder: () => {} }],
     ['an editable preview with nowhere to send the edits', { mode: 'preview', editable: true, onReorder: () => {} }],
     ['an editable preview with nowhere to send a move', { mode: 'preview', editable: true, onSectionsChange: () => {} }],
-  ] as const)('gives %s no handle and no wrapper', (_, props) => {
+  ] as const)('gives %s no controls and no wrapper', (_, props) => {
     const { container } = render(<PageRenderer {...props} page={PAGE} />);
 
     expect(screen.queryByRole('button', { name: /verschieben/ })).not.toBeInTheDocument();

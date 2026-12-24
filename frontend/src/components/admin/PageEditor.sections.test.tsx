@@ -154,6 +154,42 @@ describe('moving a section', () => {
     expect(await savedContent()).toEqual([hidden, ABOUT, HERO]);
   });
 
+  const button = (place: number, direction: 'oben' | 'unten') =>
+    preview().getByRole('button', { name: `Section ${place} nach ${direction} verschieben` });
+
+  test('with a button, saves the new order, and the focus stays on the button, which went with its section', async () => {
+    const services = section('s3', 'services', 'default', {});
+    load([HERO, ABOUT, services]);
+    await screen.findByText('Hallo');
+    const down = button(1, 'unten');
+    down.focus();
+
+    fireEvent.click(down);
+
+    expect(button(2, 'unten')).toBe(down);
+    expect(down).toHaveFocus();
+    save();
+    expect(await savedContent()).toEqual([ABOUT, HERO, services]);
+  });
+
+  // A browser takes the focus from a `disabled` button: the one that now leads nowhere must not be one.
+  test.each([
+    ['last', 1, 'unten', 2],
+    ['first', 2, 'oben', 1],
+  ] as const)('with a button to the %s place, keeps the focus on that button', async (_, place, direction, now) => {
+    load([HERO, ABOUT]);
+    await screen.findByText('Hallo');
+    const pressed = button(place, direction);
+    pressed.focus();
+
+    fireEvent.click(pressed);
+
+    expect(button(now, direction)).toBe(pressed);
+    expect(pressed).toHaveFocus();
+    expect(pressed).toBeEnabled();
+    expect(pressed).toHaveAttribute('aria-disabled', 'true');
+  });
+
   test('onto the post a new BLOG_POST page shows adds that post', async () => {
     (api.pageGet as jest.Mock).mockResolvedValue({ data: page([HERO], 'BLOG_POST') });
     render(<PageEditor />);

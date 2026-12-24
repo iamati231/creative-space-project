@@ -24,7 +24,7 @@ export interface PageRendererProps {
   editable?: boolean;
   /** An edit in an editable preview; `path` leads into the `content` of that section. */
   onSectionsChange?: (sectionId: string, path: string, value: unknown) => void;
-  /** A section was moved by its handle to the place of another. Without it an editable preview has no handles. */
+  /** A section was moved, by its handle or its buttons, to the place of another. Without it an editable preview has no section controls. */
   onReorder?: (activeId: string, overId: string) => void;
 }
 
@@ -58,9 +58,28 @@ const sectionCollision: CollisionDetection = (args) => {
   );
 };
 
-/** A section of the sortable preview. `place` counts the drawn sections from 1 and names the handle. */
-function SortableSection({ id, place, children }: { id: string; place: number; children: React.ReactNode }) {
+/** A section of the sortable preview. `place` counts the drawn sections from 1 and names the controls; `above` and `below` are its drawn neighbours. */
+function SortableSection({ id, place, above, below, onReorder, children }: {
+  id: string;
+  place: number;
+  above?: string;
+  below?: string;
+  onReorder: (activeId: string, overId: string) => void;
+  children: React.ReactNode;
+}) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
+  // One place without dragging (WCAG 2.5.7). At an end the button is `aria-disabled`, not `disabled`: that would lose the focus.
+  // shortcut: the page does not follow a moved section, which can leave the view with its focused button; scroll to it if users lose it.
+  const move = (direction: 'oben' | 'unten', arrow: string, to: string | undefined) => (
+    <button
+      type="button"
+      aria-label={`Section ${place} nach ${direction} verschieben`}
+      aria-disabled={to === undefined || undefined}
+      onClick={() => to !== undefined && onReorder(id, to)}
+    >
+      {arrow}
+    </button>
+  );
   return (
     <div
       ref={setNodeRef}
@@ -68,7 +87,7 @@ function SortableSection({ id, place, children }: { id: string; place: number; c
       // Moved and never scaled, as the sections differ in height.
       style={{ transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined, transition }}
     >
-      <div className="pe-section-chrome">
+      <div className="pe-section-controls">
         <button
           type="button"
           className="pe-drag-handle"
@@ -79,6 +98,8 @@ function SortableSection({ id, place, children }: { id: string; place: number; c
         >
           <i className="fas fa-grip-vertical" aria-hidden="true" />
         </button>
+        {move('oben', '↑', above)}
+        {move('unten', '↓', below)}
       </div>
       {children}
     </div>
@@ -148,9 +169,9 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
     }
     const slot = parity.get(section.id);
     const block = slot ? <div data-section-parity={slot}>{element}</div> : element;
-    // The handle and its wrapper go around the block, so that the block stays as the site's stylesheets know it.
+    // The controls and their wrapper go around the block, so that the block stays as the site's stylesheets know it.
     return sortable ? (
-      <SortableSection key={section.id} id={section.id} place={index + 1}>
+      <SortableSection key={section.id} id={section.id} place={index + 1} above={drawn[index - 1]?.id} below={drawn[index + 1]?.id} onReorder={onReorder!}>
         {block}
       </SortableSection>
     ) : (
