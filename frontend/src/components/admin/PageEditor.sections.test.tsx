@@ -1,0 +1,137 @@
+/**
+ * The page's sections are edited in place (#47): PageEditor draws them in the editable preview of PageRenderer and saves what it
+ * holds, so what is typed into a field of the preview is what a draft save sends.
+ */
+import React from 'react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import PageEditor from './PageEditor';
+import api from '../../services/api';
+import { setTextAndBlur } from '../../sections/editingTestUtils';
+
+let mockId = '7';
+jest.mock('../../services/api');
+jest.mock('./AdminLayout', () => ({ children }: any) => <div>{children}</div>);
+jest.mock('../../context/AuthContext', () => ({ useAuth: () => ({ token: 'test-token' }) }));
+jest.mock('react-router-dom', () => ({
+  useParams: () => ({ id: mockId }),
+  useNavigate: () => jest.fn(),
+}));
+// The site's header and footer need providers that this test lacks: a stand-in tells whether the editor drew them.
+jest.mock('../Header', () => () => <header />);
+jest.mock('../Footer', () => () => <footer />);
+
+const section = (id: string, type: string, variant: string, content: Record<string, unknown>) =>
+  ({ id, type, variant, visible: true, anchor: id, content });
+const HERO = section('s1', 'hero', 'default', { title: 'Hallo' });
+const ABOUT = section('s2', 'about', 'default', { heading: 'Über uns' });
+
+const page = (content: unknown[], type = 'STANDARD') => ({
+  id: 7,
+  state: 'DRAFT',
+  version: 1,
+  draftRevisionId: 1,
+  publishedRevisionId: null,
+  draft: {
+    id: 1, pageId: 7, slug: 'kontakt', title: 'Kontakt', home: false, type,
+    navVisible: true, navOrder: 0, createdAt: '2026-01-01T00:00:00Z', seo: null, content, translationsSnapshot: null,
+  },
+  published: null,
+});
+
+beforeEach(() => {
+  mockId = '7';
+  (api.pageRevisions as jest.Mock).mockResolvedValue({ data: [] });
+  (api.pageSaveDraft as jest.Mock).mockResolvedValue({ data: page([HERO]) });
+});
+
+const load = (content: unknown[]) => {
+  (api.pageGet as jest.Mock).mockResolvedValue({ data: page(content) });
+  render(<PageEditor />);
+};
+
+// The metadata card has inputs called "Titel", too: the fields of the sections are those in the "Inhalt" card.
+const preview = () => within(screen.getByRole('heading', { name: 'Inhalt' }).closest('section')!);
+
+const save = () => fireEvent.click(screen.getByText('Entwurf speichern'));
+const savedContent = async (call = 0) => {
+  await waitFor(() => expect(api.pageSaveDraft).toHaveBeenCalledTimes(call + 1));
+  return (api.pageSaveDraft as jest.Mock).mock.calls[call][2].content;
+};
+
+test('draws the loaded sections in the editable preview', async () => {
+  load([HERO]);
+
+  expect(await screen.findByText('Hallo')).toHaveAttribute('data-editable');
+});
+
+test('a draft save sends an edit back under the id of the section it was made in', async () => {
+  load([HERO, ABOUT]);
+  await screen.findByText('Hallo');
+
+  setTextAndBlur(preview().getByRole('textbox', { name: 'Überschrift' }), 'Neue Überschrift');
+  save();
+
+  expect(await savedContent()).toEqual([HERO, { ...ABOUT, content: { heading: 'Neue Überschrift' } }]);
+});
+
+test('draws no header or footer, and a save sends them back unchanged', async () => {
+  const header = section('h', 'header', 'classic', {});
+  const footer = section('f', 'footer', 'large-cta', {});
+  load([header, HERO, footer]);
+  await screen.findByText('Hallo');
+
+  expect(document.querySelector('header')).toBeNull();
+  expect(document.querySelector('footer')).toBeNull();
+  save();
+
+  expect(await savedContent()).toEqual([header, HERO, footer]);
+});
+
+test('a new BLOG_POST page offers an editable title and saves one blog-post section', async () => {
+  mockId = 'new';
+  (api.pageCreate as jest.Mock).mockResolvedValue({ data: page([], 'BLOG_POST') });
+  render(<PageEditor />);
+
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'BLOG_POST' } });
+  setTextAndBlur(preview().getByRole('textbox', { name: 'Titel' }), 'Mein Beitrag');
+  save();
+
+  await waitFor(() => expect(api.pageCreate).toHaveBeenCalled());
+  const [, body]: any[] = (api.pageCreate as jest.Mock).mock.calls[0];
+  expect(body.content).toEqual([{
+    id: 'post', type: 'blog-post', variant: 'default', visible: true, anchor: 'blog-post',
+    content: { title: 'Mein Beitrag', content: '', date: '', author: '', excerpt: '', image: '' },
+  }]);
+  expect(body.content[0].content).not.toHaveProperty('tags');
+});
+
+test('switching the type to Blog-Beitrag and back leaves no empty post section behind', async () => {
+  load([HERO]);
+  await screen.findByText('Hallo');
+  const type = screen.getByRole('combobox');
+
+  fireEvent.change(type, { target: { value: 'BLOG_POST' } });
+  expect(preview().getByRole('textbox', { name: 'Beitragstext' })).toBeInTheDocument();
+  fireEvent.change(type, { target: { value: 'STANDARD' } });
+  expect(preview().queryByRole('textbox', { name: 'Beitragstext' })).not.toBeInTheDocument();
+  save();
+
+  expect(await savedContent()).toEqual([HERO]);
+});
+
+test('keeping the server version after a conflict draws its sections and drops the local edit', async () => {
+  const server = { ...HERO, content: { title: 'Vom Server' } };
+  (api.pageSaveDraft as jest.Mock)
+    .mockRejectedValueOnce({ status: 409, payload: { data: page([server]) } })
+    .mockResolvedValue({ data: page([server]) });
+  load([HERO]);
+  setTextAndBlur(await screen.findByText('Hallo'), 'Meine Änderung');
+  save();
+
+  fireEvent.click(await screen.findByText('Server-Version übernehmen'));
+
+  expect(await screen.findByText('Vom Server')).toBeInTheDocument();
+  expect(screen.queryByText('Meine Änderung')).not.toBeInTheDocument();
+  save();
+  expect(await savedContent(1)).toEqual([server]);
+});

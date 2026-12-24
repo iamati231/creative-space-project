@@ -7,8 +7,9 @@
 
 /* ── btn-primary im Admin-Kontext ────────────────────────────
    Überschreibt App.css (.btn-primary mit --primary-color),
-   damit Admin-Buttons immer den festen Accent-Ton nutzen.       */
-.admin-layout .btn-primary {
+   damit Admin-Buttons immer den festen Accent-Ton nutzen.
+   Nicht in der Vorschau des Seiteneditors (.page-preview): sie zeigt die Buttons der Seite (#47). */
+.admin-layout .btn-primary:where(:not(.page-preview *)) {
   background: var(--accent);
   color: #fff;
   border: none;
@@ -23,8 +24,8 @@
   transition: background 0.2s;
   text-decoration: none;
 }
-.admin-layout .btn-primary:hover { background: var(--accent-hover); }
-.admin-layout .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.admin-layout .btn-primary:where(:not(.page-preview *)):hover { background: var(--accent-hover); }
+.admin-layout .btn-primary:where(:not(.page-preview *)):disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ── Section-Header Row (title + action button side-by-side) ─ */
 .section-header-row {

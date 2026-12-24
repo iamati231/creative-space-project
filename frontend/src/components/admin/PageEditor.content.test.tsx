@@ -1,8 +1,8 @@
 /**
  * A draft save must send the existing content/translationsSnapshot back unchanged. Before this fix,
- * `draft()` always sent `content: null` (or undefined) and `translationsSnapshot: null` - PageEditor has
- * no UI for either, so every "Entwurf speichern" silently wiped out the page's sections regardless of
- * what, if anything, the editor showed. Same bug class as PageEditor.seo.test.tsx, never fixed here.
+ * `draft()` always sent `content: null` (or undefined) and `translationsSnapshot: null` - PageEditor had
+ * no UI for either then (it has one for content since #47), so every "Entwurf speichern" silently wiped out
+ * the page's sections. Same bug class as PageEditor.seo.test.tsx, never fixed here.
  */
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';

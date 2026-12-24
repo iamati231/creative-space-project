@@ -4,6 +4,9 @@ import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { safeHref } from '../../utils/safeUrl';
+import { PageRenderer } from '../../sections/PageRenderer';
+import type { Section } from '../../sections/schema';
+import { setAtPath } from '../../sections/sectionPath';
 import './PageEditor.css';
 
 type PageState = 'DRAFT' | 'PUBLISHED' | 'PUBLISHED_WITH_DRAFT' | 'UNPUBLISHED';
@@ -46,40 +49,44 @@ function cleanSeo(seo: SeoFields): Partial<SeoFields> {
   return Object.fromEntries(entries) as Partial<SeoFields>;
 }
 
+/** The fields of a blog post that have no editor on the page: they keep inputs, the rest is typed into the preview. */
 interface BlogPostFields {
-  title: string;
   excerpt: string;
-  content: string;
   image: string;
-  date: string;
-  author: string;
   /** Comma-separated in the UI, like seo.keywords; the schema stores it as string[] (#50). */
   tags: string;
 }
 
-const DEFAULT_BLOG_POST: BlogPostFields = { title: '', excerpt: '', content: '', image: '', date: '', author: '', tags: '' };
+const DEFAULT_BLOG_POST: BlogPostFields = { excerpt: '', image: '', tags: '' };
 
-/** The one `blog-post` section a BLOG_POST page's content is, or {} for a type that was never one (new page, or switched type). */
-function extractBlogPost(revision: RevisionView | null): BlogPostFields {
-  const post: any = revision?.type === 'BLOG_POST' ? ((revision.content as any[])?.[0]?.content ?? {}) : {};
+/** A BLOG_POST page is its `blog-post` section. A page without one gets this one, to show and edit: the library offers none. */
+const NEW_POST: Section = {
+  id: 'post', type: 'blog-post', variant: 'default', visible: true, anchor: 'blog-post',
+  content: { title: '', content: '', date: '', author: '' },
+};
+
+const findPost = (sections: Section[]) => sections.find(s => s.type === 'blog-post');
+
+const withPost = (sections: Section[]) => (findPost(sections) ? sections : [...sections, NEW_POST]);
+
+function extractBlogPost(sections: Section[]): BlogPostFields {
+  const post: any = findPost(sections)?.content ?? {};
   return {
-    title: post.title ?? '',
     excerpt: post.excerpt ?? '',
-    content: post.content ?? '',
     image: post.image ?? '',
-    date: post.date ?? '',
-    author: post.author ?? '',
     tags: Array.isArray(post.tags) ? post.tags.join(', ') : '',
   };
 }
 
-function buildBlogPostContent(fields: BlogPostFields): unknown[] {
-  const { title, excerpt, content, image, date, author, tags } = fields;
+function mergeBlogPost(sections: Section[], { excerpt, image, tags }: BlogPostFields): Section[] {
+  const post = findPost(sections);
   const tagList = tags.split(',').map(t => t.trim()).filter(Boolean);
-  return [{
-    id: 'post', type: 'blog-post', variant: 'default', visible: true, anchor: 'blog-post',
-    content: { title, excerpt, content, image, date, author, ...(tagList.length > 0 ? { tags: tagList } : {}) },
-  }];
+  return sections.map(s => {
+    if (s !== post) return s;
+    // Taken out before the spread: without tags the stored key has to go.
+    const { tags: _, ...content } = s.content;
+    return { ...s, content: { ...content, excerpt, image, ...(tagList.length > 0 ? { tags: tagList } : {}) } } as Section;
+  });
 }
 
 interface PageView {
@@ -165,6 +172,7 @@ function PageEditor() {
   const [pageType, setPageType] = useState<PageType>('STANDARD');
   const [slugTouched, setSlugTouched] = useState(false);
   const [seo, setSeo] = useState<SeoFields>(DEFAULT_SEO);
+  const [sections, setSections] = useState<Section[]>([]);
   const [blogPost, setBlogPost] = useState<BlogPostFields>(DEFAULT_BLOG_POST);
 
   const populateForm = useCallback((p: PageView) => {
@@ -178,7 +186,9 @@ function PageEditor() {
     setPageType(src.type);
     setSlugTouched(true);
     setSeo({ ...DEFAULT_SEO, ...(src.seo || {}) });
-    setBlogPost(extractBlogPost(src));
+    const loaded = Array.isArray(src.content) ? (src.content as Section[]) : [];
+    setSections(loaded);
+    setBlogPost(extractBlogPost(loaded));
   }, []);
 
   useEffect(() => {
@@ -205,11 +215,17 @@ function PageEditor() {
     if (!slugTouched) setSlug(slugify(v));
   };
 
+  // What the preview draws and what a save sends: one list, so that they cannot disagree.
+  const content = pageType === 'BLOG_POST' ? mergeBlogPost(withPost(sections), blogPost) : sections;
+
+  // The preview can show the post section before the state holds it: an edit adds it first, or it would be lost.
+  const onSectionsChange = (sectionId: string, path: string, value: unknown) =>
+    setSections(prev => (pageType === 'BLOG_POST' ? withPost(prev) : prev)
+      .map(s => (s.id === sectionId ? setAtPath(s, `content.${path}`, value) as Section : s)));
+
   const draft = () => {
-    // PageEditor has no UI for translations yet, and none for content except the blog-post fields below -
-    // so a save must send the existing revision's content/translationsSnapshot back unchanged for every
-    // other type, never null: null means "no sections" to the backend (PageService#content), which would
-    // silently wipe them, exactly as a null `seo` used to (see PageEditor.seo.test.tsx).
+    // PageEditor has no UI for translations yet: a save must send the existing revision's translationsSnapshot back unchanged,
+    // never null, which would wipe it, exactly as a null `seo` used to (see PageEditor.seo.test.tsx).
     const src = page?.draft ?? page?.published;
     return {
       expectedVersion: page?.version ?? 0,
@@ -219,7 +235,7 @@ function PageEditor() {
       type: pageType,
       navVisible,
       navOrder,
-      content: pageType === 'BLOG_POST' ? buildBlogPostContent(blogPost) : (src ? src.content : null),
+      content,
       translationsSnapshot: src ? src.translationsSnapshot : null,
       seo: cleanSeo(seo),
     };
@@ -338,6 +354,9 @@ function PageEditor() {
   const canPublish = state === 'DRAFT' || state === 'PUBLISHED_WITH_DRAFT';
   const canUnpublish = state === 'PUBLISHED' || state === 'PUBLISHED_WITH_DRAFT';
   const canDiscard = state === 'DRAFT' || state === 'PUBLISHED_WITH_DRAFT';
+  // The site's header and footer are drawn outside the page body, from the branding settings (spec §1.6), and the header's links
+  // navigate. `sections` keeps them, so a save never removes them.
+  const shownSections = content.filter(s => s.type !== 'header' && s.type !== 'footer');
 
   return (
     <AdminLayout>
@@ -419,30 +438,14 @@ function PageEditor() {
 
             {pageType === 'BLOG_POST' && (
               <section className="pe-card">
-                <h2>Inhalt</h2>
+                <h2>Beitragsdaten</h2>
                 <label className="pe-label">
-                  Überschrift
-                  <input className="pe-input" value={blogPost.title} onChange={e => setBlogPost(b => ({ ...b, title: e.target.value }))} placeholder="Titel des Beitrags" />
-                </label>
-                <label className="pe-label">
-                  Teaser
+                  Auszug
                   <textarea className="pe-input" value={blogPost.excerpt} onChange={e => setBlogPost(b => ({ ...b, excerpt: e.target.value }))} rows={2} />
-                </label>
-                <label className="pe-label">
-                  Text
-                  <textarea className="pe-input" value={blogPost.content} onChange={e => setBlogPost(b => ({ ...b, content: e.target.value }))} rows={10} />
                 </label>
                 <label className="pe-label">
                   Bild (URL)
                   <input className="pe-input" value={blogPost.image} onChange={e => setBlogPost(b => ({ ...b, image: e.target.value }))} placeholder="https://…" />
-                </label>
-                <label className="pe-label pe-label--narrow">
-                  Datum
-                  <input className="pe-input" value={blogPost.date} onChange={e => setBlogPost(b => ({ ...b, date: e.target.value }))} placeholder="01.01.2026" />
-                </label>
-                <label className="pe-label">
-                  Autor
-                  <input className="pe-input" value={blogPost.author} onChange={e => setBlogPost(b => ({ ...b, author: e.target.value }))} />
                 </label>
                 <label className="pe-label">
                   Tags
@@ -450,6 +453,16 @@ function PageEditor() {
                 </label>
               </section>
             )}
+
+            <section className="pe-card">
+              <h2>Inhalt</h2>
+              <PageRenderer
+                mode="preview"
+                editable
+                page={{ slug, title, type: pageType, sections: shownSections }}
+                onSectionsChange={onSectionsChange}
+              />
+            </section>
 
             <section className="pe-card">
               <h2>SEO</h2>
