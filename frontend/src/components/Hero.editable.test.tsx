@@ -44,7 +44,7 @@ describe.each(VARIANTS)('hero/%s inline editing', (variant) => {
     FIELDS.forEach(([name]) => expect(screen.getByRole('textbox', { name })).toBeInTheDocument());
   });
 
-  it('offers title and subtitle for empty content, and no button without a target', () => {
+  it('offers title and subtitle for empty content, and no button the content does not have', () => {
     const { container } = renderEditing(<Hero variant={variant} content={{}} />);
     expect(screen.getAllByRole('textbox').map((field) => field.getAttribute('aria-label'))).toEqual(['Titel', 'Untertitel']);
     expect(container.querySelector('.hero-buttons')).toBeNull();
