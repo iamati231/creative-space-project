@@ -65,6 +65,7 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
   const handleDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => { e.preventDefault(); e.stopPropagation(); }, []);
   // A disabled dropzone must still swallow file drags: left alone, the browser opens the dropped file in this tab and
   // the visitor loses everything typed into the form. "none" shows the not-allowed cursor and withdraws the drop.
+  // The editor's dropzone does the same: the dragging text would replace what is being typed in the dropzone text.
   const handleBlockedDrag = useCallback((e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
@@ -311,9 +312,9 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
                     aria-labelledby="contact-upload-label"
                     aria-describedby="contact-upload-text contact-upload-hint"
                     aria-disabled={uploadBlocked}
-                    onDragEnter={uploadBlocked ? handleBlockedDrag : handleDragEnter}
-                    onDragLeave={uploadBlocked ? handleBlockedDrag : handleDragLeave}
-                    onDragOver={uploadBlocked ? handleBlockedDrag : handleDragOver}
+                    onDragEnter={uploadBlocked || editing ? handleBlockedDrag : handleDragEnter}
+                    onDragLeave={uploadBlocked || editing ? handleBlockedDrag : handleDragLeave}
+                    onDragOver={uploadBlocked || editing ? handleBlockedDrag : handleDragOver}
                     onDrop={handleDrop /* when blocked, addFiles rejects it with the reason */}
                     onClick={() => !uploadBlocked && fileInputRef.current?.click()}
                     onKeyDown={(e) => {

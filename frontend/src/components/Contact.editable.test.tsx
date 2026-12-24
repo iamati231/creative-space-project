@@ -192,6 +192,28 @@ describe('contact upload while editing', () => {
     expect(editor.container.querySelector('.file-item')).toBeNull();
   });
 
+  it('keeps its text and offers no drop while something is dragged over it', () => {
+    const drag = () => ({ dataTransfer: { files: [], dropEffect: 'copy' } });
+    // Editing off first: a drag does swap the text, which would overwrite what is being typed in the field.
+    const site = render(<Contact variant="default" content={content} />);
+    fireEvent.dragEnter(site.container.querySelector('.dropzone')!, drag());
+    expect(site.container.querySelector('.dropzone')).toHaveClass('dragging');
+    expect(site.container.querySelector('.dropzone-text')!.textContent).toBe(content.form.dropzoneDragging);
+    site.unmount();
+
+    const editor = renderEditing(<Contact variant="default" content={content} />, onChange);
+    const zone = editor.container.querySelector('.dropzone')!;
+    const field = screen.getByRole('textbox', { name: 'Ablagetext' });
+    const [enter, over, leave] = [drag(), drag(), drag()];
+    fireEvent.dragEnter(zone, enter);
+    expect(field.textContent).toBe(content.form.dropzoneText);
+    expect(zone).not.toHaveClass('dragging');
+    fireEvent.dragOver(zone, over);
+    fireEvent.dragLeave(zone, leave);
+    // "none" shows the not-allowed cursor.
+    expect([enter, over, leave].map((event) => event.dataTransfer.dropEffect)).toEqual(['none', 'none', 'none']);
+  });
+
   it('has no button around the dropzone text, and nothing that marks it disabled', () => {
     const attributes = (section: HTMLElement) =>
       ['role', 'tabindex', 'aria-disabled'].map((name) => section.querySelector('.dropzone')!.getAttribute(name));
