@@ -1,4 +1,5 @@
 import React from 'react';
+import { flushSync } from 'react-dom';
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import type { CollisionDetection, DragEndEvent, KeyboardCoordinateGetter } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -69,13 +70,17 @@ function SortableSection({ id, place, above, below, onReorder, children }: {
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
   // One place without dragging (WCAG 2.5.7). At an end the button is `aria-disabled`, not `disabled`: that would lose the focus.
-  // shortcut: the page does not follow a moved section, which can leave the view with its focused button; scroll to it if users lose it.
   const move = (direction: 'oben' | 'unten', arrow: string, to: string | undefined) => (
     <button
       type="button"
       aria-label={`Section ${place} nach ${direction} verschieben`}
       aria-disabled={to === undefined || undefined}
-      onClick={() => to !== undefined && onReorder(id, to)}
+      onClick={({ currentTarget }) => {
+        if (to === undefined) return;
+        // The move is drawn at once, so that the controls are scrolled to where their section has gone.
+        flushSync(() => onReorder(id, to));
+        currentTarget.parentElement!.scrollIntoView({ block: 'nearest' });
+      }}
     >
       {arrow}
     </button>

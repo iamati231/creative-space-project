@@ -133,8 +133,17 @@ test('an edit to another section while the type is Blog-Beitrag adds no post sec
 });
 
 describe('moving a section', () => {
-  beforeEach(() => stackSectionRects());
-  afterEach(() => jest.restoreAllMocks());
+  const originalScrollIntoView = Element.prototype.scrollIntoView;
+  let scrollIntoView: jest.Mock;
+  beforeEach(() => {
+    stackSectionRects();
+    scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = scrollIntoView; // jsdom has none
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    Element.prototype.scrollIntoView = originalScrollIntoView;
+  });
 
   const handle = (place: number) => preview().getByRole('button', { name: `Section ${place} verschieben` });
 
@@ -149,6 +158,8 @@ describe('moving a section', () => {
 
     await moveDown(1);
     await waitFor(() => expect(handle(2)).toHaveFocus());
+    // A drag does its own scrolling: only a move by button brings the controls into view afterwards.
+    expect(scrollIntoView).not.toHaveBeenCalled();
     save();
 
     expect(await savedContent()).toEqual([hidden, ABOUT, HERO]);
@@ -176,11 +187,16 @@ describe('moving a section', () => {
   test.each([
     ['last', 1, 'unten', 2],
     ['first', 2, 'oben', 1],
-  ] as const)('with a button to the %s place, keeps the focus on that button', async (_, place, direction, now) => {
+  ] as const)('with a button to the %s place, keeps the focus on that button and brings it into view', async (_, place, direction, now) => {
     load([HERO, ABOUT]);
     await screen.findByText('Hallo');
     const pressed = button(place, direction);
     pressed.focus();
+    // Read at the time of the scroll: the handle has its new number only once the move is drawn.
+    const labels: unknown[] = [];
+    scrollIntoView.mockImplementation(function (this: Element) {
+      labels.push(this.querySelector('.pe-drag-handle')!.getAttribute('aria-label'));
+    });
 
     fireEvent.click(pressed);
 
@@ -188,6 +204,9 @@ describe('moving a section', () => {
     expect(pressed).toHaveFocus();
     expect(pressed).toBeEnabled();
     expect(pressed).toHaveAttribute('aria-disabled', 'true');
+    expect(labels).toEqual([`Section ${now} verschieben`]);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(scrollIntoView.mock.instances[0]).toBe(pressed.parentElement);
   });
 
   test('onto the post a new BLOG_POST page shows adds that post', async () => {

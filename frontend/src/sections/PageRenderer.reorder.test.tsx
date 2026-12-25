@@ -28,8 +28,15 @@ const PAGE: PageModel = {
   sections: [section('s1', 'hero', 'Held'), section('s2', 'about', 'Versteckt', false), section('s3', 'services', 'Leistungen'), section('s4', 'faq', 'Fragen')],
 };
 
-beforeEach(() => stackSectionRects());
-afterEach(() => jest.restoreAllMocks());
+const originalScrollIntoView = Element.prototype.scrollIntoView;
+beforeEach(() => {
+  stackSectionRects();
+  Element.prototype.scrollIntoView = jest.fn(); // jsdom has none: a move by button scrolls
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+  Element.prototype.scrollIntoView = originalScrollIntoView;
+});
 
 const renderSortable = (onReorder = jest.fn(), page = PAGE) =>
   render(<PageRenderer mode="preview" editable page={page} onSectionsChange={jest.fn()} onReorder={onReorder} />);
@@ -81,6 +88,8 @@ describe('PageRenderer, moving sections', () => {
       fireEvent.click(end);
     }
     expect(onReorder).toHaveBeenCalledTimes(2);
+    // What moves nothing scrolls nowhere.
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(2);
   });
 
   // A full-height hero among short banners. A keyboard move lines up an edge of the section with the same edge of its target, so the

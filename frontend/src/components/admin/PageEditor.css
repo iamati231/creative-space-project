@@ -95,15 +95,17 @@
 :where(.admin-layout) .pe-item-controls button,
 :where(.admin-layout) .pe-item-add,
 :where(.admin-layout) .pe-section-controls button { min-width: 24px; min-height: 24px; padding: 0 .5rem; border: 1px solid var(--border-subtle); border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family); cursor: pointer; }
-:where(.admin-layout) .pe-item-controls button:disabled,
-:where(.admin-layout) .pe-section-controls button[aria-disabled='true'] { opacity: .5; cursor: default; }
+:where(.admin-layout) .pe-item-controls button:disabled { opacity: .5; cursor: default; }
 :where(.admin-layout) .pe-item-add { margin-top: .75rem; }
 
 /* The controls of a section lie over its top left corner and take no room of their own. A dragged section is above its neighbours. */
 :where(.admin-layout) .pe-section { position: relative; }
 :where(.admin-layout) .pe-section--dragging { z-index: 6; }
-:where(.admin-layout) .pe-section-controls { position: absolute; top: .5rem; left: .5rem; z-index: 5; display: flex; gap: .25rem; }
+/* A moved bar is scrolled to: room for its focus ring, and at the top for the admin topbar (73px), should that ever stick. */
+:where(.admin-layout) .pe-section-controls { position: absolute; top: .5rem; left: .5rem; z-index: 5; display: flex; gap: .25rem; scroll-margin: 6rem .5rem .5rem; }
 :where(.admin-layout) .pe-section-controls .pe-drag-handle { cursor: grab; touch-action: none; }
+/* An end button keeps the focus after its move, so its arrow alone is dimmed: `opacity` would fade the focus ring as well. */
+:where(.admin-layout) .pe-section-controls button[aria-disabled='true'] { color: color-mix(in srgb, var(--text-main) 50%, transparent); cursor: default; }
 /* Two colours: the ring is seen on a light section and on a dark one. With `.pe-section-controls button` it outranks the site's `[tabindex]:focus-visible`, which comes later in the bundle. */
 :where(.admin-layout) .pe-section-controls button:focus-visible { outline: 2px solid var(--text-main); outline-offset: 0; box-shadow: 0 0 0 4px var(--admin-card-bg, #fff); }
 
