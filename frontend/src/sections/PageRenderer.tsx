@@ -27,6 +27,8 @@ export interface PageRendererProps {
   onSectionsChange?: (sectionId: string, path: string, value: unknown) => void;
   /** A section was moved, by its handle or its buttons, to the place of another. Without it an editable preview has no section controls. */
   onReorder?: (activeId: string, overId: string) => void;
+  /** Another variant was chosen in the controls of a section. Without it they offer no choice. */
+  onVariantChange?: (sectionId: string, variant: string) => void;
 }
 
 // dnd-kit's own instructions are English.
@@ -60,12 +62,14 @@ const sectionCollision: CollisionDetection = (args) => {
 };
 
 /** A section of the sortable preview. `place` counts the drawn sections from 1 and names the controls; `above` and `below` are its drawn neighbours. */
-function SortableSection({ id, place, above, below, onReorder, children }: {
+function SortableSection({ id, place, above, below, onReorder, actions, children }: {
   id: string;
   place: number;
   above?: string;
   below?: string;
   onReorder: (activeId: string, overId: string) => void;
+  /** The other controls of the section, after the move buttons. */
+  actions: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
@@ -108,6 +112,7 @@ function SortableSection({ id, place, above, below, onReorder, children }: {
         </button>
         {move('oben', '↑', above)}
         {move('unten', '↓', below)}
+        {actions}
       </div>
       {children}
     </div>
@@ -130,7 +135,7 @@ function blockSubmit(event: React.FormEvent) {
  * has no wrapper and does not count. A section whose feature flag is off renders nothing but keeps its place in the
  * alternation, which the site has always done and the pixel check depends on.
  */
-export function PageRenderer({ page, mode, loading = false, editable = false, onSectionsChange, onReorder }: PageRendererProps) {
+export function PageRenderer({ page, mode, loading = false, editable = false, onSectionsChange, onReorder, onVariantChange }: PageRendererProps) {
   const { getFeatureEnabled } = useSettings();
   const editing = mode === 'preview' && editable && onSectionsChange !== undefined;
   const sortable = editing && onReorder !== undefined;
@@ -182,7 +187,8 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
       loading,
     } as SectionRendererProps;
     let element = (
-      <SectionBoundary label={`section "${section.id}" (${section.type})`} resetKey={section.content}>
+      // While editing, another variant starts afresh: nothing that failed or was open in the old one carries over.
+      <SectionBoundary key={editing ? section.variant : undefined} label={`section "${section.id}" (${section.type})`} resetKey={section.content}>
         <SectionRenderer {...props} />
       </SectionBoundary>
     );
@@ -195,13 +201,20 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
     }
     const slot = parity.get(section.id);
     const block = slot ? <div data-section-parity={slot}>{element}</div> : element;
+    if (!sortable) return <React.Fragment key={section.id}>{block}</React.Fragment>;
+    const { allowedVariants } = definitionOf(section.type)!;
+    const actions = onVariantChange && allowedVariants.length > 1 && (
+      <select aria-label={`Variante für Section ${index + 1}`} value={section.variant} onChange={(event) => onVariantChange(section.id, event.target.value)}>
+        {allowedVariants.map((variant) => (
+          <option key={variant}>{variant}</option>
+        ))}
+      </select>
+    );
     // The controls and their wrapper go around the block, so that the block stays as the site's stylesheets know it.
-    return sortable ? (
-      <SortableSection key={section.id} id={section.id} place={index + 1} above={drawn[index - 1]?.id} below={drawn[index + 1]?.id} onReorder={moveByButton}>
+    return (
+      <SortableSection key={section.id} id={section.id} place={index + 1} above={drawn[index - 1]?.id} below={drawn[index + 1]?.id} onReorder={moveByButton} actions={actions}>
         {block}
       </SortableSection>
-    ) : (
-      <React.Fragment key={section.id}>{block}</React.Fragment>
     );
   });
 

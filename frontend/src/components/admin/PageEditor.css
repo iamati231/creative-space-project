@@ -98,7 +98,8 @@
 :where(.admin-layout) .pe-item-controls { display: inline-flex; gap: .25rem; margin: .25rem; vertical-align: middle; }
 :where(.admin-layout) .pe-item-controls button,
 :where(.admin-layout) .pe-item-add,
-:where(.admin-layout) .pe-section-controls button { min-width: 24px; min-height: 24px; padding: 0 .5rem; border: 1px solid var(--border-subtle); border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family); cursor: pointer; }
+:where(.admin-layout) .pe-section-controls button,
+:where(.admin-layout) .pe-section-controls select { min-width: 24px; min-height: 24px; padding: 0 .5rem; border: 1px solid var(--border-subtle); border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family); cursor: pointer; }
 :where(.admin-layout) .pe-item-add { margin-top: .75rem; }
 
 /* No smooth scrolling while the editor is open (styles/base.css sets it for the site): dnd-kit counts a scroll that runs on after a pickup as a drag, and its auto-scroll crawls. */
@@ -108,12 +109,13 @@ html:has(.pe-page) { scroll-behavior: auto; }
 :where(.admin-layout) .pe-section { position: relative; overflow-anchor: none; }
 :where(.admin-layout) .pe-section--dragging { z-index: 6; }
 /* A moved bar is scrolled to: the scroll margin keeps its focus ring inside the view. */
-:where(.admin-layout) .pe-section-controls { position: absolute; top: .5rem; left: .5rem; z-index: 5; display: flex; gap: .25rem; scroll-margin: .5rem; }
+:where(.admin-layout) .pe-section-controls { position: absolute; top: .5rem; left: .5rem; z-index: 5; display: flex; flex-wrap: wrap; gap: .25rem; max-width: calc(100% - 1rem); scroll-margin: .5rem; }
 :where(.admin-layout) .pe-section-controls .pe-drag-handle { cursor: grab; touch-action: none; }
 /* An end button keeps the focus after its move, so its arrow alone is dimmed: `opacity` would fade the focus ring as well. */
 :where(.admin-layout) .pe-section-controls button[aria-disabled='true'] { color: color-mix(in srgb, var(--text-main) 50%, transparent); cursor: default; }
 /* Two colours: the ring is seen on a light section and on a dark one. With `.pe-section-controls button` it outranks the site's `[tabindex]:focus-visible`, which comes later in the bundle. */
-:where(.admin-layout) .pe-section-controls button:focus-visible { outline: 2px solid var(--text-main); outline-offset: 0; box-shadow: 0 0 0 4px var(--admin-card-bg, #fff); }
+:where(.admin-layout) .pe-section-controls button:focus-visible,
+:where(.admin-layout) .pe-section-controls select:focus-visible { outline: 2px solid var(--text-main); outline-offset: 0; box-shadow: 0 0 0 4px var(--admin-card-bg, #fff); }
 /* What a button move says: for a screen reader, not on screen. */
 :where(.admin-layout) .pe-announcer { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

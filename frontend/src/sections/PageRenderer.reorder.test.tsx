@@ -141,9 +141,10 @@ describe('PageRenderer, moving sections', () => {
     ['an editable preview with nowhere to send the edits', { mode: 'preview', editable: true, onReorder: () => {} }],
     ['an editable preview with nowhere to send a move', { mode: 'preview', editable: true, onSectionsChange: () => {} }],
   ] as const)('gives %s no controls and no wrapper', (_, props) => {
-    const { container } = render(<PageRenderer {...props} page={PAGE} />);
+    const { container } = render(<PageRenderer {...props} page={PAGE} onVariantChange={() => {}} />);
 
     expect(screen.queryByRole('button', { name: /verschieben/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(container.querySelector('.pe-section')).toBeNull();
     expect(container.querySelector('[aria-live]')).toBeNull();
   });

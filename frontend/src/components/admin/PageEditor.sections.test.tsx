@@ -51,6 +51,8 @@ const load = (content: unknown[]) => {
 
 // The metadata card has inputs called "Titel", too: the fields of the sections are those in the "Inhalt" card.
 const preview = () => within(screen.getByRole('heading', { name: 'Inhalt' }).closest('section')!);
+// The sections of the preview have selects of their own.
+const typeSelect = () => screen.getByRole('combobox', { name: 'Typ' });
 
 const save = () => fireEvent.click(screen.getByText('Entwurf speichern'));
 const savedContent = async (call = 0) => {
@@ -92,7 +94,7 @@ test('a new BLOG_POST page offers an editable title and saves one blog-post sect
   (api.pageCreate as jest.Mock).mockResolvedValue({ data: page([], 'BLOG_POST') });
   render(<PageEditor />);
 
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'BLOG_POST' } });
+  fireEvent.change(typeSelect(), { target: { value: 'BLOG_POST' } });
   setTextAndBlur(preview().getByRole('textbox', { name: 'Titel' }), 'Mein Beitrag');
   save();
 
@@ -108,7 +110,7 @@ test('a new BLOG_POST page offers an editable title and saves one blog-post sect
 test('switching the type to Blog-Beitrag and back leaves no empty post section behind', async () => {
   load([HERO]);
   await screen.findByText('Hallo');
-  const type = screen.getByRole('combobox');
+  const type = typeSelect();
 
   fireEvent.change(type, { target: { value: 'BLOG_POST' } });
   expect(preview().getByRole('textbox', { name: 'Beitragstext' })).toBeInTheDocument();
@@ -122,7 +124,7 @@ test('switching the type to Blog-Beitrag and back leaves no empty post section b
 test('an edit to another section while the type is Blog-Beitrag adds no post section', async () => {
   load([HERO]);
   await screen.findByText('Hallo');
-  const type = screen.getByRole('combobox');
+  const type = typeSelect();
 
   fireEvent.change(type, { target: { value: 'BLOG_POST' } });
   setTextAndBlur(preview().getByText('Hallo'), 'Neu');
@@ -227,7 +229,7 @@ describe('moving a section', () => {
   test('that leaves the post alone adds none, as the type can still change back', async () => {
     load([HERO, ABOUT]);
     await screen.findByText('Hallo');
-    const type = screen.getByRole('combobox');
+    const type = typeSelect();
 
     fireEvent.change(type, { target: { value: 'BLOG_POST' } });
     await moveDown(1);
@@ -236,6 +238,18 @@ describe('moving a section', () => {
 
     expect(await savedContent()).toEqual([ABOUT, HERO]);
   });
+});
+
+test('a chosen variant is drawn at once and sent only by the next save, with the content as it was', async () => {
+  load([HERO, ABOUT]);
+  await screen.findByText('Hallo');
+
+  fireEvent.change(preview().getByRole('combobox', { name: 'Variante für Section 1' }), { target: { value: 'split' } });
+
+  expect(document.querySelector('.hero-split')).not.toBeNull();
+  expect(api.pageSaveDraft).not.toHaveBeenCalled();
+  save();
+  expect(await savedContent()).toEqual([{ ...HERO, variant: 'split' }, ABOUT]);
 });
 
 test('keeping the server version after a conflict draws its sections and drops the local edit', async () => {
