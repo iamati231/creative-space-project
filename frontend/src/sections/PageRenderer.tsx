@@ -309,8 +309,8 @@ export function PageRenderer({
             Duplizieren
           </button>
         )}
-        {/* Not for the blog post: a BLOG_POST page would put it back empty, and no other way adds one. */}
-        {onRemoveSection && section.type !== 'blog-post' && (
+        {/* Not for the blog post of a BLOG_POST page, which would put it back empty. On another page nothing else removes one. */}
+        {onRemoveSection && (section.type !== 'blog-post' || page.type !== 'BLOG_POST') && (
           <button type="button" aria-label={`Section ${index + 1} entfernen`} onClick={() => removeByButton(section.id, index)}>
             Entfernen
           </button>

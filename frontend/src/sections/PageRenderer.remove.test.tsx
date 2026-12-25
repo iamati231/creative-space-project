@@ -16,13 +16,17 @@ const section = (id: string, type: string, visible = true) => ({ id, type, varia
 const SECTIONS = [section('s1', 'hero'), section('s2', 'about', false), section('s3', 'services'), section('s4', 'faq')];
 
 /** The editor's part: it holds the sections and applies the removal. */
-function Editor({ sections, onRemoveSection = () => {} }: { sections: any[]; onRemoveSection?: (sectionId: string) => void }) {
+function Editor({ sections, type = 'STANDARD', onRemoveSection = () => {} }: {
+  sections: any[];
+  type?: 'STANDARD' | 'BLOG_POST' | 'BLOG_INDEX';
+  onRemoveSection?: (sectionId: string) => void;
+}) {
   const [list, setList] = useState(sections);
   return (
     <PageRenderer
       mode="preview"
       editable
-      page={{ slug: 'home', title: 'Start', type: 'STANDARD', sections: list }}
+      page={{ slug: 'home', title: 'Start', type, sections: list }}
       onSectionsChange={() => {}}
       onReorder={() => {}}
       onRemoveSection={(id) => {
@@ -113,10 +117,20 @@ describe('PageRenderer, removing a section', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  // On a BLOG_POST page a removed post would be put back empty, and no other way adds one.
-  it('offers no removal for the blog post', () => {
-    render(<Editor sections={[section('s1', 'blog-post'), section('s2', 'contact')]} />);
+  const removable = () => screen.getAllByRole('button', { name: /entfernen$/ }).map((button) => button.getAttribute('aria-label'));
+  const POST_AND_CONTACT = [section('s1', 'blog-post'), section('s2', 'contact')];
 
-    expect(screen.getAllByRole('button', { name: /entfernen$/ }).map((button) => button.getAttribute('aria-label'))).toEqual(['Section 2 entfernen']);
+  // On a BLOG_POST page a removed post would be put back empty, and no other way adds one.
+  it('offers no removal for the blog post of a BLOG_POST page', () => {
+    render(<Editor type="BLOG_POST" sections={POST_AND_CONTACT} />);
+
+    expect(removable()).toEqual(['Section 2 entfernen']);
+  });
+
+  // On another page nothing puts it back, and nothing else removes it.
+  it.each(['STANDARD', 'BLOG_INDEX'] as const)('offers the removal of a blog post on a %s page', (type) => {
+    render(<Editor type={type} sections={POST_AND_CONTACT} />);
+
+    expect(removable()).toEqual(['Section 1 entfernen', 'Section 2 entfernen']);
   });
 });
