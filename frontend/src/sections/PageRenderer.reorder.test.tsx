@@ -141,7 +141,7 @@ describe('PageRenderer, moving sections', () => {
     ['an editable preview with nowhere to send the edits', { mode: 'preview', editable: true, onReorder: () => {} }],
     ['an editable preview with nowhere to send a move', { mode: 'preview', editable: true, onSectionsChange: () => {} }],
   ] as const)('gives %s no controls and no wrapper', (_, props) => {
-    const { container } = render(<PageRenderer {...props} page={PAGE} onVariantChange={() => {}} onRemoveSection={() => {}} />);
+    const { container } = render(<PageRenderer {...props} page={PAGE} onVariantChange={() => {}} onRemoveSection={() => {}} onDuplicateSection={() => {}} />);
 
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();

@@ -8,6 +8,7 @@ import { safeHref } from '../../utils/safeUrl';
 import { PageRenderer } from '../../sections/PageRenderer';
 import type { Section } from '../../sections/schema';
 import { setAtPath } from '../../sections/sectionPath';
+import { duplicateSection } from '../../sections/sectionOps';
 import './PageEditor.css';
 
 type PageState = 'DRAFT' | 'PUBLISHED' | 'PUBLISHED_WITH_DRAFT' | 'UNPUBLISHED';
@@ -242,6 +243,16 @@ function PageEditor() {
 
   // PageRenderer has asked the user before it calls this.
   const onRemoveSection = (sectionId: string) => setSections(prev => prev.filter(s => s.id !== sectionId));
+
+  const onDuplicateSection = (sectionId: string) =>
+    setSections(prev => {
+      const list = withPostFor(prev, sectionId);
+      const at = list.findIndex(s => s.id === sectionId);
+      // A throw in here would surface while the editor renders, and take the unsaved edits with it.
+      if (at < 0) return prev;
+      const copy = duplicateSection(list[at], list.map(s => s.anchor));
+      return [...list.slice(0, at + 1), copy, ...list.slice(at + 1)];
+    });
 
   const draft = () => {
     // PageEditor has no UI for translations yet: a save must send the existing revision's translationsSnapshot back unchanged,
@@ -484,6 +495,7 @@ function PageEditor() {
                 onReorder={onReorder}
                 onVariantChange={onVariantChange}
                 onRemoveSection={onRemoveSection}
+                onDuplicateSection={onDuplicateSection}
               />
             </section>
 

@@ -1,7 +1,11 @@
 import '@testing-library/jest-dom';
+import { randomUUID } from 'crypto';
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { uiResources } from './i18nUi';
+
+// jsdom has no window.crypto; browsers have randomUUID on https and localhost.
+Object.defineProperty(window, 'crypto', { value: { randomUUID } });
 
 // The components find the i18next instance as they do in the browser (initReactI18next). Here it speaks German, as the site does by default,
 // and holds the labels that ship with the app (i18nUi.ts) and nothing from the API: a test that wants English makes an instance of its own.

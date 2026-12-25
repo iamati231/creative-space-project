@@ -278,6 +278,27 @@ describe('the controls of a section', () => {
     // One question for each click: the editor does not ask again.
     expect(confirm).toHaveBeenCalledTimes(2);
   });
+
+  test('a copy stands behind its original with an id and an anchor of its own, also the second time, and is edited on its own', async () => {
+    load([HERO, ABOUT]);
+    await screen.findByText('Hallo');
+
+    press('Section 1 duplizieren');
+    press('Section 1 duplizieren');
+    // The first copy is the third section now: neither the original nor the other copy changes with it.
+    setTextAndBlur(preview().getAllByText('Hallo')[2], 'Nur die Kopie');
+    save();
+
+    const saved = await savedContent();
+    expect(saved.map((s: any) => s.anchor)).toEqual(['s1', 's1-3', 's1-2', 's2']);
+    expect(new Set(saved.map((s: any) => s.id)).size).toBe(4);
+    expect(saved).toEqual([
+      HERO,
+      { ...HERO, id: saved[1].id, anchor: 's1-3' },
+      { ...HERO, id: saved[2].id, anchor: 's1-2', content: { title: 'Nur die Kopie' } },
+      ABOUT,
+    ]);
+  });
 });
 
 test('keeping the server version after a conflict draws its sections and drops the local edit', async () => {

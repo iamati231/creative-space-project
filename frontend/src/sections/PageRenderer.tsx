@@ -31,6 +31,8 @@ export interface PageRendererProps {
   onVariantChange?: (sectionId: string, variant: string) => void;
   /** A section is to be removed, and the user has agreed. Without it there is no button for that. */
   onRemoveSection?: (sectionId: string) => void;
+  /** A copy of a section is wanted, right behind it. Without it there is no button for that. */
+  onDuplicateSection?: (sectionId: string) => void;
 }
 
 // dnd-kit's own instructions are English.
@@ -141,7 +143,9 @@ function blockSubmit(event: React.FormEvent) {
  * has no wrapper and does not count. A section whose feature flag is off renders nothing but keeps its place in the
  * alternation, which the site has always done and the pixel check depends on.
  */
-export function PageRenderer({ page, mode, loading = false, editable = false, onSectionsChange, onReorder, onVariantChange, onRemoveSection }: PageRendererProps) {
+export function PageRenderer({
+  page, mode, loading = false, editable = false, onSectionsChange, onReorder, onVariantChange, onRemoveSection, onDuplicateSection,
+}: PageRendererProps) {
   const { getFeatureEnabled } = useSettings();
   const editing = mode === 'preview' && editable && onSectionsChange !== undefined;
   const sortable = editing && onReorder !== undefined;
@@ -155,7 +159,7 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
   // What a button did. `count` keys the text: the same words again are a new node, and are read again.
   const [said, setSaid] = useState({ text: '', count: 0 });
   const say = (text: string) => setSaid(({ count }) => ({ text, count: count + 1 }));
-  // The preview's root: what takes the focus once a section is gone is looked up in it.
+  // The preview's root: what takes the focus after a removal or a copy is looked up in it.
   const root = useRef<HTMLDivElement>(null);
 
   const sections = page.sections.filter((section) => {
@@ -186,7 +190,7 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
   };
 
   /**
-   * Once a section is gone, the focus goes to the handle of the drawn section at `index` (of the last one, if there is none
+   * After a removal or a copy: the focus goes to the handle of the drawn section at `index` (of the last one, if there is none
    * there), which is brought into view; with no section left, to what says so. Never to the body.
    */
   const focusSection = (index: number) => {
@@ -208,6 +212,15 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
       onRemoveSection!(id);
     });
     focusSection(index);
+  };
+
+  // The copy stands right behind the original, so it is the next one drawn.
+  const duplicateByButton = (id: string, index: number) => {
+    flushSync(() => {
+      say(`Section an Position ${index + 2} von ${drawn.length + 1} dupliziert.`);
+      onDuplicateSection!(id);
+    });
+    focusSection(index + 1);
   };
 
   const rendered = drawn.map((section, index) => {
@@ -244,6 +257,12 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
               <option key={variant}>{variant}</option>
             ))}
           </select>
+        )}
+        {/* No second contact form, whose labels would point at the first one's fields (fixed ids), and no second blog post, never read. */}
+        {onDuplicateSection && section.type !== 'blog-post' && section.type !== 'contact' && (
+          <button type="button" aria-label={`Section ${index + 1} duplizieren`} onClick={() => duplicateByButton(section.id, index)}>
+            Duplizieren
+          </button>
         )}
         {/* Not for the blog post: a BLOG_POST page would put it back empty, and no other way adds one. */}
         {onRemoveSection && section.type !== 'blog-post' && (
