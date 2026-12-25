@@ -98,7 +98,6 @@
 :where(.admin-layout) .pe-item-controls { display: inline-flex; gap: .25rem; margin: .25rem; vertical-align: middle; }
 :where(.admin-layout) .pe-item-controls button,
 :where(.admin-layout) .pe-item-add { min-width: 24px; min-height: 24px; padding: 0 .5rem; border: 1px solid var(--border-subtle); border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family); cursor: pointer; }
-:where(.admin-layout) .pe-item-controls button:disabled { opacity: .5; cursor: default; }
 :where(.admin-layout) .pe-item-add { margin-top: .75rem; }
 
 /* The form texts that are not on screen at rest: label over text, as the column they sit in can be narrow. */
