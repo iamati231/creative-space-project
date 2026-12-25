@@ -35,6 +35,25 @@ test('the label of the variant select has the text style of the bar', () => {
   expect(declared('.pe-section-controls label')).toContain('background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family);');
 });
 
+// The places to add a section, and the library's buttons, are as large and as visibly focused as the other controls of the editor.
+test.each(['.pe-insert button', '.pe-library-head button', '.pe-tile > button'])('%s has the size of the section controls', (button) => {
+  expect(declared(button)).toMatch(/min-width: 24px; min-height: 24px/);
+});
+
+test.each(['.pe-insert button:focus-visible', '.pe-library-head button:focus-visible', '.pe-tile > button:focus-visible::after'])('%s draws a focus ring', (ring) => {
+  expect(declared(ring)).toMatch(/outline: 2px solid var\(--text-main\)/);
+});
+
+// The site colours a paragraph for its own theme (styles/base.css `p`): light in dark mode, unreadable on the light dialog.
+test.each(['.pe-library-head h2', '.pe-library-group > h3', '.pe-library-note'])("%s is in the admin's colour", (text) => {
+  expect(declared(text)).toContain('color: var(--text-main);');
+});
+
+// styles/base.css zeroes every margin, the `margin: auto` that centres a modal dialog too.
+test('the library is centred', () => {
+  expect(declared('.pe-library')).toContain('margin: auto;');
+});
+
 // A tile of the library is a picture: what a section animates on the site stands still in it (WCAG 2.2.2).
 test.each(['*', '*::before', '*::after'])('nothing in a tile of the library is animated (%s)', (part) => {
   expect(declared(`.pe-thumbnail ${part}`)).toContain('animation: none !important; transition: none !important;');

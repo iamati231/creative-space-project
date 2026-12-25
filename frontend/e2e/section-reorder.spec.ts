@@ -224,7 +224,8 @@ test.describe('Admin: reordering the sections of a page (#47)', () => {
 
   test('keyboard: Space right after the Tab to a handle picks the section up where it is', async ({ page, request }) => {
     await openEditor(page, request, LONG);
-    await page.getByRole('spinbutton', { name: 'Nav-Reihenfolge' }).focus();
+    // The control before the first handle, focused without scrolling to it.
+    await page.getByRole('button', { name: 'Section hinzufügen am Anfang' }).evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
     // Off screen, so that the Tab to it scrolls.
     await expect(handle(page, 1)).not.toBeInViewport();
     await page.keyboard.press('Tab');

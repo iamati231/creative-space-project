@@ -6,9 +6,10 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import { safeHref } from '../../utils/safeUrl';
 import { PageRenderer } from '../../sections/PageRenderer';
-import type { Section } from '../../sections/schema';
+import type { Section, SectionType } from '../../sections/schema';
 import { setAtPath } from '../../sections/sectionPath';
-import { duplicateSection } from '../../sections/sectionOps';
+import { duplicateSection, newId, uniqueAnchor } from '../../sections/sectionOps';
+import { definitionOf } from '../../sections/registry';
 import './PageEditor.css';
 
 type PageState = 'DRAFT' | 'PUBLISHED' | 'PUBLISHED_WITH_DRAFT' | 'UNPUBLISHED';
@@ -243,6 +244,27 @@ function PageEditor() {
 
   // PageRenderer has asked the user before it calls this.
   const onRemoveSection = (sectionId: string) => setSections(prev => prev.filter(s => s.id !== sectionId));
+
+  const onAddSection = (afterSectionId: string | null, type: SectionType, variant: string) => {
+    // Built here, not in the updater, and with an anchor that no section has, the post the preview shows included.
+    const added = {
+      id: newId(),
+      type,
+      variant,
+      visible: true,
+      anchor: uniqueAnchor(type, content.map(s => s.anchor)),
+      content: definitionOf(type)!.defaultContent(variant as any),
+    } as Section;
+    setSections(prev => {
+      const list = afterSectionId === null ? prev : withPostFor(prev, afterSectionId);
+      const previous = list.findIndex(s => s.id === afterSectionId);
+      if (afterSectionId !== null && previous < 0) return prev;
+      // At the start (`null`): before the first section that is not a header, so that a stored header stays first.
+      const first = list.findIndex(s => s.type !== 'header');
+      const at = afterSectionId !== null ? previous + 1 : first < 0 ? list.length : first;
+      return [...list.slice(0, at), added, ...list.slice(at)];
+    });
+  };
 
   const onDuplicateSection = (sectionId: string) =>
     setSections(prev => {
@@ -496,6 +518,7 @@ function PageEditor() {
                 onVariantChange={onVariantChange}
                 onRemoveSection={onRemoveSection}
                 onDuplicateSection={onDuplicateSection}
+                onAddSection={onAddSection}
               />
             </section>
 
