@@ -7,6 +7,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import PageEditor from './PageEditor';
 import api from '../../services/api';
 import { pressToDrag, setTextAndBlur, stackSectionRects } from '../../sections/editingTestUtils';
+import { definitionOf } from '../../sections/registry';
 
 let mockId = '7';
 jest.mock('../../services/api');
@@ -298,6 +299,111 @@ describe('the controls of a section', () => {
       { ...HERO, id: saved[2].id, anchor: 's1-2', content: { title: 'Nur die Kopie' } },
       ABOUT,
     ]);
+  });
+});
+
+describe('adding a section from the library', () => {
+  const originalScrollIntoView = Element.prototype.scrollIntoView;
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = jest.fn(); // jsdom has none
+  });
+  afterEach(() => {
+    Element.prototype.scrollIntoView = originalScrollIntoView;
+  });
+
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  const addAt = (place: string, tile: string) => {
+    fireEvent.click(preview().getByRole('button', { name: `Section hinzufügen ${place}` }));
+    fireEvent.click(preview().getByRole('button', { name: tile }));
+  };
+  const added = (type: string, variant: any, anchor = type) =>
+    ({ id: expect.stringMatching(UUID), type, variant, visible: true, anchor, content: definitionOf(type)!.defaultContent(variant) });
+
+  test('inserts it with its default content, an id and an anchor of its own, at the chosen place, and saves nothing', async () => {
+    load([HERO, ABOUT]);
+    await screen.findByText('Hallo');
+
+    addAt('nach Section 1', 'Kundenstimmen – grid');
+
+    expect(api.pageSaveDraft).not.toHaveBeenCalled();
+    save();
+    expect(await savedContent()).toEqual([HERO, added('testimonials', 'grid'), ABOUT]);
+  });
+
+  test('gives each addition an id, an anchor and texts of its own', async () => {
+    load([HERO]);
+    await screen.findByText('Hallo');
+
+    addAt('nach Section 1', 'Kundenstimmen – grid');
+    addAt('nach Section 1', 'Kundenstimmen – grid');
+    // The second one stands before the first.
+    setTextAndBlur(preview().getAllByRole('textbox', { name: 'Autor' })[0], 'Nur diese');
+    save();
+
+    const [, second, first] = await savedContent();
+    expect([second.anchor, first.anchor]).toEqual(['testimonials-2', 'testimonials']);
+    expect(second.id).not.toBe(first.id);
+    expect(second.content.items[0].author).toBe('Nur diese');
+    expect(first.content.items[0].author).toBe('Name');
+  });
+
+  test('takes an anchor that no section has, a hidden one neither', async () => {
+    const hidden = { ...section('testimonials', 'testimonials', 'grid', {}), visible: false };
+    load([HERO, hidden]);
+    await screen.findByText('Hallo');
+
+    addAt('am Anfang', 'Kundenstimmen – grid');
+    save();
+
+    expect(await savedContent()).toEqual([added('testimonials', 'grid', 'testimonials-2'), HERO, hidden]);
+  });
+
+  test('with no section, the one place adds the first', async () => {
+    load([]);
+    await screen.findByText('Keine sichtbaren Sections.');
+    expect(preview().getAllByRole('button', { name: /^Section hinzufügen/ })).toHaveLength(1);
+
+    addAt('am Anfang', 'Text – default');
+    save();
+
+    expect(await savedContent()).toEqual([added('rich-text', 'default')]);
+  });
+
+  test.each([
+    ['am Anfang', ['h', 'new', 's1', 'f']],
+    ['nach Section 1', ['h', 's1', 'new', 'f']],
+  ])('%s keeps a stored header first and a stored footer last', async (place, order) => {
+    load([section('h', 'header', 'classic', {}), HERO, section('f', 'footer', 'large-cta', {})]);
+    await screen.findByText('Hallo');
+
+    addAt(place, 'Text – default');
+    save();
+
+    expect((await savedContent()).map((s: any) => (s.type === 'rich-text' ? 'new' : s.id))).toEqual(order);
+  });
+
+  test('on a BLOG_POST page without a stored post, goes behind the post the preview shows', async () => {
+    (api.pageGet as jest.Mock).mockResolvedValue({ data: page([HERO], 'BLOG_POST') });
+    render(<PageEditor />);
+    await screen.findByText('Hallo');
+
+    addAt('nach Section 2', 'Text – default');
+    save();
+
+    expect((await savedContent()).map((s: any) => s.type)).toEqual(['hero', 'blog-post', 'rich-text']);
+  });
+
+  test('beside another section while the type is Blog-Beitrag, adds no post section', async () => {
+    load([HERO]);
+    await screen.findByText('Hallo');
+    const type = typeSelect();
+
+    fireEvent.change(type, { target: { value: 'BLOG_POST' } });
+    addAt('nach Section 1', 'Text – default');
+    fireEvent.change(type, { target: { value: 'STANDARD' } });
+    save();
+
+    expect((await savedContent()).map((s: any) => s.type)).toEqual(['hero', 'rich-text']);
   });
 });
 

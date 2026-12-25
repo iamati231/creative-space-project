@@ -17,8 +17,8 @@ const About: React.FC<SectionProps<'about'>> = ({ content, variant, anchor = 'ab
   const btnLang = langOf('content.about.button.label');
   const badgeLang = langOf('content.about.badge');
 
-  const paragraphList = useEditableList('paragraphs', paragraphs, () => '');
-  const statList = useEditableList('stats', stats, () => ({ value: '', label: '' }));
+  const paragraphList = useEditableList('paragraphs', paragraphs, () => '', 'Absatz');
+  const statList = useEditableList('stats', stats, () => ({ value: '', label: '' }), 'Kennzahl');
 
   const headings = (
     <>

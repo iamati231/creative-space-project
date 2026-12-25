@@ -98,6 +98,9 @@
 :where(.admin-layout) .pe-item-controls { display: inline-flex; gap: .25rem; margin: .25rem; vertical-align: middle; }
 :where(.admin-layout) .pe-item-controls button,
 :where(.admin-layout) .pe-item-add,
+:where(.admin-layout) .pe-insert button,
+:where(.admin-layout) .pe-library-head button,
+:where(.admin-layout) .pe-tile > button,
 :where(.admin-layout) .pe-section-controls button,
 :where(.admin-layout) .pe-section-controls select { min-width: 24px; min-height: 24px; padding: 0 .5rem; border: 1px solid var(--border-subtle); border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family); cursor: pointer; }
 :where(.admin-layout) .pe-item-add { margin-top: .75rem; }
@@ -116,10 +119,15 @@ html:has(.pe-page) { scroll-behavior: auto; }
 :where(.admin-layout) .pe-section-controls .pe-drag-handle { cursor: grab; touch-action: none; }
 /* An end button keeps the focus after its move, so its arrow alone is dimmed: `opacity` would fade the focus ring as well. */
 :where(.admin-layout) .pe-section-controls button[aria-disabled='true'] { color: color-mix(in srgb, var(--text-main) 50%, transparent); cursor: default; }
-/* Two colours: the ring is seen on a light section and on a dark one. With `.pe-section-controls button` it outranks the site's `[tabindex]:focus-visible`, which comes later in the bundle. */
+/* Two colours: the ring is seen on a light section and on a dark one. With `.pe-section-controls button` it outranks the site's `[tabindex]:focus-visible`, which comes later in the bundle.
+   Inside a section, what takes the focus after "Entfernen" in a list (an item's controls, or a heading): also after one by mouse, so
+   the ring is not left to :focus-visible. */
 :where(.admin-layout) .pe-section-controls button:focus-visible,
 :where(.admin-layout) .pe-section-controls select:focus-visible,
-:where(.admin-layout) p.pe-empty:focus { outline: 2px solid var(--text-main); outline-offset: 0; box-shadow: 0 0 0 4px var(--admin-card-bg, #fff); }
+:where(.admin-layout) .pe-insert button:focus-visible,
+:where(.admin-layout) .pe-library-head button:focus-visible,
+:where(.admin-layout) p.pe-empty:focus,
+:where(.admin-layout) .pe-section [tabindex='-1']:focus { outline: 2px solid var(--text-main); outline-offset: 0; box-shadow: 0 0 0 4px var(--admin-card-bg, #fff); }
 /* What is shown once no section is drawn, in the admin's colours like the controls. The focus goes there after the last removal,
    also after one by mouse, so its ring is not left to :focus-visible. */
 :where(.admin-layout) .pe-empty { margin: 0; padding: 1rem; border: 1px dashed var(--border-subtle); border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); }
@@ -131,21 +139,48 @@ html:has(.pe-page) { scroll-behavior: auto; }
 :where(.admin-layout) .pe-form-texts dt { font-weight: 600; }
 :where(.admin-layout) .pe-form-texts dd { margin-bottom: .5rem; }
 
-/* A card clips what does not fit in it: on a small one the overlay scrolls, and its content stays at the bottom while it fits. */
-:where(.admin-layout) .portfolio-card .portfolio-card__overlay { justify-content: flex-start; overflow-y: auto; padding: .75rem; background: linear-gradient(to top, rgba(0, 0, 0, .85), rgba(0, 0, 0, .5)); }
-:where(.admin-layout) .portfolio-card .portfolio-card__overlay > :first-child { margin-top: auto; }
-/* The site colours the overlay's paragraphs for a light page (styles/base.css `p`): a field pointed at, edited or waiting for text is white. */
-:where(.admin-layout) .portfolio-card__overlay p [data-editable]:hover,
-:where(.admin-layout) .portfolio-card__overlay p [data-editable]:focus,
-:where(.admin-layout) .portfolio-card__overlay p [data-editable]:empty { color: #fff; }
+/* The rules for site components apply in a section of the preview only: a tile of the section library is drawn as on the site. */
+
+/* A card clips what does not fit in it: on a small one the overlay scrolls, and its content stays at the bottom while it fits.
+   `inset: 0` gives it the card's height to scroll in: on the site it is as tall as its text (App.css). */
+:where(.admin-layout) .pe-section .portfolio-card .portfolio-card__overlay { inset: 0; justify-content: flex-start; overflow-y: auto; padding: .75rem; background: linear-gradient(to top, rgba(0, 0, 0, .85), rgba(0, 0, 0, .65)); }
+:where(.admin-layout) .pe-section .portfolio-card .portfolio-card__overlay > :first-child { margin-top: auto; }
+/* White at rest, too: the site colours the overlay's paragraphs for a light page (styles/base.css `p`). The scrim's top above
+   keeps 4.5:1 for them on a white picture, the subtitle's .85 included. */
+:where(.admin-layout) .pe-section .portfolio-card__overlay p { color: #fff; }
 
 /* The answers of the split FAQ, all listed while editing: apart from each other. */
-:where(.admin-layout) .faq-split__answer p + p { margin-top: .75rem; padding-top: .75rem; border-top: 1px dashed currentColor; }
+:where(.admin-layout) .pe-section .faq-split__answer p + p { margin-top: .75rem; padding-top: .75rem; border-top: 1px dashed currentColor; }
 /* Numbered like their questions: apart from the order, nothing ties an answer to its question. */
-:where(.admin-layout) .faq-split__questions,
-:where(.admin-layout) .faq-split__answer { counter-reset: pe-faq; }
-:where(.admin-layout) .faq-split__q-btn::before,
-:where(.admin-layout) .faq-split__answer p::before { counter-increment: pe-faq; content: counter(pe-faq) ". "; }
-/* Until PR 116, the site draws a hovered or open question white on `--color-primary`, defined nowhere: the edited text would vanish. These are PR 116's values; drop the rule once it is in. */
-:where(.admin-layout) .page-preview .faq-split__q-btn:hover,
-:where(.admin-layout) .page-preview .faq-split__q-btn.is-active { background: var(--cta-background); color: var(--cta-text); border-color: var(--primary-color); }
+:where(.admin-layout) .pe-section .faq-split__questions,
+:where(.admin-layout) .pe-section .faq-split__answer { counter-reset: pe-faq; }
+:where(.admin-layout) .pe-section .faq-split__q-btn::before,
+:where(.admin-layout) .pe-section .faq-split__answer p::before { counter-increment: pe-faq; content: counter(pe-faq) ". "; }
+
+/* Where a section can be added: a row of its own, never over content. */
+:where(.admin-layout) .pe-insert { display: flex; justify-content: center; padding: .375rem; }
+
+/* The section library: a modal dialog in the admin's colours. A dark theme of the site would give it light letters. Each rule stops at the
+   dialog's own elements: the sections in its tiles look as on the site. `margin: auto` centres it, which the reset of styles/base.css undoes. */
+:where(.admin-layout) .pe-library { margin: auto; width: min(64rem, 92vw); max-height: 85vh; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--admin-card-bg, #fff); color: var(--text-main); color-scheme: light; }
+/* The heading and "Schließen" stay, above the list, which alone scrolls. Only while open: `display` would show a closed dialog. */
+:where(.admin-layout) .pe-library[open] { display: flex; flex-direction: column; }
+:where(.admin-layout) .pe-library-list { min-height: 0; overflow-y: auto; padding: 0 1.25rem 1.25rem; }
+:where(.admin-layout) .pe-library::backdrop { background: rgba(0, 0, 0, .45); }
+:where(.admin-layout) .pe-library-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.25rem 1.25rem .5rem; }
+:where(.admin-layout) .pe-library-head h2 { margin: 0; color: var(--text-main); font-size: 1.1rem; }
+:where(.admin-layout) .pe-library-group > h3 { margin: 1.25rem 0 .5rem; color: var(--text-main); font-size: .95rem; }
+/* The site colours a paragraph for its own theme (styles/base.css `p`). */
+:where(.admin-layout) .pe-library-note { margin: 1.25rem 0 0; color: var(--text-main); }
+:where(.admin-layout) .pe-library-group > .pe-library-note { margin: 0 0 .75rem; }
+:where(.admin-layout) .pe-library-tiles { display: flex; flex-wrap: wrap; gap: 1rem; }
+/* The button covers its tile, so that a click anywhere in it chooses; its ring goes round the tile. */
+/* The scroll margin keeps the focus ring of a tile that is brought into view inside the list. */
+:where(.admin-layout) .pe-tile { position: relative; display: flex; flex-direction: column; gap: .5rem; padding: .5rem; border: 1px solid var(--border-subtle); border-radius: 6px; scroll-margin: .25rem; }
+:where(.admin-layout) .pe-tile > button::after { content: ''; position: absolute; inset: 0; }
+:where(.admin-layout) .pe-tile > button:focus-visible::after { outline: 2px solid var(--text-main); outline-offset: 2px; }
+
+/* A tile of the section library is a picture of a section: nothing in it moves (SectionThumbnail.tsx). */
+:where(.admin-layout) .pe-thumbnail *,
+:where(.admin-layout) .pe-thumbnail *::before,
+:where(.admin-layout) .pe-thumbnail *::after { animation: none !important; transition: none !important; }

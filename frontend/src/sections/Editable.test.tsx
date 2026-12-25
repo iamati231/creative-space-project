@@ -117,6 +117,16 @@ describe('Editable', () => {
     expect(blurMulti).not.toHaveBeenCalled();
   });
 
+  // Japanese, Chinese and Korean input methods: the Enter takes the suggested characters into the field.
+  it('leaves an Enter that ends an input method composition to the browser', () => {
+    renderEditing(<Editable path="title">Hallo</Editable>);
+    const field = screen.getByRole('textbox');
+    const blur = jest.spyOn(field, 'blur');
+
+    expect(fireEvent.keyDown(field, { key: 'Enter', isComposing: true })).toBe(true);
+    expect(blur).not.toHaveBeenCalled();
+  });
+
   it('gives every field pre-wrap, and only a multiline one the text as it is stored (no text-transform)', () => {
     renderEditing(
       <>

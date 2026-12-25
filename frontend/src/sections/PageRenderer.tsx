@@ -9,6 +9,9 @@ import { isDrawn } from './drawn';
 import { SectionRenderer, SectionRendererProps } from './SectionRenderer';
 import SectionBoundary from './SectionBoundary';
 import { EditModeContext } from './EditModeContext';
+import SectionLibraryPanel from '../components/admin/SectionLibraryPanel';
+import { ignoreHeldEnter } from '../utils/ignoreHeldEnter';
+import type { SectionType } from './schema';
 import type { PageModel } from './types';
 
 export interface PageRendererProps {
@@ -33,6 +36,11 @@ export interface PageRendererProps {
   onRemoveSection?: (sectionId: string) => void;
   /** A copy of a section is wanted, right behind it. Without it there is no button for that. */
   onDuplicateSection?: (sectionId: string) => void;
+  /**
+   * A section chosen in the library is wanted after the section `afterSectionId`, or first (`null`). Without it, or without the sort
+   * controls, there is no place to add one.
+   */
+  onAddSection?: (afterSectionId: string | null, type: SectionType, variant: string) => void;
 }
 
 // dnd-kit's own instructions are English.
@@ -149,6 +157,7 @@ function blockSubmit(event: React.FormEvent) {
  */
 export function PageRenderer({
   page, mode, loading = false, editable = false, onSectionsChange, onReorder, onVariantChange, onRemoveSection, onDuplicateSection,
+  onAddSection,
 }: PageRendererProps) {
   const { getFeatureEnabled } = useSettings();
   const editing = mode === 'preview' && editable && onSectionsChange !== undefined;
@@ -163,8 +172,10 @@ export function PageRenderer({
   // What a button did. `count` keys the text: the same words again are a new node, and are read again.
   const [said, setSaid] = useState({ text: '', count: 0 });
   const say = (text: string) => setSaid(({ count }) => ({ text, count: count + 1 }));
-  // The preview's root: what takes the focus after a removal or a copy is looked up in it.
+  // The preview's root: what takes the focus after a removal, a copy or an addition is looked up in it.
   const root = useRef<HTMLDivElement>(null);
+  // While the library is open: the section to add after (`null`: first), and the button to give the focus back to.
+  const [adding, setAdding] = useState<{ after: string | null; opener: HTMLElement } | null>(null);
 
   const sections = page.sections.filter((section) => {
     if (!section.visible) return false;
@@ -194,7 +205,7 @@ export function PageRenderer({
   };
 
   /**
-   * After a removal or a copy: the focus goes to the handle of the drawn section at `index` (of the last one, if there is none
+   * After a removal, a copy or an addition: the focus goes to the handle of the drawn section at `index` (of the last one, if there is none
    * there), which is brought into view; with no section left, to what says so. Never to the body.
    */
   const focusSection = (index: number) => {
@@ -226,6 +237,33 @@ export function PageRenderer({
     });
     focusSection(index + 1);
   };
+
+  const addFromLibrary = (type: SectionType, variant: string) => {
+    const { after } = adding!;
+    const index = after === null ? 0 : drawn.findIndex((section) => section.id === after) + 1;
+    // Closed and drawn at once, so that the focus can go to the new section.
+    flushSync(() => {
+      setAdding(null);
+      onAddSection!(after, type, variant);
+    });
+    focusSection(index);
+    // Later: under the dialog the live region was inert, and what changes in the same step as that ends is not read.
+    setTimeout(() => say(`Section an Position ${index + 1} von ${drawn.length + 1} eingefügt.`), 100);
+  };
+
+  const closeLibrary = () => {
+    flushSync(() => setAdding(null));
+    adding!.opener.focus();
+  };
+
+  // A row of its own, never over content.
+  const insertRow = (after: string | null, where: string) => (
+    <div className="pe-insert">
+      <button type="button" aria-label={`Section hinzufügen ${where}`} onKeyDown={ignoreHeldEnter} onClick={({ currentTarget }) => setAdding({ after, opener: currentTarget })}>
+        Section hinzufügen
+      </button>
+    </div>
+  );
 
   const rendered = drawn.map((section, index) => {
     const props = {
@@ -271,8 +309,8 @@ export function PageRenderer({
             Duplizieren
           </button>
         )}
-        {/* Not for the blog post: a BLOG_POST page would put it back empty, and no other way adds one. */}
-        {onRemoveSection && section.type !== 'blog-post' && (
+        {/* Not for the blog post of a BLOG_POST page, which would put it back empty. On another page nothing else removes one. */}
+        {onRemoveSection && (section.type !== 'blog-post' || page.type !== 'BLOG_POST') && (
           <button type="button" aria-label={`Section ${index + 1} entfernen`} onClick={() => removeByButton(section.id, index)}>
             Entfernen
           </button>
@@ -283,6 +321,8 @@ export function PageRenderer({
     return (
       <SortableSection key={section.id} id={section.id} place={index + 1} above={drawn[index - 1]?.id} below={drawn[index + 1]?.id} onReorder={moveByButton} actions={actions}>
         {block}
+        {/* In the wrapper of the section, so that it moves with it. */}
+        {onAddSection && insertRow(section.id, `nach Section ${index + 1}`)}
       </SortableSection>
     );
   });
@@ -307,32 +347,39 @@ export function PageRenderer({
   };
 
   return mode === 'preview' ? (
-    <div ref={root} className="page-preview" onClickCapture={editing ? blockLink : undefined} onSubmitCapture={editing ? blockSubmit : undefined}>
-      {sortable ? (
-        <>
-          <DndContext
-            sensors={sensors}
-            collisionDetection={sectionCollision}
-            onDragEnd={onDragEnd}
-            accessibility={{ announcements, screenReaderInstructions: SORT_INSTRUCTIONS }}
-          >
-            <SortableContext items={drawn.map((section) => section.id)} strategy={verticalListSortingStrategy}>
-              {rendered}
-            </SortableContext>
-          </DndContext>
-          {drawn.length === 0 && (
-            <p className="pe-empty" tabIndex={-1}>
-              Keine sichtbaren Sections.
-            </p>
-          )}
-          <div className="pe-announcer" role="status" aria-live="polite" aria-atomic="true">
-            <span key={said.count}>{said.text}</span>
-          </div>
-        </>
-      ) : (
-        rendered
+    <>
+      <div ref={root} className="page-preview" onClickCapture={editing ? blockLink : undefined} onSubmitCapture={editing ? blockSubmit : undefined}>
+        {sortable ? (
+          <>
+            {onAddSection && insertRow(null, 'am Anfang')}
+            <DndContext
+              sensors={sensors}
+              collisionDetection={sectionCollision}
+              onDragEnd={onDragEnd}
+              accessibility={{ announcements, screenReaderInstructions: SORT_INSTRUCTIONS }}
+            >
+              <SortableContext items={drawn.map((section) => section.id)} strategy={verticalListSortingStrategy}>
+                {rendered}
+              </SortableContext>
+            </DndContext>
+            {drawn.length === 0 && (
+              <p className="pe-empty" tabIndex={-1}>
+                Keine sichtbaren Sections.
+              </p>
+            )}
+            <div className="pe-announcer" role="status" aria-live="polite" aria-atomic="true">
+              <span key={said.count}>{said.text}</span>
+            </div>
+          </>
+        ) : (
+          rendered
+        )}
+      </div>
+      {/* After the sections: its tiles repeat element ids of real ones. Outside the preview, whose site styles are not for a dialog. */}
+      {adding && (
+        <SectionLibraryPanel hasContact={page.sections.some((section) => section.type === 'contact')} onChoose={addFromLibrary} onClose={closeLibrary} />
       )}
-    </div>
+    </>
   ) : (
     <>{rendered}</>
   );

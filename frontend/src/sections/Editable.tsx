@@ -34,7 +34,8 @@ export function Editable({ path, children, multiline, placeholder = 'Text' }: Ed
       // The sections have key handlers of their own around their texts (accordion, slider).
       onKeyDown={(event) => {
         event.stopPropagation();
-        if (event.key === 'Enter' && !multiline) {
+        // An Enter that ends an input method's composition takes the suggested characters into the field: it is the browser's.
+        if (event.key === 'Enter' && !multiline && !event.nativeEvent.isComposing) {
           event.preventDefault();
           event.currentTarget.blur();
         }
