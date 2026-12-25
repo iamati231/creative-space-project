@@ -27,6 +27,12 @@ export interface PageRendererProps {
   onSectionsChange?: (sectionId: string, path: string, value: unknown) => void;
   /** A section was moved, by its handle or its buttons, to the place of another. Without it an editable preview has no section controls. */
   onReorder?: (activeId: string, overId: string) => void;
+  /** Another variant was chosen in the controls of a section. Without it they offer no choice. */
+  onVariantChange?: (sectionId: string, variant: string) => void;
+  /** A section is to be removed, and the user has agreed. Without it there is no button for that. */
+  onRemoveSection?: (sectionId: string) => void;
+  /** A copy of a section is wanted, right behind it. Without it there is no button for that. */
+  onDuplicateSection?: (sectionId: string) => void;
 }
 
 // dnd-kit's own instructions are English.
@@ -59,13 +65,22 @@ const sectionCollision: CollisionDetection = (args) => {
   );
 };
 
+/** Brings a section into view, given its controls bar. */
+function showSection(bar: Element) {
+  // The section, as far as it fits, then its controls: of a section taller than the screen the first alone can leave them off it.
+  bar.parentElement!.scrollIntoView({ block: 'nearest' });
+  bar.scrollIntoView({ block: 'nearest' });
+}
+
 /** A section of the sortable preview. `place` counts the drawn sections from 1 and names the controls; `above` and `below` are its drawn neighbours. */
-function SortableSection({ id, place, above, below, onReorder, children }: {
+function SortableSection({ id, place, above, below, onReorder, actions, children }: {
   id: string;
   place: number;
   above?: string;
   below?: string;
   onReorder: (activeId: string, overId: string) => void;
+  /** The other controls of the section, after the move buttons. */
+  actions: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
@@ -79,10 +94,7 @@ function SortableSection({ id, place, above, below, onReorder, children }: {
         if (to === undefined) return;
         // The move is drawn at once, so that the view can follow the section to where it has gone.
         flushSync(() => onReorder(id, to));
-        const bar = currentTarget.parentElement!;
-        // The section, as far as it fits, then its controls: of a section taller than the screen the first alone can leave them off it.
-        bar.parentElement!.scrollIntoView({ block: 'nearest' });
-        bar.scrollIntoView({ block: 'nearest' });
+        showSection(currentTarget.parentElement!);
       }}
     >
       {arrow}
@@ -103,11 +115,16 @@ function SortableSection({ id, place, above, below, onReorder, children }: {
           ref={setActivatorNodeRef}
           {...attributes}
           {...listeners}
+          // A button that moves the focus here while Enter is held sends its repeats here: they pick nothing up.
+          onKeyDown={(event) => {
+            if (!event.repeat) listeners?.onKeyDown(event);
+          }}
         >
           <i className="fas fa-grip-vertical" aria-hidden="true" />
         </button>
         {move('oben', '↑', above)}
         {move('unten', '↓', below)}
+        {actions}
       </div>
       {children}
     </div>
@@ -130,7 +147,9 @@ function blockSubmit(event: React.FormEvent) {
  * has no wrapper and does not count. A section whose feature flag is off renders nothing but keeps its place in the
  * alternation, which the site has always done and the pixel check depends on.
  */
-export function PageRenderer({ page, mode, loading = false, editable = false, onSectionsChange, onReorder }: PageRendererProps) {
+export function PageRenderer({
+  page, mode, loading = false, editable = false, onSectionsChange, onReorder, onVariantChange, onRemoveSection, onDuplicateSection,
+}: PageRendererProps) {
   const { getFeatureEnabled } = useSettings();
   const editing = mode === 'preview' && editable && onSectionsChange !== undefined;
   const sortable = editing && onReorder !== undefined;
@@ -141,8 +160,11 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
   );
   // The section a drag was over when it last read out a place. Its first `over` is the picked-up one, whose words must not replace the pickup's.
   const readOver = useRef<UniqueIdentifier>(null);
-  // What a button move says. `count` keys the text: the same words again are a new node, and are read again.
-  const [buttonMove, setButtonMove] = useState({ text: '', count: 0 });
+  // What a button did. `count` keys the text: the same words again are a new node, and are read again.
+  const [said, setSaid] = useState({ text: '', count: 0 });
+  const say = (text: string) => setSaid(({ count }) => ({ text, count: count + 1 }));
+  // The preview's root: what takes the focus after a removal or a copy is looked up in it.
+  const root = useRef<HTMLDivElement>(null);
 
   const sections = page.sections.filter((section) => {
     if (!section.visible) return false;
@@ -165,11 +187,44 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
   /** The words for the place of the drawn section `id`, which a section moved to it takes. */
   const placeOf = (id: UniqueIdentifier) => `Section an Position ${drawn.findIndex((section) => section.id === id) + 1} von ${drawn.length}`;
 
-  // dnd-kit gives no way to say something in its own region, so a button move has one of its own.
+  // dnd-kit gives no way to say something in its own region, so the buttons have one of their own.
   const moveByButton = (activeId: string, overId: string) => {
-    const text = placeOf(overId);
-    setButtonMove(({ count }) => ({ text, count: count + 1 }));
+    say(placeOf(overId));
     onReorder!(activeId, overId);
+  };
+
+  /**
+   * After a removal or a copy: the focus goes to the handle of the drawn section at `index` (of the last one, if there is none
+   * there), which is brought into view; with no section left, to what says so. Never to the body.
+   */
+  const focusSection = (index: number) => {
+    const handles = root.current!.querySelectorAll<HTMLElement>('.pe-drag-handle');
+    const handle = handles[Math.min(index, handles.length - 1)];
+    if (handle) {
+      handle.focus({ preventScroll: true });
+      showSection(handle.parentElement!);
+    } else {
+      root.current!.querySelector<HTMLElement>('.pe-empty')!.focus();
+    }
+  };
+
+  const removeByButton = (id: string, index: number) => {
+    if (!window.confirm('Section wirklich entfernen?')) return;
+    // Drawn at once, so that the focus can go to what is there afterwards.
+    flushSync(() => {
+      say(`${placeOf(id)} entfernt.`);
+      onRemoveSection!(id);
+    });
+    focusSection(index);
+  };
+
+  // The copy stands right behind the original, so it is the next one drawn.
+  const duplicateByButton = (id: string, index: number) => {
+    flushSync(() => {
+      say(`Section an Position ${index + 2} von ${drawn.length + 1} dupliziert.`);
+      onDuplicateSection!(id);
+    });
+    focusSection(index + 1);
   };
 
   const rendered = drawn.map((section, index) => {
@@ -182,7 +237,8 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
       loading,
     } as SectionRendererProps;
     let element = (
-      <SectionBoundary label={`section "${section.id}" (${section.type})`} resetKey={section.content}>
+      // While editing, another variant starts afresh: nothing that failed or was open in the old one carries over.
+      <SectionBoundary key={editing ? section.variant : undefined} label={`section "${section.id}" (${section.type})`} resetKey={section.content}>
         <SectionRenderer {...props} />
       </SectionBoundary>
     );
@@ -195,13 +251,39 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
     }
     const slot = parity.get(section.id);
     const block = slot ? <div data-section-parity={slot}>{element}</div> : element;
+    if (!sortable) return <React.Fragment key={section.id}>{block}</React.Fragment>;
+    const { allowedVariants } = definitionOf(section.type)!;
+    const actions = (
+      <>
+        {onVariantChange && allowedVariants.length > 1 && (
+          <label>
+            Variante
+            <select aria-label={`Variante für Section ${index + 1}`} value={section.variant} onChange={(event) => onVariantChange(section.id, event.target.value)}>
+              {allowedVariants.map((variant) => (
+                <option key={variant}>{variant}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {/* No second contact form, whose labels would point at the first one's fields (fixed ids), and no second blog post, never read. */}
+        {onDuplicateSection && section.type !== 'blog-post' && section.type !== 'contact' && (
+          <button type="button" aria-label={`Section ${index + 1} duplizieren`} onClick={() => duplicateByButton(section.id, index)}>
+            Duplizieren
+          </button>
+        )}
+        {/* Not for the blog post: a BLOG_POST page would put it back empty, and no other way adds one. */}
+        {onRemoveSection && section.type !== 'blog-post' && (
+          <button type="button" aria-label={`Section ${index + 1} entfernen`} onClick={() => removeByButton(section.id, index)}>
+            Entfernen
+          </button>
+        )}
+      </>
+    );
     // The controls and their wrapper go around the block, so that the block stays as the site's stylesheets know it.
-    return sortable ? (
-      <SortableSection key={section.id} id={section.id} place={index + 1} above={drawn[index - 1]?.id} below={drawn[index + 1]?.id} onReorder={moveByButton}>
+    return (
+      <SortableSection key={section.id} id={section.id} place={index + 1} above={drawn[index - 1]?.id} below={drawn[index + 1]?.id} onReorder={moveByButton} actions={actions}>
         {block}
       </SortableSection>
-    ) : (
-      <React.Fragment key={section.id}>{block}</React.Fragment>
     );
   });
 
@@ -225,7 +307,7 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
   };
 
   return mode === 'preview' ? (
-    <div className="page-preview" onClickCapture={editing ? blockLink : undefined} onSubmitCapture={editing ? blockSubmit : undefined}>
+    <div ref={root} className="page-preview" onClickCapture={editing ? blockLink : undefined} onSubmitCapture={editing ? blockSubmit : undefined}>
       {sortable ? (
         <>
           <DndContext
@@ -238,8 +320,13 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
               {rendered}
             </SortableContext>
           </DndContext>
+          {drawn.length === 0 && (
+            <p className="pe-empty" tabIndex={-1}>
+              Keine sichtbaren Sections.
+            </p>
+          )}
           <div className="pe-announcer" role="status" aria-live="polite" aria-atomic="true">
-            <span key={buttonMove.count}>{buttonMove.text}</span>
+            <span key={said.count}>{said.text}</span>
           </div>
         </>
       ) : (

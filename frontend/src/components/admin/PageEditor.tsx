@@ -8,6 +8,7 @@ import { safeHref } from '../../utils/safeUrl';
 import { PageRenderer } from '../../sections/PageRenderer';
 import type { Section } from '../../sections/schema';
 import { setAtPath } from '../../sections/sectionPath';
+import { duplicateSection } from '../../sections/sectionOps';
 import './PageEditor.css';
 
 type PageState = 'DRAFT' | 'PUBLISHED' | 'PUBLISHED_WITH_DRAFT' | 'UNPUBLISHED';
@@ -235,6 +236,22 @@ function PageEditor() {
       const to = list.findIndex(s => s.id === overId);
       // arrayMove would take -1 for the last section.
       return from < 0 || to < 0 ? prev : arrayMove(list, from, to);
+    });
+
+  const onVariantChange = (sectionId: string, variant: string) =>
+    setSections(prev => prev.map(s => (s.id === sectionId ? { ...s, variant } as Section : s)));
+
+  // PageRenderer has asked the user before it calls this.
+  const onRemoveSection = (sectionId: string) => setSections(prev => prev.filter(s => s.id !== sectionId));
+
+  const onDuplicateSection = (sectionId: string) =>
+    setSections(prev => {
+      const list = withPostFor(prev, sectionId);
+      const at = list.findIndex(s => s.id === sectionId);
+      // A throw in here would surface while the editor renders, and take the unsaved edits with it.
+      if (at < 0) return prev;
+      const copy = duplicateSection(list[at], list.map(s => s.anchor));
+      return [...list.slice(0, at + 1), copy, ...list.slice(at + 1)];
     });
 
   const draft = () => {
@@ -476,6 +493,9 @@ function PageEditor() {
                 page={{ slug, title, type: pageType, sections: shownSections }}
                 onSectionsChange={onSectionsChange}
                 onReorder={onReorder}
+                onVariantChange={onVariantChange}
+                onRemoveSection={onRemoveSection}
+                onDuplicateSection={onDuplicateSection}
               />
             </section>
 

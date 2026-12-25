@@ -51,6 +51,8 @@ const load = (content: unknown[]) => {
 
 // The metadata card has inputs called "Titel", too: the fields of the sections are those in the "Inhalt" card.
 const preview = () => within(screen.getByRole('heading', { name: 'Inhalt' }).closest('section')!);
+// The sections of the preview have selects of their own.
+const typeSelect = () => screen.getByRole('combobox', { name: 'Typ' });
 
 const save = () => fireEvent.click(screen.getByText('Entwurf speichern'));
 const savedContent = async (call = 0) => {
@@ -92,7 +94,7 @@ test('a new BLOG_POST page offers an editable title and saves one blog-post sect
   (api.pageCreate as jest.Mock).mockResolvedValue({ data: page([], 'BLOG_POST') });
   render(<PageEditor />);
 
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'BLOG_POST' } });
+  fireEvent.change(typeSelect(), { target: { value: 'BLOG_POST' } });
   setTextAndBlur(preview().getByRole('textbox', { name: 'Titel' }), 'Mein Beitrag');
   save();
 
@@ -108,7 +110,7 @@ test('a new BLOG_POST page offers an editable title and saves one blog-post sect
 test('switching the type to Blog-Beitrag and back leaves no empty post section behind', async () => {
   load([HERO]);
   await screen.findByText('Hallo');
-  const type = screen.getByRole('combobox');
+  const type = typeSelect();
 
   fireEvent.change(type, { target: { value: 'BLOG_POST' } });
   expect(preview().getByRole('textbox', { name: 'Beitragstext' })).toBeInTheDocument();
@@ -122,7 +124,7 @@ test('switching the type to Blog-Beitrag and back leaves no empty post section b
 test('an edit to another section while the type is Blog-Beitrag adds no post section', async () => {
   load([HERO]);
   await screen.findByText('Hallo');
-  const type = screen.getByRole('combobox');
+  const type = typeSelect();
 
   fireEvent.change(type, { target: { value: 'BLOG_POST' } });
   setTextAndBlur(preview().getByText('Hallo'), 'Neu');
@@ -227,7 +229,7 @@ describe('moving a section', () => {
   test('that leaves the post alone adds none, as the type can still change back', async () => {
     load([HERO, ABOUT]);
     await screen.findByText('Hallo');
-    const type = screen.getByRole('combobox');
+    const type = typeSelect();
 
     fireEvent.change(type, { target: { value: 'BLOG_POST' } });
     await moveDown(1);
@@ -235,6 +237,67 @@ describe('moving a section', () => {
     save();
 
     expect(await savedContent()).toEqual([ABOUT, HERO]);
+  });
+});
+
+test('a chosen variant is drawn at once and sent only by the next save, with the content as it was', async () => {
+  load([HERO, ABOUT]);
+  await screen.findByText('Hallo');
+
+  fireEvent.change(preview().getByRole('combobox', { name: 'Variante für Section 1' }), { target: { value: 'split' } });
+
+  expect(document.querySelector('.hero-split')).not.toBeNull();
+  expect(api.pageSaveDraft).not.toHaveBeenCalled();
+  save();
+  expect(await savedContent()).toEqual([{ ...HERO, variant: 'split' }, ABOUT]);
+});
+
+describe('the controls of a section', () => {
+  const originalScrollIntoView = Element.prototype.scrollIntoView;
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = jest.fn(); // jsdom has none
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    Element.prototype.scrollIntoView = originalScrollIntoView;
+  });
+
+  const press = (name: string) => fireEvent.click(preview().getByRole('button', { name }));
+
+  test('a removal the user agreed to is gone from the next save, one not agreed to is not', async () => {
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+    load([HERO, ABOUT]);
+    await screen.findByText('Hallo');
+
+    press('Section 1 entfernen');
+    confirm.mockReturnValue(true);
+    press('Section 2 entfernen');
+    save();
+
+    expect(await savedContent()).toEqual([HERO]);
+    // One question for each click: the editor does not ask again.
+    expect(confirm).toHaveBeenCalledTimes(2);
+  });
+
+  test('a copy stands behind its original with an id and an anchor of its own, also the second time, and is edited on its own', async () => {
+    load([HERO, ABOUT]);
+    await screen.findByText('Hallo');
+
+    press('Section 1 duplizieren');
+    press('Section 1 duplizieren');
+    // The first copy is the third section now: neither the original nor the other copy changes with it.
+    setTextAndBlur(preview().getAllByText('Hallo')[2], 'Nur die Kopie');
+    save();
+
+    const saved = await savedContent();
+    expect(saved.map((s: any) => s.anchor)).toEqual(['s1', 's1-3', 's1-2', 's2']);
+    expect(new Set(saved.map((s: any) => s.id)).size).toBe(4);
+    expect(saved).toEqual([
+      HERO,
+      { ...HERO, id: saved[1].id, anchor: 's1-3' },
+      { ...HERO, id: saved[2].id, anchor: 's1-2', content: { title: 'Nur die Kopie' } },
+      ABOUT,
+    ]);
   });
 });
 

@@ -2,6 +2,44 @@ const fs = require('fs');
 const path = require('path');
 const { parseRules } = require('../../utils/cssRules');
 
+/** The declarations of every rule that names `selector`. */
+const declared = (selector) =>
+  parseRules(fs.readFileSync(path.join(__dirname, 'PageEditor.css'), 'utf8'))
+    .filter((rule) => rule.selector.split(',').some((part) => part.trim() === `:where(.admin-layout) ${selector}`))
+    .map((rule) => rule.body)
+    .join(' ');
+
+test('the select of the section controls has the size and the focus ring of their buttons', () => {
+  expect(declared('.pe-section-controls select')).toMatch(/min-width: 24px; min-height: 24px/);
+  expect(declared('.pe-section-controls select:focus-visible')).toMatch(/outline: 2px solid/);
+});
+
+// Over its section the bar covered titles and fields where it wrapped, so it takes room of its own.
+test('the bar of a section is a row above it, which wraps', () => {
+  const bar = declared('.pe-section-controls');
+  expect(bar).toMatch(/flex-wrap: wrap/);
+  expect(bar).toMatch(/scroll-margin: \.5rem/);
+  expect(bar).not.toMatch(/position:/);
+  // The line above ties the row to the section below. The padding holds the 4px of the focus ring, which that section would paint over.
+  expect(bar).toMatch(/padding: \.375rem; border-top: 1px solid/);
+  // The gap is inside the wrapper, not a margin of the bar: a move scrolls to the wrapper, then to the bar with its scroll margin,
+  // which has to end within the wrapper, or that second scroll pulls the view off the section.
+  expect(declared('.pe-section')).toMatch(/padding-top: 1rem/);
+  expect(bar).not.toMatch(/[ ;]margin(-top)?:/);
+  // Room that was kept for a bar lying over its section.
+  expect(declared('.pe-section')).not.toMatch(/min-height/);
+});
+
+// The word has the ground and the letters of the controls.
+test('the label of the variant select has the text style of the bar', () => {
+  expect(declared('.pe-section-controls label')).toContain('background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family);');
+});
+
+test('the empty list shows its focus', () => {
+  // After the last removal by mouse, :focus-visible would draw nothing.
+  expect(declared('p.pe-empty:focus')).toMatch(/outline: 2px solid/);
+});
+
 // The focus stays on a button that has moved its section to an end: `opacity` on the button would fade its focus ring with it.
 test('an end button of the section controls is dimmed without opacity, so its focus ring stays', () => {
   const end = parseRules(fs.readFileSync(path.join(__dirname, 'PageEditor.css'), 'utf8')).filter(

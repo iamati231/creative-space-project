@@ -3,7 +3,7 @@
  * plain preview keep their markup.
  */
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { PageRenderer } from './PageRenderer';
 import { pressKey, pressToDrag, stackSectionRects } from './editingTestUtils';
 import type { PageModel } from './types';
@@ -141,9 +141,10 @@ describe('PageRenderer, moving sections', () => {
     ['an editable preview with nowhere to send the edits', { mode: 'preview', editable: true, onReorder: () => {} }],
     ['an editable preview with nowhere to send a move', { mode: 'preview', editable: true, onSectionsChange: () => {} }],
   ] as const)('gives %s no controls and no wrapper', (_, props) => {
-    const { container } = render(<PageRenderer {...props} page={PAGE} />);
+    const { container } = render(<PageRenderer {...props} page={PAGE} onVariantChange={() => {}} onRemoveSection={() => {}} onDuplicateSection={() => {}} />);
 
-    expect(screen.queryByRole('button', { name: /verschieben/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(container.querySelector('.pe-section')).toBeNull();
     expect(container.querySelector('[aria-live]')).toBeNull();
   });
@@ -182,6 +183,25 @@ describe('PageRenderer, reading out a move', () => {
     await pressToDrag(handles()[0], 'Space');
 
     expect(said()).toEqual(['Section an Position 1 von 3 abgelegt.', '']);
+  });
+
+  // A held Enter on another button moves the focus to a handle, and its repeats arrive there (#47).
+  it.each(['Enter', 'Space'])('picks nothing up for a repeated %s on a handle', async (code) => {
+    const repeat = async (key: string) => {
+      fireEvent.keyDown(handles()[0], { code: key, repeat: true });
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
+    };
+    renderSortable();
+
+    await repeat(code);
+    expect(said()).toEqual(['', '']);
+
+    // Control: the same key pressed anew does pick up, and a held arrow then still moves.
+    await pressKey(handles()[0], code);
+    expect(said()).toEqual(['Section an Position 1 von 3 aufgenommen.', '']);
+    await repeat('ArrowDown');
+    expect(said()).toEqual(['Section an Position 2 von 3', '']);
+    await pressKey(document.body, 'Escape');
   });
 
   it('says where the section is back at when a drag is cancelled', async () => {
