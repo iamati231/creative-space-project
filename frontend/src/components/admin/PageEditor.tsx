@@ -41,6 +41,15 @@ interface RevisionView {
   createdAt: string;
 }
 
+/** What the form is filled from. */
+type Revision = Omit<RevisionView, 'id' | 'pageId' | 'createdAt'>;
+
+/** The empty form of a new page, for a page that has no revision at all. */
+const BLANK: Revision = {
+  slug: '', title: '', home: false, type: 'STANDARD', navVisible: true, navOrder: 0, seo: null, content: [],
+  translationsSnapshot: null,
+};
+
 const DEFAULT_SEO: SeoFields = {
   title: '', description: '', keywords: '', ogTitle: '', ogDescription: '', ogImage: '', canonicalUrl: '',
   robotsIndex: true,
@@ -209,10 +218,26 @@ function PageEditor() {
   const [blogPost, setBlogPost] = useState<BlogPostFields>(DEFAULT_BLOG_POST);
   // What a save would have sent of the form as last loaded or saved (`sentFields`, as JSON).
   const saved = useRef('');
+  // The revision the form was last filled from. A page just unpublished has its translations only here.
+  const source = useRef<Revision | null>(null);
 
-  const populateForm = useCallback((p: PageView) => {
-    const src = p.draft ?? p.published;
-    if (!src) return;
+  const populateForm = useCallback(async (p: PageView) => {
+    let src: Revision | null = p.draft ?? p.published;
+    if (!src) {
+      // Neither (unpublished, or the only draft discarded): the page's last content is its newest revision. Fetched here, so
+      // that it is the history after a discard. Nothing can be saved meanwhile: the form still holds the discarded text.
+      setLoading(true);
+      const res: any = await api.pageRevisions(token, p.id).catch(() => null);
+      setLoading(false);
+      if (!res) {
+        setError('Seite konnte nicht geladen werden.');
+        return;
+      }
+      const history: RevisionView[] = res.data ?? [];
+      setRevisions(history);
+      src = history[0] ?? BLANK;
+    }
+    source.current = src;
     const loaded = Array.isArray(src.content) ? (src.content as Section[]) : [];
     const form: Form = {
       slug: src.slug,
@@ -231,12 +256,12 @@ function PageEditor() {
     setNavVisible(form.navVisible);
     setNavOrder(form.navOrder);
     setPageType(form.type);
-    setSlugTouched(true);
+    setSlugTouched(!!form.slug);
     setSeo(form.seo);
     setSections(form.sections);
     setBlogPost(form.blogPost);
     saved.current = JSON.stringify(sentFields(form));
-  }, []);
+  }, [token]);
 
   // The page this editor has just created. The form holds what was sent and what was typed since: the load of its new address
   // must not replace that, and `page` has the create request's answer already.
@@ -251,10 +276,10 @@ function PageEditor() {
     Promise.all([
       keepForm ? null : api.pageGet(token, numId),
       api.pageRevisions(token, numId),
-    ]).then(([pageRes, revRes]: any[]) => {
+    ]).then(async ([pageRes, revRes]: any[]) => {
       if (pageRes) {
         setPage(pageRes.data);
-        populateForm(pageRes.data);
+        await populateForm(pageRes.data);
       }
       setRevisions(revRes.data ?? []);
     }).catch(() => setError('Seite konnte nicht geladen werden.'))
@@ -333,7 +358,7 @@ function PageEditor() {
   const draft = () => {
     // PageEditor has no UI for translations yet: a save must send the existing revision's translationsSnapshot back unchanged,
     // never null, which would wipe it, exactly as a null `seo` used to (see PageEditor.seo.test.tsx).
-    const src = page?.draft ?? page?.published;
+    const src = page?.draft ?? page?.published ?? source.current;
     return { expectedVersion: page?.version ?? 0, ...fields, translationsSnapshot: src ? src.translationsSnapshot : null };
   };
 
