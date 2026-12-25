@@ -3,7 +3,9 @@ package de.creativespace.backend.pages;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,6 +20,11 @@ interface PageRevisionRepository extends JpaRepository<PageRevision, Long> {
     void deleteOfLegacyPages();
 
     List<PageRevision> findByPageIdOrderByIdDesc(Long pageId);
+
+    /** The newest revision of each of these pages; a page without any has no entry. */
+    @Query("select r from PageRevision r where r.id in "
+            + "(select max(n.id) from PageRevision n where n.pageId in :pageIds group by n.pageId)")
+    List<PageRevision> findNewestOfPages(@Param("pageIds") Collection<Long> pageIds);
 
     /** Scoped lookup: a revision id that belongs to another page is simply "not found". */
     Optional<PageRevision> findByIdAndPageId(Long id, Long pageId);

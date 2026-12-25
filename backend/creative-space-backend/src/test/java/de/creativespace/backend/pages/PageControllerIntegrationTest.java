@@ -626,6 +626,10 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
         assertEquals("DRAFT", list.get(0).path("state").asText());
         assertEquals("PUBLISHED", list.get(1).path("state").asText());
         assertEquals("l-pub", list.get(1).path("activeSlug").asText());
+        // The field names PagesManager.tsx reads; no shared type ties the two sides together.
+        assertEquals("Published", list.get(1).path("title").asText());
+        assertEquals("l-pub", list.get(1).path("slug").asText());
+        assertTrue(list.get(1).path("updatedAt").isTextual());
     }
 
     // ── Audit ─────────────────────────────────────────────────────────────────

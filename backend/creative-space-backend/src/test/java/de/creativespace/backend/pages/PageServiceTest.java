@@ -23,6 +23,7 @@ import tools.jackson.databind.node.NullNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -419,6 +420,29 @@ class PageServiceTest extends AbstractIntegrationTest {
         assertEquals("Title l-both", withDraft.publishedTitle());
         assertEquals("l-both", withDraft.activeSlug());
         assertNull(summaries.get(0).publishedTitle());
+    }
+
+    @Test
+    void list_namesARowAfterTheLiveRevision_elseTheDraft_elseTheNewestOne() {
+        create("t-draft");
+        PageView live = publish(create("t-live"));
+        pageService.saveDraft(live.id(), live.version(), titled("t-next", "Next"));
+        // Published twice, then withdrawn: neither pointer is left, two revisions are, and the newer one names the row.
+        PageView old = publish(create("t-old"));
+        PageView renamed = publish(pageService.saveDraft(old.id(), old.version(), titled("t-new", "Renamed")));
+        pageService.unpublish(renamed.id(), renamed.version());
+        // A draft that was never published: discarding it deletes the page's only revision.
+        PageView gone = create("t-gone");
+        pageService.discardDraft(gone.id(), gone.version());
+
+        List<PageSummary> summaries = pageService.list();
+
+        assertEquals(Arrays.asList("Title t-draft", "Title t-live", "Renamed", null),
+                summaries.stream().map(PageSummary::title).toList());
+        assertEquals(Arrays.asList("t-draft", "t-live", "t-new", null),
+                summaries.stream().map(PageSummary::slug).toList());
+        assertEquals(List.of(PageState.DRAFT, PageState.PUBLISHED_WITH_DRAFT, PageState.UNPUBLISHED, PageState.UNPUBLISHED),
+                summaries.stream().map(PageSummary::state).toList());
     }
 
     @Test
