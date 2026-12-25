@@ -235,16 +235,25 @@ function PageEditor() {
     saved.current = JSON.stringify(sentFields(form));
   }, []);
 
+  // The page this editor has just created. The form holds what was sent and what was typed since: the load of its new address
+  // must not replace that, and `page` has the create request's answer already.
+  const created = useRef<number | null>(null);
+
   useEffect(() => {
     if (isNew) return;
     const numId = Number(id);
+    // For that one load: the same address opened again later (back and forward) fills the form as usual.
+    const keepForm = created.current === numId;
+    created.current = null;
     Promise.all([
-      api.pageGet(token, numId),
+      keepForm ? null : api.pageGet(token, numId),
       api.pageRevisions(token, numId),
     ]).then(([pageRes, revRes]: any[]) => {
-      setPage(pageRes.data);
+      if (pageRes) {
+        setPage(pageRes.data);
+        populateForm(pageRes.data);
+      }
       setRevisions(revRes.data ?? []);
-      populateForm(pageRes.data);
     }).catch(() => setError('Seite konnte nicht geladen werden.'))
       .finally(() => setLoading(false));
   }, [id, isNew, token, populateForm]);
@@ -341,6 +350,7 @@ function PageEditor() {
         const res: any = await api.pageCreate(token, { ...body, expectedVersion: undefined });
         setPage(res.data);
         populateForm(res.data);
+        created.current = res.data.id;
         navigate(`/admin/pages/${res.data.id}`, { replace: true });
         notify('Seite erstellt');
       } else {
