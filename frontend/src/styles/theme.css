@@ -36,8 +36,12 @@
   --cta-background: var(--cta-background-light);
   --cta-text: var(--cta-text-light);
   --focus-ring: var(--focus-ring-light);
-  --font-family: 'Poppins', -apple-system, sans-serif;
-  --font-heading: 'Montserrat', sans-serif;
+  /* ThemeContext writes the brand's fonts to these as well: the admin layout overrides --font-family and --font-heading for
+     itself, and the page editor's preview takes the brand's again from here. */
+  --brand-font-family: 'Poppins', -apple-system, sans-serif;
+  --brand-font-heading: 'Montserrat', sans-serif;
+  --font-family: var(--brand-font-family);
+  --font-heading: var(--brand-font-heading);
   --font-size-base: 16px;
   --section-spacing: 100px;
   --spacing-header: 1.2rem;
@@ -94,7 +98,9 @@
   --space-16: 4rem;      /* 64px */
 }
 
-[data-theme='light'] {
+/* .page-preview: the page editor draws the site inside .admin-layout, which overrides several of these for itself. */
+[data-theme='light'],
+[data-theme='light'] .page-preview {
   --bg-color: var(--brand-bg-light);
   --card-bg: var(--brand-surface-light);
   --text-color: var(--brand-text-light);
@@ -110,7 +116,8 @@
   color-scheme: light;
 }
 
-[data-theme='dark'] {
+[data-theme='dark'],
+[data-theme='dark'] .page-preview {
   color-scheme: dark;
   --bg-color: var(--brand-bg-dark);
   --card-bg: var(--brand-surface-dark);
@@ -130,6 +137,15 @@
   --cta-background: var(--cta-background-dark);
   --cta-text: var(--cta-text-dark);
   --focus-ring: var(--focus-ring-dark);
+}
+
+/* What the preview would otherwise inherit from the admin: the fonts, and the text colour and background base.css gives body. */
+.page-preview {
+  --font-family: var(--brand-font-family);
+  --font-heading: var(--brand-font-heading);
+  font-family: var(--font-family);
+  color: var(--text-color);
+  background: var(--bg-color);
 }
 
 /* Visible keyboard focus indicator, themed to the current palette's focus-ring role */

@@ -82,13 +82,16 @@ export function ThemeProvider({ children }) {
     // Single source of truth shared with LivePreview and ThemePresetPicker.
     applyPaletteVars((name, value) => root.style.setProperty(name, value), resolvePalette(themed));
 
+    // The --brand-font-* copies are for the page editor's preview (theme.css): the admin layout overrides --font-*.
     if (themed['branding.fontFamily']) {
       ensureGoogleFontLoaded(themed['branding.fontFamily']);
       root.style.setProperty('--font-family', themed['branding.fontFamily']);
+      root.style.setProperty('--brand-font-family', themed['branding.fontFamily']);
     }
     if (themed['branding.fontHeading']) {
       ensureGoogleFontLoaded(themed['branding.fontHeading']);
       root.style.setProperty('--font-heading', themed['branding.fontHeading']);
+      root.style.setProperty('--brand-font-heading', themed['branding.fontHeading']);
     }
     if (themed['branding.fontSizeBase']) {
       root.style.setProperty('--font-size-base', themed['branding.fontSizeBase']);
