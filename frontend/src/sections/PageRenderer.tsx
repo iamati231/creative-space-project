@@ -1,4 +1,8 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import type { Announcements, CollisionDetection, DragEndEvent, KeyboardCoordinateGetter, UniqueIdentifier } from '@dnd-kit/core';
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useSettings } from '../context/SettingsContext';
 import { definitionOf } from './registry';
 import { isDrawn } from './drawn';
@@ -21,6 +25,93 @@ export interface PageRendererProps {
   editable?: boolean;
   /** An edit in an editable preview; `path` leads into the `content` of that section. */
   onSectionsChange?: (sectionId: string, path: string, value: unknown) => void;
+  /** A section was moved, by its handle or its buttons, to the place of another. Without it an editable preview has no section controls. */
+  onReorder?: (activeId: string, overId: string) => void;
+}
+
+// dnd-kit's own instructions are English.
+const SORT_INSTRUCTIONS = {
+  draggable: 'Zum Verschieben die Leertaste drücken, mit den Pfeiltasten bewegen, mit der Leertaste ablegen, mit Escape abbrechen.',
+};
+
+// An arrow moves a section one place. Not by dnd-kit's sortableKeyboardCoordinates: it chooses among the places beyond the top edge
+// of the moved section, and a tall one still covers places it has passed, so it goes back and forth.
+const sectionKeyboardCoordinates: KeyboardCoordinateGetter = (event, { context: { active, over, droppableRects, collisionRect } }) => {
+  const step = event.code === 'ArrowDown' ? 1 : event.code === 'ArrowUp' ? -1 : 0;
+  const own = active?.data.current?.sortable;
+  if (!step || !own || !collisionRect) return;
+  // The arrow must not scroll the page as well.
+  event.preventDefault();
+  const at = over?.data.current?.sortable ?? own;
+  const rect = droppableRects.get(at.items[at.index + step]);
+  // Where the list will draw it: bottom on bottom below its own place, top on top above it.
+  return rect && { x: rect.left, y: at.index + step > own.index ? rect.bottom - collisionRect.height : rect.top };
+};
+
+// The centre of a section far taller than its target stays nearer its own place, which `closestCenter` reads as no move. So by
+// keyboard the edge that was lined up decides; a pointer has coordinates and goes by the centres.
+const sectionCollision: CollisionDetection = (args) => {
+  const own = args.droppableRects.get(args.active.id);
+  if (args.pointerCoordinates || !own) return closestCenter(args);
+  const edge = args.collisionRect.top > own.top ? 'bottom' : 'top';
+  return Array.from(args.droppableRects, ([id, rect]) => ({ id, away: Math.abs(rect[edge] - args.collisionRect[edge]) })).sort(
+    (a, b) => a.away - b.away,
+  );
+};
+
+/** A section of the sortable preview. `place` counts the drawn sections from 1 and names the controls; `above` and `below` are its drawn neighbours. */
+function SortableSection({ id, place, above, below, onReorder, children }: {
+  id: string;
+  place: number;
+  above?: string;
+  below?: string;
+  onReorder: (activeId: string, overId: string) => void;
+  children: React.ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
+  // One place without dragging (WCAG 2.5.7). At an end the button is `aria-disabled`, not `disabled`: that would lose the focus.
+  const move = (direction: 'oben' | 'unten', arrow: string, to: string | undefined) => (
+    <button
+      type="button"
+      aria-label={`Section ${place} nach ${direction} verschieben`}
+      aria-disabled={to === undefined || undefined}
+      onClick={({ currentTarget }) => {
+        if (to === undefined) return;
+        // The move is drawn at once, so that the view can follow the section to where it has gone.
+        flushSync(() => onReorder(id, to));
+        const bar = currentTarget.parentElement!;
+        // The section, as far as it fits, then its controls: of a section taller than the screen the first alone can leave them off it.
+        bar.parentElement!.scrollIntoView({ block: 'nearest' });
+        bar.scrollIntoView({ block: 'nearest' });
+      }}
+    >
+      {arrow}
+    </button>
+  );
+  return (
+    <div
+      ref={setNodeRef}
+      className={isDragging ? 'pe-section pe-section--dragging' : 'pe-section'}
+      // Moved and never scaled, as the sections differ in height.
+      style={{ transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined, transition }}
+    >
+      <div className="pe-section-controls">
+        <button
+          type="button"
+          className="pe-drag-handle"
+          aria-label={`Section ${place} verschieben`}
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+        >
+          <i className="fas fa-grip-vertical" aria-hidden="true" />
+        </button>
+        {move('oben', '↑', above)}
+        {move('unten', '↓', below)}
+      </div>
+      {children}
+    </div>
+  );
 }
 
 // In the editor, following a link would lose the unsaved edits, and submitting the contact form would send a real message.
@@ -39,9 +130,19 @@ function blockSubmit(event: React.FormEvent) {
  * has no wrapper and does not count. A section whose feature flag is off renders nothing but keeps its place in the
  * alternation, which the site has always done and the pixel check depends on.
  */
-export function PageRenderer({ page, mode, loading = false, editable = false, onSectionsChange }: PageRendererProps) {
+export function PageRenderer({ page, mode, loading = false, editable = false, onSectionsChange, onReorder }: PageRendererProps) {
   const { getFeatureEnabled } = useSettings();
   const editing = mode === 'preview' && editable && onSectionsChange !== undefined;
+  const sortable = editing && onReorder !== undefined;
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    // dnd-kit asks for a smooth scroll unless told otherwise, and an arrow pressed while that runs is lost.
+    useSensor(KeyboardSensor, { coordinateGetter: sectionKeyboardCoordinates, scrollBehavior: 'instant' }),
+  );
+  // The section a drag was over when it last read out a place. Its first `over` is the picked-up one, whose words must not replace the pickup's.
+  const readOver = useRef<UniqueIdentifier>(null);
+  // What a button move says. `count` keys the text: the same words again are a new node, and are read again.
+  const [buttonMove, setButtonMove] = useState({ text: '', count: 0 });
 
   const sections = page.sections.filter((section) => {
     if (!section.visible) return false;
@@ -60,6 +161,16 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
   // What is drawn: on the site a section whose feature flag is off is not (it keeps its place in the alternation above, but it is not there
   // to link to: the arrow of a hero names the section after it).
   const drawn = sections.filter((section) => isDrawn(section, mode, getFeatureEnabled));
+
+  /** The words for the place of the drawn section `id`, which a section moved to it takes. */
+  const placeOf = (id: UniqueIdentifier) => `Section an Position ${drawn.findIndex((section) => section.id === id) + 1} von ${drawn.length}`;
+
+  // dnd-kit gives no way to say something in its own region, so a button move has one of its own.
+  const moveByButton = (activeId: string, overId: string) => {
+    const text = placeOf(overId);
+    setButtonMove(({ count }) => ({ text, count: count + 1 }));
+    onReorder!(activeId, overId);
+  };
 
   const rendered = drawn.map((section, index) => {
     const props = {
@@ -83,17 +194,57 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
       );
     }
     const slot = parity.get(section.id);
-    if (!slot) return <React.Fragment key={section.id}>{element}</React.Fragment>;
-    return (
-      <div key={section.id} data-section-parity={slot}>
-        {element}
-      </div>
+    const block = slot ? <div data-section-parity={slot}>{element}</div> : element;
+    // The controls and their wrapper go around the block, so that the block stays as the site's stylesheets know it.
+    return sortable ? (
+      <SortableSection key={section.id} id={section.id} place={index + 1} above={drawn[index - 1]?.id} below={drawn[index + 1]?.id} onReorder={moveByButton}>
+        {block}
+      </SortableSection>
+    ) : (
+      <React.Fragment key={section.id}>{block}</React.Fragment>
     );
   });
 
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (over && over.id !== active.id) onReorder!(String(active.id), String(over.id));
+  };
+
+  // dnd-kit's own announcements are English. The drop names the place again: without new words it is not heard that the section has landed.
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => {
+      readOver.current = active.id;
+      return `${placeOf(active.id)} aufgenommen.`;
+    },
+    onDragOver: ({ over }) => {
+      if (!over || over.id === readOver.current) return;
+      readOver.current = over.id;
+      return placeOf(over.id);
+    },
+    onDragEnd: ({ active, over }) => `${placeOf(over?.id ?? active.id)} abgelegt.`,
+    onDragCancel: ({ active }) => `Verschieben abgebrochen, ${placeOf(active.id)}.`,
+  };
+
   return mode === 'preview' ? (
     <div className="page-preview" onClickCapture={editing ? blockLink : undefined} onSubmitCapture={editing ? blockSubmit : undefined}>
-      {rendered}
+      {sortable ? (
+        <>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={sectionCollision}
+            onDragEnd={onDragEnd}
+            accessibility={{ announcements, screenReaderInstructions: SORT_INSTRUCTIONS }}
+          >
+            <SortableContext items={drawn.map((section) => section.id)} strategy={verticalListSortingStrategy}>
+              {rendered}
+            </SortableContext>
+          </DndContext>
+          <div className="pe-announcer" role="status" aria-live="polite" aria-atomic="true">
+            <span key={buttonMove.count}>{buttonMove.text}</span>
+          </div>
+        </>
+      ) : (
+        rendered
+      )}
     </div>
   ) : (
     <>{rendered}</>
