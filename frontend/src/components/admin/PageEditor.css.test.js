@@ -9,19 +9,33 @@ const declared = (selector) =>
     .map((rule) => rule.body)
     .join(' ');
 
-test('the select of the section controls has the size and the focus ring of their buttons, and the bar wraps', () => {
+test('the select of the section controls has the size and the focus ring of their buttons', () => {
   expect(declared('.pe-section-controls select')).toMatch(/min-width: 24px; min-height: 24px/);
   expect(declared('.pe-section-controls select:focus-visible')).toMatch(/outline: 2px solid/);
-  expect(declared('.pe-section-controls')).toMatch(/flex-wrap: wrap;.*max-width: calc\(100% - 1rem\)/);
 });
 
-// The word lies over the section as the controls do, so it has their ground and their letters.
+// Over its section the bar covered titles and fields where it wrapped, so it takes room of its own.
+test('the bar of a section is a row above it, which wraps', () => {
+  const bar = declared('.pe-section-controls');
+  expect(bar).toMatch(/flex-wrap: wrap/);
+  expect(bar).toMatch(/scroll-margin: \.5rem/);
+  expect(bar).not.toMatch(/position:/);
+  // The line above ties the row to the section below. The padding holds the 4px of the focus ring, which that section would paint over.
+  expect(bar).toMatch(/padding: \.375rem; border-top: 1px solid/);
+  // The gap is inside the wrapper, not a margin of the bar: a move scrolls to the wrapper, then to the bar with its scroll margin,
+  // which has to end within the wrapper, or that second scroll pulls the view off the section.
+  expect(declared('.pe-section')).toMatch(/padding-top: 1rem/);
+  expect(bar).not.toMatch(/[ ;]margin(-top)?:/);
+  // Room that was kept for a bar lying over its section.
+  expect(declared('.pe-section')).not.toMatch(/min-height/);
+});
+
+// The word has the ground and the letters of the controls.
 test('the label of the variant select has the text style of the bar', () => {
   expect(declared('.pe-section-controls label')).toContain('background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family);');
 });
 
-test('a section without height keeps its bar off the next one, and the empty list shows its focus', () => {
-  expect(declared('.pe-section')).toMatch(/min-height: 2\.5rem/);
+test('the empty list shows its focus', () => {
   // After the last removal by mouse, :focus-visible would draw nothing.
   expect(declared('p.pe-empty:focus')).toMatch(/outline: 2px solid/);
 });

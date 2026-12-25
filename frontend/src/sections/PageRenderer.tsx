@@ -115,6 +115,10 @@ function SortableSection({ id, place, above, below, onReorder, actions, children
           ref={setActivatorNodeRef}
           {...attributes}
           {...listeners}
+          // A button that moves the focus here while Enter is held sends its repeats here: they pick nothing up.
+          onKeyDown={(event) => {
+            if (!event.repeat) listeners?.onKeyDown(event);
+          }}
         >
           <i className="fas fa-grip-vertical" aria-hidden="true" />
         </button>

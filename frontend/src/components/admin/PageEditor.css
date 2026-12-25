@@ -101,18 +101,18 @@
 :where(.admin-layout) .pe-section-controls button,
 :where(.admin-layout) .pe-section-controls select { min-width: 24px; min-height: 24px; padding: 0 .5rem; border: 1px solid var(--border-subtle); border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family); cursor: pointer; }
 :where(.admin-layout) .pe-item-add { margin-top: .75rem; }
-/* The word lies over the section as the controls do, so it has their ground and their letters. */
+/* The word has the ground and the letters of the controls. */
 :where(.admin-layout) .pe-section-controls label { display: flex; align-items: center; gap: .35rem; padding-left: .5rem; border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family); }
 
 /* No smooth scrolling while the editor is open (styles/base.css sets it for the site): dnd-kit counts a scroll that runs on after a pickup as a drag, and its auto-scroll crawls. */
 html:has(.pe-page) { scroll-behavior: auto; }
-/* The controls of a section lie over its top left corner and take no room of their own. A dragged section is above its neighbours.
+/* The controls of a section are a row of their own above it, so they cover nothing of it. A dragged section is above its neighbours.
    No scroll anchoring on the sections: it would hold the neighbours of a moved one still, and scroll the dropped section out of view. */
-/* A section without height (one that failed to draw) would have its bar lie over the next one. */
-:where(.admin-layout) .pe-section { position: relative; overflow-anchor: none; min-height: 2.5rem; }
+:where(.admin-layout) .pe-section { position: relative; overflow-anchor: none; padding-top: 1rem; }
 :where(.admin-layout) .pe-section--dragging { z-index: 6; }
-/* A moved bar is scrolled to: the scroll margin keeps its focus ring inside the view. */
-:where(.admin-layout) .pe-section-controls { position: absolute; top: .5rem; left: .5rem; z-index: 5; display: flex; flex-wrap: wrap; gap: .25rem; max-width: calc(100% - 1rem); scroll-margin: .5rem; }
+/* The space above and the line make the row the head of the section below it. Its padding keeps the focus ring from under that
+   section. A moved bar is scrolled to: the scroll margin keeps its focus ring inside the view, and ends within the space above. */
+:where(.admin-layout) .pe-section-controls { display: flex; flex-wrap: wrap; gap: .25rem; padding: .375rem; border-top: 1px solid var(--border-subtle); scroll-margin: .5rem; }
 :where(.admin-layout) .pe-section-controls .pe-drag-handle { cursor: grab; touch-action: none; }
 /* An end button keeps the focus after its move, so its arrow alone is dimmed: `opacity` would fade the focus ring as well. */
 :where(.admin-layout) .pe-section-controls button[aria-disabled='true'] { color: color-mix(in srgb, var(--text-main) 50%, transparent); cursor: default; }
