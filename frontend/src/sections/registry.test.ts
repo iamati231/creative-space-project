@@ -1,6 +1,10 @@
 import fs from 'fs';
 import path from 'path';
-import { sectionRegistry, definitionOf } from './registry';
+import { createElement } from 'react';
+import { render } from '@testing-library/react';
+import { EditModeContext } from './EditModeContext';
+import { SectionRenderer, SectionRendererProps } from './SectionRenderer';
+import { sectionRegistry, definitionOf, ADDABLE_TYPES } from './registry';
 
 const SCHEMA_FILE = path.resolve(__dirname, '../../../backend/creative-space-backend/src/main/resources/sections/section-schema.json');
 
@@ -26,6 +30,44 @@ describe('the section registry', () => {
 
   it.each(Object.keys(sectionRegistry))('has a component for %s', (type) => {
     expect(typeof sectionRegistry[type as keyof typeof sectionRegistry].component).toBe('function');
+  });
+});
+
+describe('the content of a new section', () => {
+  // Every object in a content, at any depth: two sections that share one of them would share an edit.
+  const objectsIn = (value: unknown): unknown[] =>
+    value !== null && typeof value === 'object' ? [value, ...Object.values(value).flatMap(objectsIn)] : [];
+
+  it.each(Object.keys(sectionRegistry))('has a defaultContent function for %s', (type) => {
+    const { allowedVariants, defaultContent } = definitionOf(type)!;
+    for (const variant of allowedVariants) {
+      const first = defaultContent(variant);
+      expect(Object.getPrototypeOf(first)).toBe(Object.prototype);
+      const own = new Set(objectsIn(first));
+      expect(objectsIn(defaultContent(variant)).filter((object) => own.has(object))).toEqual([]);
+    }
+  });
+
+  // A button of the hero or of a custom section has no label: it shows on the site once one is typed.
+  const UNLABELLED: Record<string, string[]> = { hero: ['Erster Button', 'Zweiter Button'], custom: ['Button'] };
+
+  it.each(ADDABLE_TYPES)('fills every other text that %s shows, in every variant', (type) => {
+    const { allowedVariants, defaultContent } = definitionOf(type)!;
+    for (const variant of allowedVariants) {
+      const props = { type, variant, content: defaultContent(variant), anchor: 'a' } as SectionRendererProps;
+      const { container, unmount } = render(
+        createElement(EditModeContext.Provider, { value: { onChange: () => {} } }, createElement(SectionRenderer, props)),
+      );
+      const empty = Array.from(container.querySelectorAll('[data-editable]:empty'), (field) => field.getAttribute('aria-label')!);
+      expect(empty.filter((name) => !UNLABELLED[type]?.includes(name))).toEqual([]);
+      unmount();
+    }
+  });
+
+  it('ADDABLE_TYPES has exactly 13 entries and excludes header, footer and blog-post', () => {
+    expect(ADDABLE_TYPES).toEqual([
+      'hero', 'about', 'services', 'portfolio', 'blog', 'contact', 'custom', 'gallery', 'rich-text', 'cta', 'timeline', 'testimonials', 'faq',
+    ]);
   });
 });
 
