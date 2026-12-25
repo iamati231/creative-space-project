@@ -20,6 +20,9 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -731,6 +734,19 @@ class PageControllerIntegrationTest extends AbstractIntegrationTest {
             assertNoInternals(response, extra.toString());
         }
         assertEquals(before, pageCount());
+    }
+
+    // ── Timestamps ────────────────────────────────────────────────────────────
+
+    /** The admin reads these with {@code new Date(x)}, which takes a string without an offset for the viewer's local time. */
+    @Test
+    void timestamps_areSentWithAnOffset_andMeanTheMomentTheyWereWritten() throws Exception {
+        create("about", "About", "[]");
+
+        String updatedAt = send(admin(get(ADMIN_PAGES)), 200).path("data").path(0).path("updatedAt").asText();
+
+        Duration age = Duration.between(OffsetDateTime.parse(updatedAt).toInstant(), Instant.now());
+        assertTrue(age.abs().toSeconds() < 60, updatedAt);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
