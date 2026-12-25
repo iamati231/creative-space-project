@@ -41,7 +41,7 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
   <EditModeContext.Provider value={{ onChange }}>{children}</EditModeContext.Provider>
 );
 const renderEditing = (ui: React.ReactElement) => render(ui, { wrapper });
-const addAll = () => screen.getAllByRole('button', { name: 'Hinzufügen' }).forEach((button) => fireEvent.click(button));
+const addAll = () => screen.getAllByRole('button', { name: /^Hinzufügen/ }).forEach((button) => fireEvent.click(button));
 
 beforeEach(() => onChange.mockClear());
 
@@ -75,6 +75,15 @@ describe.each(VARIANTS)('about/%s inline editing', (variant) => {
     expect(onChange).toHaveBeenCalledTimes(2);
     expect(onChange).toHaveBeenCalledWith('paragraphs', ['']);
     expect(onChange).toHaveBeenCalledWith('stats', [{ value: '', label: '' }]);
+  });
+
+  it('says which list the controls and add buttons of its two lists belong to', () => {
+    renderEditing(<About variant={variant} content={content} />);
+    const groups = screen.getAllByRole('group').map((group) => group.getAttribute('aria-label')).sort();
+    expect(groups).toEqual(['Absatz 1 von 2', 'Absatz 2 von 2', 'Kennzahl 1 von 2', 'Kennzahl 2 von 2']);
+    expect(screen.getAllByRole('button', { name: /^Hinzufügen/ }).map((button) => button.getAttribute('aria-label')).sort()).toEqual([
+      'Hinzufügen: Absatz', 'Hinzufügen: Kennzahl',
+    ]);
   });
 
   it('adds and removes paragraphs and stats', () => {

@@ -4,6 +4,7 @@ import { EditModeContext } from './EditModeContext';
 /**
  * The controls of a list of a section that the editor changes in place. The component puts them where they belong: nothing is
  * cloned or wrapped, so items that are links or buttons and split layouts stay what they are. `index` counts in all of `items`.
+ * The controls of an item are a group named "<noun> <n> von <m>"; a list that names its noun names its add button with it, too.
  * After a move the same arrow at the item's new place takes the focus. A list that draws only some of its items passes `onMove`
  * to draw the item at that place.
  */
@@ -11,6 +12,7 @@ export function useEditableList<T>(
   path: string,
   items: readonly T[],
   newItem?: () => T,
+  noun?: string,
 ): { controls: (index: number, onMove?: (to: number) => void) => React.ReactNode; add: React.ReactNode } {
   const editMode = useContext(EditModeContext);
   // The arrow to focus once the list is drawn again (`2↓`). The lists are keyed by position, so the focus would stay where it was.
@@ -58,12 +60,14 @@ export function useEditableList<T>(
 
   return {
     controls: (index, onMove) => (
-      <span className="pe-item-controls">
+      <span className="pe-item-controls" role="group" aria-label={`${noun ?? 'Eintrag'} ${index + 1} von ${items.length}`}>
         {arrow('Nach oben verschieben', '↑', index, index - 1, onMove)}
         {arrow('Nach unten verschieben', '↓', index, index + 1, onMove)}
         {button('Entfernen', '×', () => items.filter((_, i) => i !== index))}
       </span>
     ),
-    add: newItem ? button('Hinzufügen', '+ Hinzufügen', () => [...items, newItem()], { className: 'pe-item-add' }) : null,
+    add: newItem
+      ? button(noun ? `Hinzufügen: ${noun}` : 'Hinzufügen', '+ Hinzufügen', () => [...items, newItem()], { className: 'pe-item-add' })
+      : null,
   };
 }

@@ -81,6 +81,29 @@ describe('useEditableList', () => {
     screen.getAllByRole('button').forEach((button) => expect(button).toHaveAttribute('type', 'button'));
   });
 
+  it('names each group of controls after its item and its place; the noun is "Eintrag" unless the component says otherwise', () => {
+    function Named() {
+      const list = useEditableList('items', ['a', 'b'], () => 'neu', 'Absatz');
+      return (
+        <>
+          {list.controls(0)}
+          {list.controls(1)}
+          {list.add}
+        </>
+      );
+    }
+    const { unmount } = renderEditing(<List items={['a', 'b']} newItem={() => 'neu'} />);
+    expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['Eintrag 1 von 2', 'Eintrag 2 von 2']);
+    expect(within(screen.getByRole('group', { name: 'Eintrag 2 von 2' })).getAllByRole('button')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Hinzufügen' })).toBeInTheDocument();
+    unmount();
+
+    renderEditing(<Named />);
+    expect(screen.getByRole('group', { name: 'Absatz 2 von 2' })).toBeInTheDocument();
+    // The visible text stays: the name says what it adds.
+    expect(screen.getByRole('button', { name: 'Hinzufügen: Absatz' })).toHaveTextContent('+ Hinzufügen');
+  });
+
   it('Entfernen calls onChange with the items without that one', () => {
     renderEditing(<List items={['a', 'b', 'c']} />);
     fireEvent.click(byName('Entfernen')[1]);
