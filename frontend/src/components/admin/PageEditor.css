@@ -139,24 +139,23 @@ html:has(.pe-page) { scroll-behavior: auto; }
 :where(.admin-layout) .pe-form-texts dt { font-weight: 600; }
 :where(.admin-layout) .pe-form-texts dd { margin-bottom: .5rem; }
 
+/* The rules for site components apply in a section of the preview only: a tile of the section library is drawn as on the site. */
+
 /* A card clips what does not fit in it: on a small one the overlay scrolls, and its content stays at the bottom while it fits. */
-:where(.admin-layout) .portfolio-card .portfolio-card__overlay { justify-content: flex-start; overflow-y: auto; padding: .75rem; background: linear-gradient(to top, rgba(0, 0, 0, .85), rgba(0, 0, 0, .5)); }
-:where(.admin-layout) .portfolio-card .portfolio-card__overlay > :first-child { margin-top: auto; }
+:where(.admin-layout) .pe-section .portfolio-card .portfolio-card__overlay { justify-content: flex-start; overflow-y: auto; padding: .75rem; background: linear-gradient(to top, rgba(0, 0, 0, .85), rgba(0, 0, 0, .5)); }
+:where(.admin-layout) .pe-section .portfolio-card .portfolio-card__overlay > :first-child { margin-top: auto; }
 /* The site colours the overlay's paragraphs for a light page (styles/base.css `p`): a field pointed at, edited or waiting for text is white. */
-:where(.admin-layout) .portfolio-card__overlay p [data-editable]:hover,
-:where(.admin-layout) .portfolio-card__overlay p [data-editable]:focus,
-:where(.admin-layout) .portfolio-card__overlay p [data-editable]:empty { color: #fff; }
+:where(.admin-layout) .pe-section .portfolio-card__overlay p [data-editable]:hover,
+:where(.admin-layout) .pe-section .portfolio-card__overlay p [data-editable]:focus,
+:where(.admin-layout) .pe-section .portfolio-card__overlay p [data-editable]:empty { color: #fff; }
 
 /* The answers of the split FAQ, all listed while editing: apart from each other. */
-:where(.admin-layout) .faq-split__answer p + p { margin-top: .75rem; padding-top: .75rem; border-top: 1px dashed currentColor; }
+:where(.admin-layout) .pe-section .faq-split__answer p + p { margin-top: .75rem; padding-top: .75rem; border-top: 1px dashed currentColor; }
 /* Numbered like their questions: apart from the order, nothing ties an answer to its question. */
-:where(.admin-layout) .faq-split__questions,
-:where(.admin-layout) .faq-split__answer { counter-reset: pe-faq; }
-:where(.admin-layout) .faq-split__q-btn::before,
-:where(.admin-layout) .faq-split__answer p::before { counter-increment: pe-faq; content: counter(pe-faq) ". "; }
-/* Until PR 116, the site draws a hovered or open question white on `--color-primary`, defined nowhere: the edited text would vanish. These are PR 116's values; drop the rule once it is in. */
-:where(.admin-layout) .page-preview .faq-split__q-btn:hover,
-:where(.admin-layout) .page-preview .faq-split__q-btn.is-active { background: var(--cta-background); color: var(--cta-text); border-color: var(--primary-color); }
+:where(.admin-layout) .pe-section .faq-split__questions,
+:where(.admin-layout) .pe-section .faq-split__answer { counter-reset: pe-faq; }
+:where(.admin-layout) .pe-section .faq-split__q-btn::before,
+:where(.admin-layout) .pe-section .faq-split__answer p::before { counter-increment: pe-faq; content: counter(pe-faq) ". "; }
 
 /* Where a section can be added: a row of its own, never over content. */
 :where(.admin-layout) .pe-insert { display: flex; justify-content: center; padding: .375rem; }

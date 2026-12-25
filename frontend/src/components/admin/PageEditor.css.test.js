@@ -2,12 +2,28 @@ const fs = require('fs');
 const path = require('path');
 const { parseRules } = require('../../utils/cssRules');
 
+const rules = parseRules(fs.readFileSync(path.join(__dirname, 'PageEditor.css'), 'utf8'));
+
 /** The declarations of every rule that names `selector`. */
 const declared = (selector) =>
-  parseRules(fs.readFileSync(path.join(__dirname, 'PageEditor.css'), 'utf8'))
+  rules
     .filter((rule) => rule.selector.split(',').some((part) => part.trim() === `:where(.admin-layout) ${selector}`))
     .map((rule) => rule.body)
     .join(' ');
+
+const selectors = rules.flatMap(({ selector }) => selector.split(',').map((part) => part.trim()));
+
+// A tile of the library is a picture of the site: what the editor changes about a section is for the sections of the preview only.
+test('the editor rules for site components apply inside a section of the preview only', () => {
+  const site = selectors.filter((selector) => /portfolio-card|faq-split/.test(selector));
+  expect(site.length).toBeGreaterThan(0);
+  expect(site.filter((selector) => !selector.startsWith(':where(.admin-layout) .pe-section '))).toEqual([]);
+});
+
+// The site draws the hovered and the open question of the split FAQ in colours of its own (PR 116).
+test('no rule of the editor colours the questions of the split FAQ', () => {
+  expect(selectors.filter((selector) => /faq-split__q-btn(:hover|\.is-active)/.test(selector))).toEqual([]);
+});
 
 test('the select of the section controls has the size and the focus ring of their buttons', () => {
   expect(declared('.pe-section-controls select')).toMatch(/min-width: 24px; min-height: 24px/);
