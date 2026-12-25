@@ -53,8 +53,8 @@ function Split({ items }: { items: string[] }) {
 }
 
 /** Draws a change again, as the editor does. */
-function Editor({ draw }: { draw: (items: string[]) => React.ReactNode }) {
-  const [items, setItems] = useState(['a', 'b', 'c']);
+function Editor({ draw, start = ['a', 'b', 'c'] }: { draw: (items: string[]) => React.ReactNode; start?: string[] }) {
+  const [items, setItems] = useState(start);
   return <EditModeContext.Provider value={{ onChange: (_, value) => setItems(value as string[]) }}>{draw(items)}</EditModeContext.Provider>;
 }
 
@@ -184,6 +184,76 @@ describe('useEditableList', () => {
     press(document.activeElement!);
     expect(order()).toBe(twice);
     expect(buttonOf(moved, name)).toHaveFocus();
+  });
+
+  // Each repeat of a held Enter is a click on the button that then has the focus.
+  it('a held Enter does nothing on any button, a first Enter does', () => {
+    renderEditing(<List items={['a', 'b']} newItem={() => 'neu'} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons).toHaveLength(7);
+    buttons.forEach((button) => {
+      expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
+    });
+  });
+
+  it('after "Entfernen" the focus is on the controls of the item now at that place, or before it after the last: no button', () => {
+    render(<Editor draw={(items) => <List items={items} />} />);
+    const groupAt = (name: string) => screen.getByRole('group', { name });
+
+    press(buttonOf('b', 'Entfernen'));
+    expect(groupAt('Eintrag 2 von 2')).toHaveFocus();
+    expect(groupAt('Eintrag 2 von 2')).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByText('c')).toContainElement(document.activeElement as HTMLElement);
+
+    press(buttonOf('c', 'Entfernen'));
+    expect(groupAt('Eintrag 1 von 1')).toHaveFocus();
+  });
+
+  it('after the last item is removed, the focus is on "+ Hinzufügen"', () => {
+    render(<Editor start={['a']} draw={(items) => <List items={items} newItem={() => 'neu'} />} />);
+
+    press(screen.getByRole('button', { name: 'Entfernen' }));
+
+    expect(screen.getByRole('button', { name: 'Hinzufügen' })).toHaveFocus();
+  });
+
+  it('with no add button, the focus is on the heading of the section, focusable only while it has it', () => {
+    render(
+      <Editor
+        start={['a']}
+        draw={(items) => (
+          <section>
+            <h2>Titel</h2>
+            <List items={items} />
+          </section>
+        )}
+      />,
+    );
+
+    press(screen.getByRole('button', { name: 'Entfernen' }));
+    const heading = screen.getByRole('heading', { name: 'Titel' });
+
+    expect(heading).toHaveFocus();
+    heading.blur();
+    expect(heading).not.toHaveAttribute('tabindex');
+  });
+
+  it('with neither add button nor heading, the focus is on the section itself', () => {
+    const { container } = render(
+      <Editor
+        start={['a']}
+        draw={(items) => (
+          <section>
+            <List items={items} />
+          </section>
+        )}
+      />,
+    );
+
+    press(screen.getByRole('button', { name: 'Entfernen' }));
+
+    expect(container.querySelector('section')).toHaveFocus();
   });
 
   // `opacity` would fade the focus ring of the focused end arrow with it.

@@ -1,12 +1,23 @@
 import React, { useContext, useRef } from 'react';
+import { flushSync } from 'react-dom';
+import { ignoreHeldEnter } from '../utils/ignoreHeldEnter';
 import { EditModeContext } from './EditModeContext';
+
+/** Gives the focus to the heading of `section`, or to the section without one; focusable only while it has the focus. */
+function focusHeadingOf(section: HTMLElement) {
+  const target = section.querySelector<HTMLElement>('h2') ?? section;
+  target.tabIndex = -1;
+  target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+  target.focus();
+}
 
 /**
  * The controls of a list of a section that the editor changes in place. The component puts them where they belong: nothing is
  * cloned or wrapped, so items that are links or buttons and split layouts stay what they are. `index` counts in all of `items`.
  * The controls of an item are a group named "<noun> <n> von <m>"; a list that names its noun names its add button with it, too.
  * After a move the same arrow at the item's new place takes the focus. A list that draws only some of its items passes `onMove`
- * to draw the item at that place.
+ * to draw the item at that place. After a removal the focus is on the group now at that place (the one before it after the last),
+ * else on the add button, else on the section's heading: not on a button that a second Enter would press.
  */
 export function useEditableList<T>(
   path: string,
@@ -17,18 +28,22 @@ export function useEditableList<T>(
   const editMode = useContext(EditModeContext);
   // The arrow to focus once the list is drawn again (`2↓`). The lists are keyed by position, so the focus would stay where it was.
   const toFocus = useRef('');
+  // What is drawn at present, for the focus after a removal.
+  const groups = useRef<(HTMLSpanElement | null)[]>([]);
+  const addButton = useRef<HTMLButtonElement>(null);
   if (!editMode) return { controls: () => null, add: null };
 
-  const button = (label: string, text: string, next?: () => T[], props?: React.ComponentPropsWithRef<'button'>) => (
+  const button = (label: string, text: string, act?: (pressed: HTMLButtonElement) => void, props?: React.ComponentPropsWithRef<'button'>) => (
     <button
       type="button"
       aria-label={label}
       {...props}
+      onKeyDown={ignoreHeldEnter}
       // A control changes the list and nothing else: it must not reach a link, a form or a click handler around it.
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
-        if (next) editMode.onChange(path, next());
+        act?.(event.currentTarget);
       }}
     >
       {text}
@@ -45,7 +60,7 @@ export function useEditableList<T>(
     const move = () => {
       toFocus.current = `${to}${text}`;
       onMove?.(to);
-      return swap(index, to);
+      editMode.onChange(path, swap(index, to));
     };
     return button(label, text, end ? undefined : move, {
       'aria-disabled': end || undefined,
@@ -57,17 +72,34 @@ export function useEditableList<T>(
       },
     });
   };
+  const remove = (index: number, pressed: HTMLButtonElement) => {
+    const section = pressed.closest('section');
+    // Drawn at once, so that the focus can go to what is there afterwards.
+    flushSync(() => editMode.onChange(path, items.filter((_, i) => i !== index)));
+    const target = groups.current[Math.min(index, items.length - 2)] ?? addButton.current;
+    if (target) target.focus();
+    else if (section) focusHeadingOf(section);
+  };
 
   return {
     controls: (index, onMove) => (
-      <span className="pe-item-controls" role="group" aria-label={`${noun ?? 'Eintrag'} ${index + 1} von ${items.length}`}>
+      <span
+        className="pe-item-controls"
+        role="group"
+        aria-label={`${noun ?? 'Eintrag'} ${index + 1} von ${items.length}`}
+        tabIndex={-1}
+        ref={(element) => { groups.current[index] = element; }}
+      >
         {arrow('Nach oben verschieben', '↑', index, index - 1, onMove)}
         {arrow('Nach unten verschieben', '↓', index, index + 1, onMove)}
-        {button('Entfernen', '×', () => items.filter((_, i) => i !== index))}
+        {button('Entfernen', '×', (pressed) => remove(index, pressed))}
       </span>
     ),
     add: newItem
-      ? button(noun ? `Hinzufügen: ${noun}` : 'Hinzufügen', '+ Hinzufügen', () => [...items, newItem()], { className: 'pe-item-add' })
+      ? button(noun ? `Hinzufügen: ${noun}` : 'Hinzufügen', '+ Hinzufügen', () => editMode.onChange(path, [...items, newItem()]), {
+          className: 'pe-item-add',
+          ref: addButton,
+        })
       : null,
   };
 }

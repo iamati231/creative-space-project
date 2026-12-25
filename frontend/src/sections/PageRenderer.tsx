@@ -9,7 +9,8 @@ import { isDrawn } from './drawn';
 import { SectionRenderer, SectionRendererProps } from './SectionRenderer';
 import SectionBoundary from './SectionBoundary';
 import { EditModeContext } from './EditModeContext';
-import SectionLibraryPanel, { ignoreHeldEnter } from '../components/admin/SectionLibraryPanel';
+import SectionLibraryPanel from '../components/admin/SectionLibraryPanel';
+import { ignoreHeldEnter } from '../utils/ignoreHeldEnter';
 import type { SectionType } from './schema';
 import type { PageModel } from './types';
 

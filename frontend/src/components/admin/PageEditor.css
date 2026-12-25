@@ -119,12 +119,15 @@ html:has(.pe-page) { scroll-behavior: auto; }
 :where(.admin-layout) .pe-section-controls .pe-drag-handle { cursor: grab; touch-action: none; }
 /* An end button keeps the focus after its move, so its arrow alone is dimmed: `opacity` would fade the focus ring as well. */
 :where(.admin-layout) .pe-section-controls button[aria-disabled='true'] { color: color-mix(in srgb, var(--text-main) 50%, transparent); cursor: default; }
-/* Two colours: the ring is seen on a light section and on a dark one. With `.pe-section-controls button` it outranks the site's `[tabindex]:focus-visible`, which comes later in the bundle. */
+/* Two colours: the ring is seen on a light section and on a dark one. With `.pe-section-controls button` it outranks the site's `[tabindex]:focus-visible`, which comes later in the bundle.
+   Inside a section, what takes the focus after "Entfernen" in a list (an item's controls, or a heading): also after one by mouse, so
+   the ring is not left to :focus-visible. */
 :where(.admin-layout) .pe-section-controls button:focus-visible,
 :where(.admin-layout) .pe-section-controls select:focus-visible,
 :where(.admin-layout) .pe-insert button:focus-visible,
 :where(.admin-layout) .pe-library-head button:focus-visible,
-:where(.admin-layout) p.pe-empty:focus { outline: 2px solid var(--text-main); outline-offset: 0; box-shadow: 0 0 0 4px var(--admin-card-bg, #fff); }
+:where(.admin-layout) p.pe-empty:focus,
+:where(.admin-layout) .pe-section [tabindex='-1']:focus { outline: 2px solid var(--text-main); outline-offset: 0; box-shadow: 0 0 0 4px var(--admin-card-bg, #fff); }
 /* What is shown once no section is drawn, in the admin's colours like the controls. The focus goes there after the last removal,
    also after one by mouse, so its ring is not left to :focus-visible. */
 :where(.admin-layout) .pe-empty { margin: 0; padding: 1rem; border: 1px dashed var(--border-subtle); border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); }

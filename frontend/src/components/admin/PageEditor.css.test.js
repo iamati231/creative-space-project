@@ -59,6 +59,11 @@ test.each(['*', '*::before', '*::after'])('nothing in a tile of the library is a
   expect(declared(`.pe-thumbnail ${part}`)).toContain('animation: none !important; transition: none !important;');
 });
 
+// After "Entfernen" in a list, also one by mouse, the focus goes to an item's controls or to a heading of the section.
+test('what takes the focus inside a section of the preview shows a ring', () => {
+  expect(declared(".pe-section [tabindex='-1']:focus")).toMatch(/outline: 2px solid var\(--text-main\)/);
+});
+
 test('the empty list shows its focus', () => {
   // After the last removal by mouse, :focus-visible would draw nothing.
   expect(declared('p.pe-empty:focus')).toMatch(/outline: 2px solid/);

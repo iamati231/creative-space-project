@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { ADDABLE_TYPES, definitionOf } from '../../sections/registry';
 import type { SectionType } from '../../sections/schema';
+import { ignoreHeldEnter } from '../../utils/ignoreHeldEnter';
 import SectionThumbnail from './SectionThumbnail';
 
 const TYPE_NAMES: Partial<Record<SectionType, string>> = {
@@ -21,11 +22,6 @@ const TYPE_NAMES: Partial<Record<SectionType, string>> = {
 
 // Their pictures have no field in the editor yet, so a new one stays empty.
 const NO_PICTURES: SectionType[] = ['portfolio', 'gallery'];
-
-/** A held Enter repeats, and on a button every repeat is a click: the library would open and close for as long as the key is down. */
-export function ignoreHeldEnter(event: React.KeyboardEvent) {
-  if (event.key === 'Enter' && event.repeat) event.preventDefault();
-}
 
 /**
  * The section library (#47): every variant of every type that can be added, drawn with the content a new section starts with, in a modal
