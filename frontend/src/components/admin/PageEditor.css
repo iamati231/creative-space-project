@@ -100,8 +100,9 @@
 
 /* No smooth scrolling while the editor is open (styles/base.css sets it for the site): dnd-kit counts a scroll that runs on after a pickup as a drag, and its auto-scroll crawls. */
 html:has(.pe-page) { scroll-behavior: auto; }
-/* The controls of a section lie over its top left corner and take no room of their own. A dragged section is above its neighbours. */
-:where(.admin-layout) .pe-section { position: relative; }
+/* The controls of a section lie over its top left corner and take no room of their own. A dragged section is above its neighbours.
+   No scroll anchoring on the sections: it would hold the neighbours of a moved one still, and scroll the dropped section out of view. */
+:where(.admin-layout) .pe-section { position: relative; overflow-anchor: none; }
 :where(.admin-layout) .pe-section--dragging { z-index: 6; }
 /* A moved bar is scrolled to: the scroll margin keeps its focus ring inside the view. */
 :where(.admin-layout) .pe-section-controls { position: absolute; top: .5rem; left: .5rem; z-index: 5; display: flex; gap: .25rem; scroll-margin: .5rem; }

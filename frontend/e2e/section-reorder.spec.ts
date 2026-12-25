@@ -108,6 +108,31 @@ test.describe('Admin: reordering the sections of a page (#47)', () => {
     expect(restored.ok(), `putting the pages back: ${restored.status()} ${await restored.text()}`).toBeTruthy();
   });
 
+  test('keyboard: three places, past a section as tall as the screen', async ({ page, request }) => {
+    const id = await openEditor(page, request, LONG);
+    // What makes this a test of scrolling: the hero fills the screen, and the page is several screens long.
+    const screen = await page.evaluate(() => ({ height: innerHeight, page: document.documentElement.scrollHeight }));
+    expect((await page.locator('section#hero').boundingBox())!.height).toBeGreaterThanOrEqual(screen.height);
+    expect(screen.page).toBeGreaterThan(3 * screen.height);
+
+    await handle(page, 1).focus();
+    await press(page, 'Space', `${at(1, 5)} aufgenommen.`);
+    const start = await page.evaluate(() => scrollY);
+    await press(page, 'ArrowDown', at(2, 5));
+    await press(page, 'ArrowDown', at(3, 5));
+    await press(page, 'ArrowDown', at(4, 5));
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(start + screen.height);
+
+    // The drop leaves the section where the drag showed it, with the focus on its handle: the page does not jump.
+    const dragged = page.locator('.pe-section').filter({ has: page.locator('section#cta') });
+    await dragged.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished))); // it eases into place
+    const shown = (await dragged.boundingBox())!.y;
+    await press(page, 'Space', `${at(4, 5)} abgelegt.`);
+    await expect(handle(page, 4)).toBeFocused();
+    expect(Math.abs((await dragged.boundingBox())!.y - shown)).toBeLessThan(2);
+    await saveAndPublish(page, request, id, [HERO, TEXT, FAQ, CTA, ABOUT]);
+  });
+
   test('mouse: a drag held at the bottom of the screen scrolls on to the last place', async ({ page, request }) => {
     const id = await openEditor(page, request, LONG);
     await handle(page, 1).hover();
