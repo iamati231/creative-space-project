@@ -1,10 +1,11 @@
 /**
  * #47: the texts of a STANDARD page's section, typed into the preview of the page editor, saved as a draft and published, all
  * through the real UI. The page is created through the API and every page put back afterwards, as in blog-post-authoring.spec.ts.
- * One login, through the UI, whose token serves the API calls too: the backend allows 5 a minute, and CI retries a failed test.
+ * One login, through the UI, shared with section-reorder.spec.ts (support/adminToken.ts); its token serves the API calls too.
  * Desktop only (playwright.config.ts): it writes pages.
  */
 import { test, expect } from '@playwright/test';
+import { adminToken } from './support/adminToken';
 
 const ADMIN_USERNAME = process.env.E2E_ADMIN_USERNAME || '';
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || '';
@@ -31,13 +32,10 @@ test.describe('Admin: editing the sections of a page in place (#47)', () => {
     expect(restored.ok(), `putting the pages back: ${restored.status()} ${await restored.text()}`).toBeTruthy();
   });
 
-  test('type into the hero, save the draft, publish: the public page has the new texts', async ({ page, request }) => {
-    await page.goto('/admin/login');
-    await page.getByTestId('admin-username-input').fill(ADMIN_USERNAME);
-    await page.getByTestId('admin-password-input').fill(ADMIN_PASSWORD);
-    await page.getByTestId('admin-login-submit').click();
-    await page.waitForURL('**/admin/dashboard');
-    auth = { Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem('admin_token'))}` };
+  test('type into the hero, save the draft, publish: the public page has the new texts', async ({ browser, page, request }) => {
+    const token = await adminToken(browser);
+    await page.addInitScript((value) => localStorage.setItem('admin_token', value), token);
+    auth = { Authorization: `Bearer ${token}` };
 
     const exported = await request.get('/api/admin/pages/export', { headers: auth });
     expect(exported.ok(), `snapshot of the pages: ${exported.status()}`).toBeTruthy();

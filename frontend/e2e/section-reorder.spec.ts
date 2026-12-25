@@ -1,10 +1,11 @@
 /**
  * #47: the sections of a STANDARD page, moved in the preview of the page editor by keyboard, by their buttons and with the mouse, saved
  * as a draft and published, all through the real UI. The page is created through the API and every page put back after each test, as in
- * section-editor-inline.spec.ts. One login, through the UI, for the whole file: the backend allows 5 a minute, and CI retries a failed
- * test. Desktop only (playwright.config.ts): it writes pages.
+ * section-editor-inline.spec.ts, with which it shares one login through the UI (support/adminToken.ts). Desktop only
+ * (playwright.config.ts): it writes pages.
  */
 import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { adminToken } from './support/adminToken';
 
 const ADMIN_USERNAME = process.env.E2E_ADMIN_USERNAME || '';
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || '';
@@ -68,6 +69,10 @@ async function openEditor(page: Page, request: APIRequestContext, sections: Sect
   const id: number = (await created.json()).data.id;
   await page.goto(`/admin/pages/${id}`);
   await expect(handle(page, sections.length)).toBeVisible();
+  // A web font that arrives during a drag changes heights dnd-kit has already measured. The theme asks for the font's stylesheet only
+  // once the branding is in, so `fonts.ready` alone can come before the font is known at all.
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => document.fonts.ready);
   return id;
 }
 
@@ -93,18 +98,11 @@ test.describe('Admin: reordering the sections of a page (#47)', () => {
   // Serial: a failed test does not start a new worker for the rest, which would log in again.
   test.describe.configure({ mode: 'serial' });
 
-  test.beforeAll(async ({ browser }) => {
-    const page = await browser.newPage();
-    await page.goto('/admin/login');
-    await page.getByTestId('admin-username-input').fill(ADMIN_USERNAME);
-    await page.getByTestId('admin-password-input').fill(ADMIN_PASSWORD);
-    await page.getByTestId('admin-login-submit').click();
-    await page.waitForURL('**/admin/dashboard');
-    token = (await page.evaluate(() => localStorage.getItem('admin_token')))!;
-    const exported = await page.request.get('/api/admin/pages/export', { headers: auth() });
+  test.beforeAll(async ({ browser, request }) => {
+    token = await adminToken(browser);
+    const exported = await request.get('/api/admin/pages/export', { headers: auth() });
     expect(exported.ok(), `snapshot of the pages: ${exported.status()}`).toBeTruthy();
     baseline = await exported.text();
-    await page.close();
   });
 
   test.beforeEach(async ({ page }) => {
