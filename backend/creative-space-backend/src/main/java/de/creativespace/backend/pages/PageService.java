@@ -63,10 +63,13 @@ public class PageService {
                            RevisionView draft, RevisionView published,
                            LocalDateTime createdAt, LocalDateTime updatedAt) {}
 
-    /** Lightweight row for the admin list (no content). */
+    /**
+     * Lightweight row for the admin list (no content). {@code title} and {@code slug} name the row: those of the published
+     * revision, else of the draft, else (neither) of the newest revision; null if the page has no revision left.
+     */
     public record PageSummary(Long id, PageState state, Long version, String activeSlug, boolean activeHome,
                               String draftSlug, String draftTitle, String publishedTitle,
-                              LocalDateTime publishedAt, LocalDateTime updatedAt) {}
+                              LocalDateTime publishedAt, LocalDateTime updatedAt, String title, String slug) {}
 
     /** What an anonymous visitor may see: published revision data only, never the draft. */
     public record PublicPageView(String slug, String title, boolean home, PageType type, boolean navVisible,
@@ -280,7 +283,11 @@ public class PageService {
                         .flatMap(p -> Stream.of(p.getDraftRevisionId(), p.getPublishedRevisionId()))
                         .filter(Objects::nonNull).toList())
                 .stream().collect(Collectors.toMap(PageRevision::getId, Function.identity()));
-        return all.stream().map(p -> summary(p, byId)).toList();
+        // A page with neither pointer (unpublished, or its only draft discarded) is named after its newest revision.
+        List<Long> unpointed = all.stream().filter(p -> stateOf(p) == PageState.UNPUBLISHED).map(Page::getId).toList();
+        Map<Long, PageRevision> newest = unpointed.isEmpty() ? Map.of() : revisions.findNewestOfPages(unpointed)
+                .stream().collect(Collectors.toMap(PageRevision::getPageId, Function.identity()));
+        return all.stream().map(p -> summary(p, byId, newest)).toList();
     }
 
     /**
@@ -403,12 +410,14 @@ public class PageService {
         auditLogService.log(action, "PAGE", String.valueOf(page.getId()), details);
     }
 
-    private static PageSummary summary(Page page, Map<Long, PageRevision> byId) {
+    private static PageSummary summary(Page page, Map<Long, PageRevision> byId, Map<Long, PageRevision> newest) {
         PageRevision draft = byId.get(page.getDraftRevisionId());
         PageRevision published = byId.get(page.getPublishedRevisionId());
+        PageRevision named = published != null ? published : draft != null ? draft : newest.get(page.getId());
         return new PageSummary(page.getId(), stateOf(page), page.getVersion(), page.getActiveSlug(), page.isActiveIsHome(),
                 draft == null ? null : draft.getSlug(), draft == null ? null : draft.getTitle(),
-                published == null ? null : published.getTitle(), page.getPublishedAt(), page.getUpdatedAt());
+                published == null ? null : published.getTitle(), page.getPublishedAt(), page.getUpdatedAt(),
+                named == null ? null : named.getTitle(), named == null ? null : named.getSlug());
     }
 
     private PageView view(Page page) {

@@ -11,12 +11,11 @@ interface PageSummary {
   id: number;
   state: PageState;
   version: number;
-  activeSlug: string;
   activeHome: boolean;
-  activeTitle: string;
-  draftTitle: string | null;
-  draftSlug: string | null;
-  lastModified: string;
+  /** Null, like `slug`, only when the page has no revision left (its only draft was discarded). */
+  title: string | null;
+  slug: string | null;
+  updatedAt: string;
 }
 
 const STATE_LABEL: Record<PageState, string> = {
@@ -87,17 +86,17 @@ function PagesManager() {
               {pages.map((p) => (
                 <tr key={p.id} className="pm-row">
                   <td>
-                    <span className="pm-title">{p.activeTitle || p.draftTitle}</span>
+                    <span className="pm-title">{p.title || '(ohne Titel)'}</span>
                     {p.activeHome && <span className="pm-home-badge" title="Startseite">🏠</span>}
                   </td>
-                  <td><code className="pm-slug">/{p.activeSlug || p.draftSlug}</code></td>
+                  <td>{p.slug ? <code className="pm-slug">/{p.slug}</code> : '—'}</td>
                   <td>
                     <span className={`pm-badge ${STATE_CLASS[p.state]}`}>
                       {STATE_LABEL[p.state]}
                     </span>
                   </td>
                   <td className="pm-date">
-                    {p.lastModified ? new Date(p.lastModified).toLocaleString('de-DE') : '—'}
+                    {p.updatedAt ? new Date(p.updatedAt).toLocaleString('de-DE') : '—'}
                   </td>
                   <td>
                     <button className="pm-btn pm-btn--sm" onClick={() => navigate(`/admin/pages/${p.id}`)}>
