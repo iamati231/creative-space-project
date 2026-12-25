@@ -252,6 +252,34 @@ test('a chosen variant is drawn at once and sent only by the next save, with the
   expect(await savedContent()).toEqual([{ ...HERO, variant: 'split' }, ABOUT]);
 });
 
+describe('the controls of a section', () => {
+  const originalScrollIntoView = Element.prototype.scrollIntoView;
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = jest.fn(); // jsdom has none
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    Element.prototype.scrollIntoView = originalScrollIntoView;
+  });
+
+  const press = (name: string) => fireEvent.click(preview().getByRole('button', { name }));
+
+  test('a removal the user agreed to is gone from the next save, one not agreed to is not', async () => {
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+    load([HERO, ABOUT]);
+    await screen.findByText('Hallo');
+
+    press('Section 1 entfernen');
+    confirm.mockReturnValue(true);
+    press('Section 2 entfernen');
+    save();
+
+    expect(await savedContent()).toEqual([HERO]);
+    // One question for each click: the editor does not ask again.
+    expect(confirm).toHaveBeenCalledTimes(2);
+  });
+});
+
 test('keeping the server version after a conflict draws its sections and drops the local edit', async () => {
   const server = { ...HERO, content: { title: 'Vom Server' } };
   (api.pageSaveDraft as jest.Mock)

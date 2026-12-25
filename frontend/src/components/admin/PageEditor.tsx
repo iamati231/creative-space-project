@@ -240,6 +240,9 @@ function PageEditor() {
   const onVariantChange = (sectionId: string, variant: string) =>
     setSections(prev => prev.map(s => (s.id === sectionId ? { ...s, variant } as Section : s)));
 
+  // PageRenderer has asked the user before it calls this.
+  const onRemoveSection = (sectionId: string) => setSections(prev => prev.filter(s => s.id !== sectionId));
+
   const draft = () => {
     // PageEditor has no UI for translations yet: a save must send the existing revision's translationsSnapshot back unchanged,
     // never null, which would wipe it, exactly as a null `seo` used to (see PageEditor.seo.test.tsx).
@@ -480,6 +483,7 @@ function PageEditor() {
                 onSectionsChange={onSectionsChange}
                 onReorder={onReorder}
                 onVariantChange={onVariantChange}
+                onRemoveSection={onRemoveSection}
               />
             </section>
 

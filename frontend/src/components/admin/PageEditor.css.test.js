@@ -15,6 +15,12 @@ test('the select of the section controls has the size and the focus ring of thei
   expect(declared('.pe-section-controls')).toMatch(/flex-wrap: wrap;.*max-width: calc\(100% - 1rem\)/);
 });
 
+test('a section without height keeps its bar off the next one, and the empty list shows its focus', () => {
+  expect(declared('.pe-section')).toMatch(/min-height: 2\.5rem/);
+  // After the last removal by mouse, :focus-visible would draw nothing.
+  expect(declared('p.pe-empty:focus')).toMatch(/outline: 2px solid/);
+});
+
 // The focus stays on a button that has moved its section to an end: `opacity` on the button would fade its focus ring with it.
 test('an end button of the section controls is dimmed without opacity, so its focus ring stays', () => {
   const end = parseRules(fs.readFileSync(path.join(__dirname, 'PageEditor.css'), 'utf8')).filter(
