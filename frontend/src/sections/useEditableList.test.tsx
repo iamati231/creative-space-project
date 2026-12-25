@@ -1,7 +1,11 @@
-import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import React, { useState } from 'react';
+import fs from 'fs';
+import path from 'path';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { EditModeContext } from './EditModeContext';
 import { useEditableList } from './useEditableList';
+
+const { findRuleBody } = require('../utils/cssRules');
 
 const onChange = jest.fn();
 const renderEditing = (ui: React.ReactElement) =>
@@ -15,7 +19,8 @@ function List({ items, newItem }: { items: string[]; newItem?: () => string }) {
     <>
       <ul>
         {items.map((item, i) => (
-          <li key={item}>
+          // Keyed by position, as the lists of the sections are.
+          <li key={i}>
             {item}
             {list.controls(i)}
           </li>
@@ -26,7 +31,42 @@ function List({ items, newItem }: { items: string[]; newItem?: () => string }) {
   );
 }
 
+/** The first item stands apart from the others, as in the featured layouts. */
+function Split({ items }: { items: string[] }) {
+  const list = useEditableList('items', items);
+  return (
+    <>
+      <div>
+        {items[0]}
+        {list.controls(0)}
+      </div>
+      <ul>
+        {items.slice(1).map((item, i) => (
+          <li key={i}>
+            {item}
+            {list.controls(i + 1)}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Draws a change again, as the editor does. */
+function Editor({ draw }: { draw: (items: string[]) => React.ReactNode }) {
+  const [items, setItems] = useState(['a', 'b', 'c']);
+  return <EditModeContext.Provider value={{ onChange: (_, value) => setItems(value as string[]) }}>{draw(items)}</EditModeContext.Provider>;
+}
+
+const UP = 'Nach oben verschieben';
+const DOWN = 'Nach unten verschieben';
 const byName = (name: string) => screen.getAllByRole('button', { name });
+const buttonOf = (item: string, name: string) => within(screen.getByText(item)).getByRole('button', { name });
+/** As a key press does it: a click alone does not focus in jsdom. */
+const press = (button: Element) => {
+  (button as HTMLElement).focus();
+  fireEvent.click(button);
+};
 
 describe('useEditableList', () => {
   it('no context: exactly the items, no buttons', () => {
@@ -48,14 +88,19 @@ describe('useEditableList', () => {
     expect(onChange).toHaveBeenCalledWith('items', ['a', 'c']);
   });
 
-  it('move buttons swap neighbours and are disabled at the ends', () => {
+  it('move buttons swap neighbours; at the ends they are aria-disabled and do nothing', () => {
     const items = ['a', 'b', 'c'];
     renderEditing(<List items={items} />);
-    const up = byName('Nach oben verschieben');
-    const down = byName('Nach unten verschieben');
-    expect(up[0]).toBeDisabled();
-    expect(down[2]).toBeDisabled();
-    [up[1], up[2], down[0], down[1]].forEach((button) => expect(button).toBeEnabled());
+    const up = byName(UP);
+    const down = byName(DOWN);
+    [up[0], down[2]].forEach((button) => {
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(button);
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    [up[1], up[2], down[0], down[1]].forEach((button) => expect(button).not.toHaveAttribute('aria-disabled'));
+    // Not `disabled`: an end button has to take the focus of the item that moves there.
+    screen.getAllByRole('button').forEach((button) => expect(button).toBeEnabled());
 
     fireEvent.click(up[1]);
     expect(onChange).toHaveBeenLastCalledWith('items', ['b', 'a', 'c']);
@@ -90,9 +135,51 @@ describe('useEditableList', () => {
         <List items={['a', 'b']} newItem={() => 'neu'} />
       </a>,
     );
-    const enabled = screen.getAllByRole('button').filter((button) => !button.hasAttribute('disabled'));
-    enabled.forEach((button) => expect(fireEvent.click(button)).toBe(false));
-    expect(onChange).toHaveBeenCalledTimes(enabled.length);
+    // The end buttons too: they change nothing, but their click must not get out either.
+    const buttons = screen.getAllByRole('button');
+    buttons.forEach((button) => expect(fireEvent.click(button)).toBe(false));
+    expect(onChange).toHaveBeenCalledTimes(buttons.filter((button) => !button.hasAttribute('aria-disabled')).length);
     expect(outer).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [UP, 'c', 'a,c,b', 'c,a,b'],
+    [DOWN, 'a', 'b,a,c', 'b,c,a'],
+  ])('"%s": the focus goes with the item, also into the end place', (name, moved, once, twice) => {
+    render(<Editor draw={(items) => <List items={items} />} />);
+    const order = () => screen.getAllByRole('listitem').map((li) => li.firstChild!.textContent).join();
+
+    press(buttonOf(moved, name));
+    expect(order()).toBe(once);
+    expect(buttonOf(moved, name)).toHaveFocus();
+
+    press(document.activeElement!);
+    expect(order()).toBe(twice);
+    expect(buttonOf(moved, name)).toHaveFocus();
+    expect(buttonOf(moved, name)).toHaveAttribute('aria-disabled', 'true');
+
+    press(document.activeElement!);
+    expect(order()).toBe(twice);
+    expect(buttonOf(moved, name)).toHaveFocus();
+  });
+
+  // `opacity` would fade the focus ring of the focused end arrow with it.
+  it('the editor draws an end arrow disabled by its colour, one that forced colours keep', () => {
+    const css = fs.readFileSync(path.join(__dirname, '../components/admin/PageEditor.css'), 'utf8');
+    const body = findRuleBody(css, ":where(.admin-layout) .pe-item-controls button[aria-disabled='true']");
+    expect(body).toMatch(/color:\s*GrayText/);
+    expect(body).not.toMatch(/opacity|outline/);
+  });
+
+  it('the focus goes with an item from one part of a layout to another', () => {
+    render(<Editor draw={(items) => <Split items={items} />} />);
+
+    press(buttonOf('b', UP));
+    expect(screen.getByText('b').tagName).toBe('DIV');
+    expect(buttonOf('b', UP)).toHaveFocus();
+
+    press(buttonOf('b', DOWN));
+    expect(screen.getByText('b').tagName).toBe('LI');
+    expect(buttonOf('b', DOWN)).toHaveFocus();
   });
 });
