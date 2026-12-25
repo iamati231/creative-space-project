@@ -20,6 +20,14 @@ test('the editor rules for site components apply inside a section of the preview
   expect(site.filter((selector) => !selector.startsWith(':where(.admin-layout) .pe-section '))).toEqual([]);
 });
 
+// Worst case for the overlay's text: a white picture, at the top of the scrim. White there, the subtitle's at .85 (App.css), has
+// 4.5:1 from a top stop of .6 on.
+test('the text of the portfolio overlay is white, on a scrim dark enough for a white picture', () => {
+  const top = declared('.pe-section .portfolio-card .portfolio-card__overlay').match(/rgba\(0, 0, 0, (\.\d+)\)\)/);
+  expect(Number(top[1])).toBeGreaterThanOrEqual(0.6);
+  expect(declared('.pe-section .portfolio-card__overlay p')).toContain('color: #fff;');
+});
+
 // The site draws the hovered and the open question of the split FAQ in colours of its own (PR 116).
 test('no rule of the editor colours the questions of the split FAQ', () => {
   expect(selectors.filter((selector) => /faq-split__q-btn(:hover|\.is-active)/.test(selector))).toEqual([]);
