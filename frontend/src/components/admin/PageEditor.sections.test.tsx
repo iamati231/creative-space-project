@@ -159,7 +159,7 @@ describe('moving a section', () => {
     await moveDown(1);
     await waitFor(() => expect(handle(2)).toHaveFocus());
     // Read out by dnd-kit's region alone, as the order changes underneath (spec §4).
-    expect(preview().getAllByRole('status').map((region) => region.textContent)).toEqual(['Section an Position 2 von 2', '']);
+    expect(preview().getAllByRole('status').map((region) => region.textContent)).toEqual(['Section an Position 2 von 2 abgelegt.', '']);
     // A drag does its own scrolling: only a move by button brings the controls into view afterwards.
     expect(scrollIntoView).not.toHaveBeenCalled();
     save();

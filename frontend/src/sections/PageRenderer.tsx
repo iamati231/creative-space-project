@@ -202,7 +202,7 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
     if (over && over.id !== active.id) onReorder!(String(active.id), String(over.id));
   };
 
-  // dnd-kit's own announcements are English. A drop after a move returns the words already there, so the move is not read twice.
+  // dnd-kit's own announcements are English. The drop names the place again: without new words it is not heard that the section has landed.
   const announcements: Announcements = {
     onDragStart: ({ active }) => {
       readOver.current = active.id;
@@ -213,7 +213,7 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
       readOver.current = over.id;
       return placeOf(over.id);
     },
-    onDragEnd: ({ active, over }) => placeOf(over?.id ?? active.id),
+    onDragEnd: ({ active, over }) => `${placeOf(over?.id ?? active.id)} abgelegt.`,
     onDragCancel: ({ active }) => `Verschieben abgebrochen, ${placeOf(active.id)}.`,
   };
 

@@ -171,17 +171,17 @@ describe('PageRenderer, reading out a move', () => {
       await pressKey(document.body, code);
       expect(said()).toEqual([`Section an Position ${place} von 3`, '']);
     }
-    // The drop's words are the last move's, so nothing changes and nothing is read twice.
+    // The drop is confirmed: without new words it would not be heard that the section has landed.
     await pressKey(document.body, 'Space');
-    expect(said()).toEqual(['Section an Position 2 von 3', '']);
+    expect(said()).toEqual(['Section an Position 2 von 3 abgelegt.', '']);
   });
 
-  it('says the place on a drop without a move', async () => {
+  it('confirms a drop without a move', async () => {
     renderSortable();
 
     await pressToDrag(handles()[0], 'Space');
 
-    expect(said()).toEqual(['Section an Position 1 von 3', '']);
+    expect(said()).toEqual(['Section an Position 1 von 3 abgelegt.', '']);
   });
 
   it('says where the section is back at when a drag is cancelled', async () => {
