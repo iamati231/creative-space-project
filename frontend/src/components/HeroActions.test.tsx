@@ -5,6 +5,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import HeroActions from './HeroActions';
+import { EditModeContext } from '../sections/EditModeContext';
 
 const both = { primary: { label: 'Kontakt', href: '#contact' }, secondary: { label: 'Arbeiten', href: '#portfolio' } };
 
@@ -59,6 +60,15 @@ describe('HeroActions', () => {
     ['both buttons without a label', { primary: { href: '#a' }, secondary: { label: '' } }],
   ])('draws nothing, not even an empty wrapper, for %s', (_name, props) => {
     const { container } = render(<HeroActions {...props} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('keeps a button with a cleared label editable in the editor, and does not draw it outside', () => {
+    const cleared = <HeroActions primary={{ label: '' }} secondary={{ label: '' }} />;
+    const { container, rerender } = render(<EditModeContext.Provider value={{ onChange: jest.fn() }}>{cleared}</EditModeContext.Provider>);
+    expect(screen.getAllByRole('textbox').map((field) => field.getAttribute('aria-label'))).toEqual(['Erster Button', 'Zweiter Button']);
+
+    rerender(cleared);
     expect(container).toBeEmptyDOMElement();
   });
 });

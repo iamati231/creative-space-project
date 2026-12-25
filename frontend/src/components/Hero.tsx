@@ -5,6 +5,7 @@ import { safeHref, safeMediaSrc } from '../utils/safeUrl';
 import ResponsiveImage from './ResponsiveImage';
 import HeroActions from './HeroActions';
 import { useContent } from '../context/ContentContext';
+import { Editable } from '../sections/Editable';
 import type { SectionProps } from '../sections/types';
 
 /**
@@ -32,8 +33,8 @@ const Hero: React.FC<SectionProps<'hero'>> = ({ content, variant, anchor = 'hero
   // If any text has a different language from the page root, every text needs an explicit mark.
   const isMixed = [titleLang, subtitleLang, btnLang, scrollLang].some((l) => l !== uiLang);
 
-  const heading = <h1 className="hero-title" lang={isMixed ? titleLang : undefined}>{title}</h1>;
-  const lead = <p className="hero-subtitle" lang={isMixed ? subtitleLang : undefined}>{subtitle}</p>;
+  const heading = <h1 className="hero-title" lang={isMixed ? titleLang : undefined}><Editable path="title" placeholder="Titel">{title}</Editable></h1>;
+  const lead = <p className="hero-subtitle" lang={isMixed ? subtitleLang : undefined}><Editable path="subtitle" placeholder="Untertitel">{subtitle}</Editable></p>;
   const actions = (
     <div lang={isMixed ? btnLang : undefined}>
       <HeroActions primary={buttons?.primary} secondary={buttons?.secondary} />

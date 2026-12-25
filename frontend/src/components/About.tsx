@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import ResponsiveImage from './ResponsiveImage';
 import { safeHref } from '../utils/safeUrl';
 import { useContent } from '../context/ContentContext';
+import { Editable } from '../sections/Editable';
+import { useEditableList } from '../sections/useEditableList';
 import type { SectionProps } from '../sections/types';
 
 const About: React.FC<SectionProps<'about'>> = ({ content, variant, anchor = 'about' }) => {
@@ -15,36 +17,59 @@ const About: React.FC<SectionProps<'about'>> = ({ content, variant, anchor = 'ab
   const btnLang = langOf('content.about.button.label');
   const badgeLang = langOf('content.about.badge');
 
-  const statsEl = stats.length > 0 && (
-    <div className="about-stats">
-      {stats.map((stat: any, i: number) => {
-        const labelLang = langOf(`content.about.stats.${i}.label`);
+  const paragraphList = useEditableList('paragraphs', paragraphs, () => '');
+  const statList = useEditableList('stats', stats, () => ({ value: '', label: '' }));
+
+  const headings = (
+    <>
+      <h2 className="section-title" lang={titleLang !== uiLang ? titleLang : undefined}><Editable path="sectionTitle" placeholder="Abschnittstitel">{sectionTitle}</Editable></h2>
+      <h3 lang={headingLang !== uiLang ? headingLang : undefined}><Editable path="heading" placeholder="Überschrift">{heading}</Editable></h3>
+    </>
+  );
+  const paragraphsEl = (
+    <>
+      {paragraphs.map((p: string, i: number) => {
+        const pLang = langOf(`content.about.paragraphs.${i}`);
         return (
-          <div key={i} className="stat-item">
-            <span className="stat-value">{stat.value}</span>
-            <span className="stat-label" lang={labelLang !== uiLang ? labelLang : undefined}>{stat.label}</span>
-          </div>
+          <p key={i} lang={pLang !== uiLang ? pLang : undefined}>
+            <Editable path={`paragraphs.${i}`} placeholder="Absatz">{p}</Editable>
+            {paragraphList.controls(i)}
+          </p>
         );
       })}
-    </div>
+      {paragraphList.add}
+    </>
+  );
+  const statItems = stats.map((stat: any, i: number) => {
+    const labelLang = langOf(`content.about.stats.${i}.label`);
+    return (
+      <div key={i} className="stat-item">
+        <span className="stat-value"><Editable path={`stats.${i}.value`} placeholder="Kennzahl">{stat.value}</Editable></span>
+        <span className="stat-label" lang={labelLang !== uiLang ? labelLang : undefined}><Editable path={`stats.${i}.label`} placeholder="Bezeichnung">{stat.label}</Editable></span>
+        {statList.controls(i)}
+      </div>
+    );
+  });
+  const statsEl = (
+    <>
+      {stats.length > 0 && <div className="about-stats">{statItems}</div>}
+      {statList.add}
+    </>
+  );
+  const link = (
+    <a href={safeHref(button?.href) ?? '#'} className="btn btn-primary" lang={btnLang !== uiLang ? btnLang : undefined}>
+      <Editable path="button.label" placeholder="Button">{button?.label || 'Mehr erfahren'}</Editable>
+    </a>
   );
 
   if (variant === 'editorial') {
     return (
       <section id={anchor} className="about about--editorial">
         <div className="container">
-          <h2 className="section-title" lang={titleLang !== uiLang ? titleLang : undefined}>{sectionTitle}</h2>
-          <h3 lang={headingLang !== uiLang ? headingLang : undefined}>{heading}</h3>
-          {paragraphs.map((p: string, i: number) => {
-            const pLang = langOf(`content.about.paragraphs.${i}`);
-            return <p key={i} lang={pLang !== uiLang ? pLang : undefined}>{p}</p>;
-          })}
+          {headings}
+          {paragraphsEl}
           {statsEl}
-          {button && (
-            <a href={safeHref(button?.href) ?? '#'} className="btn btn-primary" lang={btnLang !== uiLang ? btnLang : undefined}>
-              {button?.label || 'Mehr erfahren'}
-            </a>
-          )}
+          {button && link}
         </div>
       </section>
     );
@@ -54,23 +79,10 @@ const About: React.FC<SectionProps<'about'>> = ({ content, variant, anchor = 'ab
     return (
       <section id={anchor} className="about about--statistics">
         <div className="container">
-          <h2 className="section-title" lang={titleLang !== uiLang ? titleLang : undefined}>{sectionTitle}</h2>
-          <h3 lang={headingLang !== uiLang ? headingLang : undefined}>{heading}</h3>
-          <div className="about-stats about-stats--large">
-            {stats.map((stat: any, i: number) => {
-              const labelLang = langOf(`content.about.stats.${i}.label`);
-              return (
-                <div key={i} className="stat-item">
-                  <span className="stat-value">{stat.value}</span>
-                  <span className="stat-label" lang={labelLang !== uiLang ? labelLang : undefined}>{stat.label}</span>
-                </div>
-              );
-            })}
-          </div>
-          {paragraphs.map((p: string, i: number) => {
-            const pLang = langOf(`content.about.paragraphs.${i}`);
-            return <p key={i} lang={pLang !== uiLang ? pLang : undefined}>{p}</p>;
-          })}
+          {headings}
+          <div className="about-stats about-stats--large">{statItems}</div>
+          {statList.add}
+          {paragraphsEl}
         </div>
       </section>
     );
@@ -82,18 +94,12 @@ const About: React.FC<SectionProps<'about'>> = ({ content, variant, anchor = 'ab
       <div className="container">
         <div className="about-content">
           <div className="about-text" data-aos="fade-right" data-aos-delay="100">
-            <h2 className="section-title" lang={titleLang !== uiLang ? titleLang : undefined}>{sectionTitle}</h2>
-            <h3 lang={headingLang !== uiLang ? headingLang : undefined}>{heading}</h3>
-            {paragraphs.map((p: string, i: number) => {
-              const pLang = langOf(`content.about.paragraphs.${i}`);
-              return <p key={i} lang={pLang !== uiLang ? pLang : undefined}>{p}</p>;
-            })}
+            {headings}
+            {paragraphsEl}
 
             {statsEl}
 
-            <a href={safeHref(button?.href) ?? '#'} className="btn btn-primary" lang={btnLang !== uiLang ? btnLang : undefined}>
-              {button?.label || 'Mehr erfahren'}
-            </a>
+            {link}
           </div>
 
           <div className="about-image" data-aos="fade-left" data-aos-delay="200">
@@ -103,7 +109,7 @@ const About: React.FC<SectionProps<'about'>> = ({ content, variant, anchor = 'ab
               aspectRatio="3 / 2"
               className="about-image-main"
             />
-            <div className="about-badge" lang={badgeLang !== uiLang ? badgeLang : undefined}>{badge}</div>
+            <div className="about-badge" lang={badgeLang !== uiLang ? badgeLang : undefined}><Editable path="badge" placeholder="Badge">{badge}</Editable></div>
           </div>
         </div>
       </div>
