@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { arrayMove } from '@dnd-kit/sortable';
 import AdminLayout from './AdminLayout';
@@ -92,6 +92,33 @@ function mergeBlogPost(sections: Section[], { excerpt, image, tags }: BlogPostFi
   });
 }
 
+/** What the form holds. */
+interface Form {
+  slug: string;
+  title: string;
+  home: boolean;
+  type: PageType;
+  navVisible: boolean;
+  navOrder: number;
+  sections: Section[];
+  blogPost: BlogPostFields;
+  seo: SeoFields;
+}
+
+/** What a save sends of the form. Two forms that send the same have nothing unsaved between them. */
+function sentFields({ slug, title, home, type, navVisible, navOrder, sections, blogPost, seo }: Form) {
+  return {
+    slug,
+    title,
+    home,
+    type,
+    navVisible,
+    navOrder,
+    content: type === 'BLOG_POST' ? mergeBlogPost(withPost(sections), blogPost) : sections,
+    seo: cleanSeo(seo),
+  };
+}
+
 interface PageView {
   id: number;
   state: PageState;
@@ -177,21 +204,35 @@ function PageEditor() {
   const [seo, setSeo] = useState<SeoFields>(DEFAULT_SEO);
   const [sections, setSections] = useState<Section[]>([]);
   const [blogPost, setBlogPost] = useState<BlogPostFields>(DEFAULT_BLOG_POST);
+  // What a save would have sent of the form as last loaded or saved (`sentFields`, as JSON).
+  const saved = useRef('');
 
   const populateForm = useCallback((p: PageView) => {
     const src = p.draft ?? p.published;
     if (!src) return;
-    setTitle(src.title);
-    setSlug(src.slug);
-    setHome(src.home);
-    setNavVisible(src.navVisible);
-    setNavOrder(src.navOrder);
-    setPageType(src.type);
-    setSlugTouched(true);
-    setSeo({ ...DEFAULT_SEO, ...(src.seo || {}) });
     const loaded = Array.isArray(src.content) ? (src.content as Section[]) : [];
-    setSections(loaded);
-    setBlogPost(extractBlogPost(loaded));
+    const form: Form = {
+      slug: src.slug,
+      title: src.title,
+      home: src.home,
+      type: src.type,
+      navVisible: src.navVisible,
+      navOrder: src.navOrder,
+      sections: loaded,
+      blogPost: extractBlogPost(loaded),
+      seo: { ...DEFAULT_SEO, ...(src.seo || {}) },
+    };
+    setTitle(form.title);
+    setSlug(form.slug);
+    setHome(form.home);
+    setNavVisible(form.navVisible);
+    setNavOrder(form.navOrder);
+    setPageType(form.type);
+    setSlugTouched(true);
+    setSeo(form.seo);
+    setSections(form.sections);
+    setBlogPost(form.blogPost);
+    saved.current = JSON.stringify(sentFields(form));
   }, []);
 
   useEffect(() => {
@@ -218,8 +259,9 @@ function PageEditor() {
     if (!slugTouched) setSlug(slugify(v));
   };
 
+  const fields = sentFields({ slug, title, home, type: pageType, navVisible, navOrder, sections, blogPost, seo });
   // What the preview draws and what a save sends: one list, so that they cannot disagree.
-  const content = pageType === 'BLOG_POST' ? mergeBlogPost(withPost(sections), blogPost) : sections;
+  const { content } = fields;
 
   // The preview can show the post section before the state holds it: an edit or a move of that one adds it first, or it would be lost.
   const withPostFor = (prev: Section[], ...ids: string[]) =>
@@ -280,18 +322,7 @@ function PageEditor() {
     // PageEditor has no UI for translations yet: a save must send the existing revision's translationsSnapshot back unchanged,
     // never null, which would wipe it, exactly as a null `seo` used to (see PageEditor.seo.test.tsx).
     const src = page?.draft ?? page?.published;
-    return {
-      expectedVersion: page?.version ?? 0,
-      slug,
-      title,
-      home,
-      type: pageType,
-      navVisible,
-      navOrder,
-      content,
-      translationsSnapshot: src ? src.translationsSnapshot : null,
-      seo: cleanSeo(seo),
-    };
+    return { expectedVersion: page?.version ?? 0, ...fields, translationsSnapshot: src ? src.translationsSnapshot : null };
   };
 
   const handleConflict = (err: any, retryWith: (overrideVersion: number) => void) => {
@@ -314,6 +345,8 @@ function PageEditor() {
         notify('Seite erstellt');
       } else {
         const res: any = await api.pageSaveDraft(token, Number(id), body);
+        // What was sent, not what the form holds by now: a change made while the request ran stays unsaved.
+        saved.current = JSON.stringify(fields);
         setPage(res.data);
         notify('Entwurf gespeichert');
       }
@@ -326,6 +359,11 @@ function PageEditor() {
 
   const publish = async (overrideVersion?: number) => {
     if (!page) return;
+    // Publishing takes the saved draft and saves nothing (spec §1.3): with changes it lacks, it would report success for old texts.
+    if (JSON.stringify(fields) !== saved.current) {
+      setError('Bitte zuerst den Entwurf speichern: Es gibt ungespeicherte Änderungen.');
+      return;
+    }
     setSaving(true); setError('');
     try {
       const res: any = await api.pagePublish(token, page.id, overrideVersion ?? page.version);
@@ -442,7 +480,7 @@ function PageEditor() {
 
         <h1 className="pe-title">{isNew ? 'Neue Seite' : (title || 'Seite bearbeiten')}</h1>
 
-        {error && <div className="pe-error">{error} <button onClick={() => setError('')}>×</button></div>}
+        {error && <div className="pe-error" role="alert">{error} <button onClick={() => setError('')}>×</button></div>}
         {message && <div className="pe-message">{message}</div>}
 
         <div className="pe-layout">
