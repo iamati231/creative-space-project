@@ -26,6 +26,11 @@ const TILES = [
   'Häufige Fragen – accordion', 'Häufige Fragen – split',
 ];
 
+const originalScrollIntoView = Element.prototype.scrollIntoView;
+afterEach(() => {
+  Element.prototype.scrollIntoView = originalScrollIntoView; // jsdom has none
+});
+
 /** As in the app, under StrictMode, which runs effects twice. */
 const open = (hasContact = false) => {
   const onChoose = jest.fn();
@@ -84,6 +89,48 @@ it('styles nothing inside the pictures', () => {
 
   expect(own.length).toBeGreaterThan(5);
   expect(own.filter((selector: string) => inside.some((element) => element.matches(selector)))).toEqual([]);
+});
+
+it('says under Portfolio and Galerie that a new section stays empty, and describes each of their tiles with it', () => {
+  const NOTE = 'Bilder lassen sich im Editor noch nicht hinzufügen; die neue Section bleibt leer.';
+
+  open();
+
+  expect(screen.getAllByText(NOTE).map((note) => note.previousElementSibling!.textContent)).toEqual(['Portfolio', 'Galerie']);
+  for (const tile of tiles()) {
+    expect(tile).toHaveAccessibleDescription(/^(Portfolio|Galerie) –/.test(tile.textContent!) ? NOTE : '');
+  }
+});
+
+// A held Enter repeats: after the press that opened the library, "Schließen" has the focus and would be clicked at once.
+it('lets a repeated Enter do nothing', () => {
+  open();
+
+  for (const button of [screen.getByRole('button', { name: 'Schließen' }), tiles()[0]]) {
+    expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(button, { key: 'Tab', repeat: true })).toBe(true);
+  }
+});
+
+it('keeps the heading and "Schließen" out of the list, which is what scrolls', () => {
+  open();
+
+  expect(screen.getByRole('button', { name: 'Schließen' }).closest('.pe-library-list')).toBeNull();
+  expect(screen.getByRole('heading', { name: 'Section hinzufügen' }).closest('.pe-library-list')).toBeNull();
+  expect(tiles().filter((tile) => !tile.closest('.pe-library-list'))).toEqual([]);
+});
+
+// The browser brings only the focused button into view: going back, the picture of its tile would stay above the list.
+it('brings the whole tile of a focused button into view', () => {
+  Element.prototype.scrollIntoView = jest.fn();
+  open();
+  const button = screen.getByRole('button', { name: 'Zeitleiste – default' });
+
+  act(() => button.focus());
+
+  expect((Element.prototype.scrollIntoView as jest.Mock).mock.instances).toEqual([button.parentElement]);
+  expect((Element.prototype.scrollIntoView as jest.Mock).mock.calls).toEqual([[{ block: 'nearest' }]]);
 });
 
 it('calls onChoose with the type and the variant of a clicked tile', () => {

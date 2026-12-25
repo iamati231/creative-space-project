@@ -160,16 +160,21 @@ html:has(.pe-page) { scroll-behavior: auto; }
 
 /* The section library: a modal dialog in the admin's colours. A dark theme of the site would give it light letters. Each rule stops at the
    dialog's own elements: the sections in its tiles look as on the site. `margin: auto` centres it, which the reset of styles/base.css undoes. */
-:where(.admin-layout) .pe-library { margin: auto; width: min(64rem, 92vw); max-height: 85vh; padding: 1.25rem; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--admin-card-bg, #fff); color: var(--text-main); color-scheme: light; }
+:where(.admin-layout) .pe-library { margin: auto; width: min(64rem, 92vw); max-height: 85vh; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--admin-card-bg, #fff); color: var(--text-main); color-scheme: light; }
+/* The heading and "Schließen" stay, above the list, which alone scrolls. Only while open: `display` would show a closed dialog. */
+:where(.admin-layout) .pe-library[open] { display: flex; flex-direction: column; }
+:where(.admin-layout) .pe-library-list { min-height: 0; overflow-y: auto; padding: 0 1.25rem 1.25rem; }
 :where(.admin-layout) .pe-library::backdrop { background: rgba(0, 0, 0, .45); }
-:where(.admin-layout) .pe-library-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+:where(.admin-layout) .pe-library-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.25rem 1.25rem .5rem; }
 :where(.admin-layout) .pe-library-head h2 { margin: 0; color: var(--text-main); font-size: 1.1rem; }
 :where(.admin-layout) .pe-library-group > h3 { margin: 1.25rem 0 .5rem; color: var(--text-main); font-size: .95rem; }
 /* The site colours a paragraph for its own theme (styles/base.css `p`). */
 :where(.admin-layout) .pe-library-note { margin: 1.25rem 0 0; color: var(--text-main); }
+:where(.admin-layout) .pe-library-group > .pe-library-note { margin: 0 0 .75rem; }
 :where(.admin-layout) .pe-library-tiles { display: flex; flex-wrap: wrap; gap: 1rem; }
 /* The button covers its tile, so that a click anywhere in it chooses; its ring goes round the tile. */
-:where(.admin-layout) .pe-tile { position: relative; display: flex; flex-direction: column; gap: .5rem; padding: .5rem; border: 1px solid var(--border-subtle); border-radius: 6px; }
+/* The scroll margin keeps the focus ring of a tile that is brought into view inside the list. */
+:where(.admin-layout) .pe-tile { position: relative; display: flex; flex-direction: column; gap: .5rem; padding: .5rem; border: 1px solid var(--border-subtle); border-radius: 6px; scroll-margin: .25rem; }
 :where(.admin-layout) .pe-tile > button::after { content: ''; position: absolute; inset: 0; }
 :where(.admin-layout) .pe-tile > button:focus-visible::after { outline: 2px solid var(--text-main); outline-offset: 2px; }
 

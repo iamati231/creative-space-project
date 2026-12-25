@@ -45,6 +45,8 @@ async function saveAndPublish(page: Page, request: APIRequestContext, id: number
   await page.getByRole('button', { name: 'Entwurf speichern' }).click();
   const draft = await saved;
   expect(draft.status(), `save the draft: ${await draft.text()}`).toBe(200);
+  // A saved draft is not public.
+  expect((await request.get(`/api/pages/${SLUG}`)).status()).toBe(404);
 
   const published = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/admin/pages/${id}/publish`));
   await page.getByRole('button', { name: 'Veröffentlichen' }).click();
@@ -154,6 +156,8 @@ test.describe('Admin: adding sections from the library (#47)', () => {
     await site.goto(`/?mirror=${SLUG}`);
     for (const { anchor } of content) await expect(site.locator(`[id="${anchor}"]`)).toHaveCount(1);
     await site.waitForLoadState('networkidle');
+    // The new "Über uns" has no picture: no empty box takes its place.
+    await expect(site.locator('.about-image img:not([src]):visible')).toHaveCount(0);
     const ids = await site.evaluate(() => Array.from(document.querySelectorAll('[id]'), (el) => el.id));
     expect(ids.filter((one, i) => ids.indexOf(one) !== i)).toEqual([]);
     expect(errors).toEqual([]);

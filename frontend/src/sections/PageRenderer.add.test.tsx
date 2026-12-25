@@ -3,7 +3,7 @@
  * go to the new section.
  */
 import React, { useState } from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { PageRenderer } from './PageRenderer';
 
 jest.mock('./SectionRenderer', () => {
@@ -125,7 +125,7 @@ describe('PageRenderer, adding a section', () => {
     ['am Anfang', null, 1, ['neu', 's1', 's3']],
     ['nach Section 1', 's1', 2, ['s1', 'neu', 's3']],
     ['nach Section 2', 's3', 3, ['s1', 's3', 'neu']],
-  ])('adds the chosen section %s, closes the library, goes to it and reads out its place', (name, after, place, order) => {
+  ])('adds the chosen section %s, closes the library, goes to it and reads out its place', async (name, after, place, order) => {
     const onAddSection = jest.fn();
     const { container } = render(<Editor sections={SECTIONS} onAddSection={onAddSection} />);
     fireEvent.click(addButton(name as string));
@@ -138,7 +138,21 @@ describe('PageRenderer, adding a section', () => {
     expect(handle(place as number)).toHaveFocus();
     const added = container.querySelector('#neu')!.closest('.pe-section');
     expect((Element.prototype.scrollIntoView as jest.Mock).mock.instances).toEqual([added, handle(place as number).parentElement]);
-    expect(container.querySelector('.pe-announcer')!.textContent).toBe(`Section an Position ${place} von 3 eingefügt.`);
+    // Not in the step that takes the dialog away: until then the live region was inert, and what changes with that is not read.
+    const announcer = container.querySelector('.pe-announcer')!;
+    expect(announcer.textContent).toBe('');
+    await waitFor(() => expect(announcer.textContent).toBe(`Section an Position ${place} von 3 eingefügt.`));
+  });
+
+  // A held Enter repeats, and on a button every repeat is a click: the library would open and close for as long as the key is down.
+  it('ignores a repeated Enter on the buttons that open the library', () => {
+    render(<Editor sections={SECTIONS} />);
+
+    for (const button of addButtons()) {
+      // false: the key's default action, the click, is cancelled.
+      expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
+    }
   });
 
   it('takes the contact tiles away when the page has a contact section, a hidden one too', () => {

@@ -907,6 +907,11 @@
   transition: transform 0.5s ease;
 }
 
+/* A section with no picture, as a new one has, shows none: its empty box was 960px wide at any width and pushed text off the screen. */
+.about-image img:not([src]) { display: none; }
+/* Wrapping: in the flow, a long badge on one line would set the width of the column. */
+.about-image img:not([src]) + .about-badge { position: static; width: fit-content; white-space: normal; }
+
 .about-image:hover img {
   transform: scale(1.02);
 }

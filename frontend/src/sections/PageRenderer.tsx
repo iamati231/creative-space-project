@@ -9,7 +9,7 @@ import { isDrawn } from './drawn';
 import { SectionRenderer, SectionRendererProps } from './SectionRenderer';
 import SectionBoundary from './SectionBoundary';
 import { EditModeContext } from './EditModeContext';
-import SectionLibraryPanel from '../components/admin/SectionLibraryPanel';
+import SectionLibraryPanel, { ignoreHeldEnter } from '../components/admin/SectionLibraryPanel';
 import type { SectionType } from './schema';
 import type { PageModel } from './types';
 
@@ -243,10 +243,11 @@ export function PageRenderer({
     // Closed and drawn at once, so that the focus can go to the new section.
     flushSync(() => {
       setAdding(null);
-      say(`Section an Position ${index + 1} von ${drawn.length + 1} eingefügt.`);
       onAddSection!(after, type, variant);
     });
     focusSection(index);
+    // Later: under the dialog the live region was inert, and what changes in the same step as that ends is not read.
+    setTimeout(() => say(`Section an Position ${index + 1} von ${drawn.length + 1} eingefügt.`), 100);
   };
 
   const closeLibrary = () => {
@@ -257,7 +258,7 @@ export function PageRenderer({
   // A row of its own, never over content.
   const insertRow = (after: string | null, where: string) => (
     <div className="pe-insert">
-      <button type="button" aria-label={`Section hinzufügen ${where}`} onClick={({ currentTarget }) => setAdding({ after, opener: currentTarget })}>
+      <button type="button" aria-label={`Section hinzufügen ${where}`} onKeyDown={ignoreHeldEnter} onClick={({ currentTarget }) => setAdding({ after, opener: currentTarget })}>
         Section hinzufügen
       </button>
     </div>
