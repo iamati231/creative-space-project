@@ -152,6 +152,9 @@ function slugify(value: string) {
     .replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
 }
 
+/** What "Meine Version erzwingen" has to do again. */
+type Action = 'save' | 'publish' | 'unpublish' | 'discard';
+
 interface ConflictDialogProps {
   serverPage: PageView;
   onKeepServer: () => void;
@@ -199,7 +202,7 @@ function PageEditor() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [conflict, setConflict] = useState<PageView | null>(null);
+  const [conflict, setConflict] = useState<{ server: PageView; action: Action } | null>(null);
   const [showRevisions, setShowRevisions] = useState(false);
 
   // Form state
@@ -359,18 +362,21 @@ function PageEditor() {
     return { expectedVersion: page?.version ?? 0, ...fields, translationsSnapshot: src ? src.translationsSnapshot : null };
   };
 
-  const handleConflict = (err: any, retryWith: (overrideVersion: number) => void) => {
-    if (err?.status === 409 && err?.payload?.data) {
-      setConflict(err.payload.data);
+  // An edit conflict is a 409 with the page at another version. At the version that was sent, it is a rule of the server
+  // (address taken, nothing to publish): forcing would be refused again, so its reason is shown.
+  const handleConflict = (err: any, sentVersion: number, action: Action) => {
+    const server = err?.status === 409 ? err.payload?.data : null;
+    if (server && server.version !== sentVersion) {
+      setConflict({ server, action });
     } else {
       setError(err?.message ?? 'Unbekannter Fehler');
     }
   };
 
-  const saveDraft = async (overrideVersion?: number) => {
+  const saveDraft = async (overrideVersion?: number, action: Action = 'save') => {
     setSaving(true); setError('');
+    const body = { ...draft(), ...(overrideVersion !== undefined ? { expectedVersion: overrideVersion } : {}) };
     try {
-      const body = { ...draft(), ...(overrideVersion !== undefined ? { expectedVersion: overrideVersion } : {}) };
       if (isNew) {
         const res: any = await api.pageCreate(token, { ...body, expectedVersion: undefined });
         setPage(res.data);
@@ -384,9 +390,10 @@ function PageEditor() {
         saved.current = JSON.stringify(fields);
         setPage(res.data);
         notify('Entwurf gespeichert');
+        return res.data;
       }
     } catch (err: any) {
-      handleConflict(err, saveDraft);
+      handleConflict(err, body.expectedVersion, action);
     } finally {
       setSaving(false);
     }
@@ -399,13 +406,14 @@ function PageEditor() {
       setError('Bitte zuerst den Entwurf speichern: Es gibt ungespeicherte Änderungen.');
       return;
     }
+    const version = overrideVersion ?? page.version;
     setSaving(true); setError('');
     try {
-      const res: any = await api.pagePublish(token, page.id, overrideVersion ?? page.version);
+      const res: any = await api.pagePublish(token, page.id, version);
       setPage(res.data);
       notify('Seite veröffentlicht');
     } catch (err: any) {
-      handleConflict(err, publish);
+      handleConflict(err, version, 'publish');
     } finally {
       setSaving(false);
     }
@@ -413,13 +421,14 @@ function PageEditor() {
 
   const unpublish = async (overrideVersion?: number) => {
     if (!page) return;
+    const version = overrideVersion ?? page.version;
     setSaving(true); setError('');
     try {
-      const res: any = await api.pageUnpublish(token, page.id, overrideVersion ?? page.version);
+      const res: any = await api.pageUnpublish(token, page.id, version);
       setPage(res.data);
       notify('Veröffentlichung zurückgezogen');
     } catch (err: any) {
-      handleConflict(err, unpublish);
+      handleConflict(err, version, 'unpublish');
     } finally {
       setSaving(false);
     }
@@ -427,14 +436,15 @@ function PageEditor() {
 
   const discardDraft = async (overrideVersion?: number) => {
     if (!page || !window.confirm('Entwurf wirklich verwerfen?')) return;
+    const version = overrideVersion ?? page.version;
     setSaving(true); setError('');
     try {
-      const res: any = await api.pageDiscardDraft(token, page.id, overrideVersion ?? page.version);
+      const res: any = await api.pageDiscardDraft(token, page.id, version);
       setPage(res.data);
       populateForm(res.data);
       notify('Entwurf verworfen');
     } catch (err: any) {
-      handleConflict(err, discardDraft);
+      handleConflict(err, version, 'discard');
     } finally {
       setSaving(false);
     }
@@ -457,16 +467,24 @@ function PageEditor() {
     }
   };
 
-  const resolveConflict = (keepServer: boolean) => {
-    const serverPage = conflict!;
+  const resolveConflict = async (keepServer: boolean) => {
+    const { server, action } = conflict!;
     setConflict(null);
     if (keepServer) {
-      setPage(serverPage);
-      populateForm(serverPage);
-    } else {
-      // overwrite with server version number so the backend accepts it
-      saveDraft(serverPage.version);
+      setPage(server);
+      populateForm(server);
+      return;
     }
+    // Forcing repeats the action at the server's version, so the backend accepts it. Discarding has nothing to write first.
+    if (action === 'discard') {
+      discardDraft(server.version);
+      return;
+    }
+    // The others save the form before: publishing takes the saved draft, and unpublishing must not leave someone else's
+    // draft under a form that counts as saved.
+    const mine = await saveDraft(server.version, action);
+    if (mine && action === 'publish') publish(mine.version);
+    if (mine && action === 'unpublish') unpublish(mine.version);
   };
 
   const preview = () => {
@@ -489,7 +507,7 @@ function PageEditor() {
       <div className="pe-page">
         {conflict && (
           <ConflictDialog
-            serverPage={conflict}
+            serverPage={conflict.server}
             onKeepServer={() => resolveConflict(true)}
             onOverwrite={() => resolveConflict(false)}
           />
