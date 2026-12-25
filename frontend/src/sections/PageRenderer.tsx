@@ -252,11 +252,14 @@ export function PageRenderer({
     const actions = (
       <>
         {onVariantChange && allowedVariants.length > 1 && (
-          <select aria-label={`Variante für Section ${index + 1}`} value={section.variant} onChange={(event) => onVariantChange(section.id, event.target.value)}>
-            {allowedVariants.map((variant) => (
-              <option key={variant}>{variant}</option>
-            ))}
-          </select>
+          <label>
+            Variante
+            <select aria-label={`Variante für Section ${index + 1}`} value={section.variant} onChange={(event) => onVariantChange(section.id, event.target.value)}>
+              {allowedVariants.map((variant) => (
+                <option key={variant}>{variant}</option>
+              ))}
+            </select>
+          </label>
         )}
         {/* No second contact form, whose labels would point at the first one's fields (fixed ids), and no second blog post, never read. */}
         {onDuplicateSection && section.type !== 'blog-post' && section.type !== 'contact' && (
@@ -315,7 +318,7 @@ export function PageRenderer({
           </DndContext>
           {drawn.length === 0 && (
             <p className="pe-empty" tabIndex={-1}>
-              Diese Seite hat keine Sections.
+              Keine sichtbaren Sections.
             </p>
           )}
           <div className="pe-announcer" role="status" aria-live="polite" aria-atomic="true">

@@ -1,4 +1,4 @@
-import { duplicateSection, uniqueAnchor } from './sectionOps';
+import { duplicateSection, newId, uniqueAnchor } from './sectionOps';
 import type { Section } from './schema';
 
 const SECTION: Section = {
@@ -33,6 +33,30 @@ describe('duplicateSection', () => {
 
     expect([first.anchor, second.anchor]).toEqual(['about-2', 'about-3']);
     expect(second.id).not.toBe(first.id);
+  });
+});
+
+// Over plain http on another host than localhost, a browser has getRandomValues but no randomUUID.
+describe('without crypto.randomUUID', () => {
+  const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  const { randomUUID } = window.crypto;
+  beforeEach(() => {
+    delete (window.crypto as any).randomUUID;
+  });
+  afterEach(() => {
+    window.crypto.randomUUID = randomUUID;
+  });
+
+  it('newId makes a random v4 UUID all the same', () => {
+    const [first, second] = [newId(), newId()];
+
+    expect(first).toMatch(UUID_V4);
+    expect(second).toMatch(UUID_V4);
+    expect(second).not.toBe(first);
+  });
+
+  it('a section is duplicated all the same', () => {
+    expect(duplicateSection(SECTION, []).id).toMatch(UUID_V4);
   });
 });
 

@@ -101,6 +101,8 @@
 :where(.admin-layout) .pe-section-controls button,
 :where(.admin-layout) .pe-section-controls select { min-width: 24px; min-height: 24px; padding: 0 .5rem; border: 1px solid var(--border-subtle); border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family); cursor: pointer; }
 :where(.admin-layout) .pe-item-add { margin-top: .75rem; }
+/* The word lies over the section as the controls do, so it has their ground and their letters. */
+:where(.admin-layout) .pe-section-controls label { display: flex; align-items: center; gap: .35rem; padding-left: .5rem; border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family); }
 
 /* No smooth scrolling while the editor is open (styles/base.css sets it for the site): dnd-kit counts a scroll that runs on after a pickup as a drag, and its auto-scroll crawls. */
 html:has(.pe-page) { scroll-behavior: auto; }

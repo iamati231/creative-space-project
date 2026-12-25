@@ -74,6 +74,12 @@ describe('PageRenderer, choosing a variant', () => {
     expect(choice().value).toBe('list');
   });
 
+  it('has a visible label, the word its name begins with', () => {
+    render(<Editor type="services" />);
+
+    expect(screen.getByText('Variante', { selector: 'label' })).toContainElement(choice());
+  });
+
   it('offers no choice where there is one variant only', () => {
     render(<Editor type="cta" content={{ heading: 'Los' }} />);
 

@@ -91,15 +91,22 @@ describe('PageRenderer, removing a section', () => {
     expect(said(container)).toBe('Section an Position 3 von 3 entfernt.');
   });
 
+  // The sections are still there, and are saved: none of them is shown.
+  it('says that no section is visible when all are hidden', () => {
+    render(<Editor sections={[section('s1', 'about', false)]} />);
+
+    expect(screen.getByText('Keine sichtbaren Sections.')).toHaveClass('pe-empty');
+  });
+
   it('after the only one, draws no section, says so and puts the focus there', () => {
     const error = jest.spyOn(console, 'error');
     const { container } = render(<Editor sections={[section('s1', 'about')]} />);
-    expect(screen.queryByText('Diese Seite hat keine Sections.')).toBeNull();
+    expect(screen.queryByText('Keine sichtbaren Sections.')).toBeNull();
 
     fireEvent.click(removeButton(1));
 
     expect(drawn(container)).toEqual([]);
-    const empty = screen.getByText('Diese Seite hat keine Sections.');
+    const empty = screen.getByText('Keine sichtbaren Sections.');
     expect(empty).toHaveClass('pe-empty');
     expect(empty).toHaveFocus();
     expect(said(container)).toBe('Section an Position 1 von 1 entfernt.');

@@ -15,6 +15,11 @@ test('the select of the section controls has the size and the focus ring of thei
   expect(declared('.pe-section-controls')).toMatch(/flex-wrap: wrap;.*max-width: calc\(100% - 1rem\)/);
 });
 
+// The word lies over the section as the controls do, so it has their ground and their letters.
+test('the label of the variant select has the text style of the bar', () => {
+  expect(declared('.pe-section-controls label')).toContain('background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family);');
+});
+
 test('a section without height keeps its bar off the next one, and the empty list shows its focus', () => {
   expect(declared('.pe-section')).toMatch(/min-height: 2\.5rem/);
   // After the last removal by mouse, :focus-visible would draw nothing.
