@@ -147,7 +147,8 @@ function SliderVariant({ slides, list, langOf, uiLang }: VariantProps) {
                 <span className="slide-tag"><Editable path={`slides.${index}.tag`} placeholder="Schlagwort">{slide.tag}</Editable></span>
                 <h3 className="slide-title"><Editable path={`slides.${index}.title`} placeholder="Projekttitel">{slide.title}</Editable></h3>
                 <p className="slide-subtitle"><Editable path={`slides.${index}.subtitle`} placeholder="Projektuntertitel">{slide.subtitle}</Editable></p>
-                {list.controls(index)}
+                {/* Only the shown slide is drawn: a moved one is shown, or its button could not be focused. */}
+                {list.controls(index, setCurrentSlide)}
               </div>
             </div>
           );

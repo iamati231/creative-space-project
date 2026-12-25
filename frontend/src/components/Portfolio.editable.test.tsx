@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import Portfolio from './Portfolio';
+import { EditModeContext } from '../sections/EditModeContext';
 import { renderEditing } from '../sections/editingTestUtils';
 import type { SectionProps } from '../sections/types';
 
@@ -107,5 +108,35 @@ describe('portfolio slider while editing', () => {
     expect(shown(container)).toBe(1);
     fireEvent.click(container.querySelectorAll('.slider-btn')[1]);
     expect(shown(container)).toBe(0);
+  });
+
+  // The other slides are not drawn (display: none), so their buttons could not be focused.
+  it('shows the slide that is moved, and keeps the focus on its button', () => {
+    function Editor() {
+      const [slides, setSlides] = useState(content.slides);
+      return (
+        <EditModeContext.Provider value={{ onChange: (_, value) => setSlides(value as typeof slides) }}>
+          <Portfolio variant="default" content={{ ...content, slides }} />
+        </EditModeContext.Provider>
+      );
+    }
+    const { container } = render(<Editor />);
+    const inShown = () => within(container.querySelector<HTMLElement>('.slide.active')!);
+    const press = (name: string) => {
+      const button = inShown().getByRole('button', { name });
+      button.focus();
+      fireEvent.click(button);
+    };
+
+    press('Nach unten verschieben');
+    expect(shown(container)).toBe(1);
+    expect(inShown().getByRole('textbox', { name: 'Projekttitel' })).toHaveTextContent('Alpha');
+    expect(inShown().getByRole('button', { name: 'Nach unten verschieben' })).toHaveFocus();
+
+    press('Nach oben verschieben');
+    // In the first place there is nowhere further up: the view stays.
+    press('Nach oben verschieben');
+    expect(shown(container)).toBe(0);
+    expect(inShown().getByRole('button', { name: 'Nach oben verschieben' })).toHaveFocus();
   });
 });
