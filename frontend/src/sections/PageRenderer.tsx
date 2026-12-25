@@ -131,7 +131,11 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
   const { getFeatureEnabled } = useSettings();
   const editing = mode === 'preview' && editable && onSectionsChange !== undefined;
   const sortable = editing && onReorder !== undefined;
-  const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sectionKeyboardCoordinates }));
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    // dnd-kit asks for a smooth scroll unless told otherwise, and an arrow pressed while that runs is lost.
+    useSensor(KeyboardSensor, { coordinateGetter: sectionKeyboardCoordinates, scrollBehavior: 'instant' }),
+  );
   // The section a drag was over when it last read out a place. Its first `over` is the picked-up one, whose words must not replace the pickup's.
   const readOver = useRef<UniqueIdentifier>(null);
   // What a button move says. `count` keys the text: the same words again are a new node, and are read again.

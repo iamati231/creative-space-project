@@ -1,0 +1,150 @@
+/**
+ * #47: the sections of a STANDARD page, moved in the preview of the page editor by keyboard, by their buttons and with the mouse, saved
+ * as a draft and published, all through the real UI. The page is created through the API and every page put back after each test, as in
+ * section-editor-inline.spec.ts. One login, through the UI, for the whole file: the backend allows 5 a minute, and CI retries a failed
+ * test. Desktop only (playwright.config.ts): it writes pages.
+ */
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+
+const ADMIN_USERNAME = process.env.E2E_ADMIN_USERNAME || '';
+const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || '';
+
+const SLUG = 'e2e-section-reorder';
+const section = (id: string, type: string, content: object, variant = 'default') => ({ id, type, variant, visible: true, anchor: id, content });
+type Section = ReturnType<typeof section>;
+const HERO = section('hero', 'hero', { title: 'Der Held', subtitle: 'Füllt den Bildschirm' });
+const ABOUT = section('about', 'about', { sectionTitle: 'Über uns', heading: 'Wer wir sind', paragraphs: ['Ein Absatz.'] });
+const CTA = section('cta', 'cta', { heading: 'Jetzt anfragen', text: 'Ein kurzer Aufruf' });
+const TEXT = section('text', 'rich-text', { sectionTitle: 'Ein Text', content: 'Noch ein Absatz.' });
+const FAQ = section('faq', 'faq', { sectionTitle: 'Fragen', items: [{ question: 'Eins?', answer: 'Ja.' }, { question: 'Zwei?', answer: 'Nein.' }] }, 'accordion');
+// The hero is as tall as the screen: a page of several screens.
+const LONG = [CTA, HERO, TEXT, FAQ, ABOUT];
+
+let token = '';
+let baseline = '';
+
+const auth = () => ({ Authorization: `Bearer ${token}` });
+const asJson = () => ({ ...auth(), 'Content-Type': 'application/json' });
+
+const handle = (page: Page, place: number) => page.getByRole('button', { name: `Section ${place} verschieben`, exact: true });
+// What dnd-kit reads out during a drag, by keyboard or with the mouse.
+const dragSays = (page: Page) => page.locator('[id^="DndLiveRegion"]');
+const at = (place: number, of: number) => `Section an Position ${place} von ${of}`;
+
+/**
+ * One key of a keyboard drag and what is read out for it. Then a pause, as a person makes: dnd-kit is ready for the next key only some
+ * milliseconds after it has spoken (it listens after a tick, and measures the sections after that).
+ */
+async function press(page: Page, key: string, words: string) {
+  await page.keyboard.press(key);
+  await expect(dragSays(page)).toHaveText(words);
+  await page.waitForTimeout(100);
+}
+
+/** The mouse button up, and what is read out. dnd-kit swallows clicks until 50 ms after a drop, which no person is quick enough to meet. */
+async function drop(page: Page, words: string) {
+  await page.mouse.up();
+  await expect(dragSays(page)).toHaveText(words);
+  await page.waitForTimeout(100);
+}
+
+/** A new page of `sections`, open in the editor. */
+async function openEditor(page: Page, request: APIRequestContext, sections: Section[]): Promise<number> {
+  const created = await request.post('/api/admin/pages', {
+    headers: asJson(),
+    data: { slug: SLUG, title: 'E2E Reihenfolge', type: 'STANDARD', home: false, navVisible: false, content: sections },
+  });
+  expect(created.ok(), `create: ${created.status()} ${await created.text()}`).toBeTruthy();
+  const id: number = (await created.json()).data.id;
+  await page.goto(`/admin/pages/${id}`);
+  await expect(handle(page, sections.length)).toBeVisible();
+  return id;
+}
+
+/** Saves the draft and publishes it in the editor: both the draft and the public page hold `sections`, in this order and unchanged. */
+async function saveAndPublish(page: Page, request: APIRequestContext, id: number, sections: Section[]) {
+  const saved = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith(`/api/admin/pages/${id}/draft`));
+  await page.getByRole('button', { name: 'Entwurf speichern' }).click();
+  const draft = await saved;
+  expect(draft.status(), 'save the draft').toBe(200);
+  expect((await draft.json()).data.draft.content).toEqual(sections);
+
+  const published = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/admin/pages/${id}/publish`));
+  await page.getByRole('button', { name: 'Veröffentlichen' }).click();
+  expect((await published).status(), 'publish').toBe(200);
+
+  const direct = await request.get(`/api/pages/${SLUG}`);
+  expect(direct.ok(), `GET /api/pages/${SLUG}: ${direct.status()}`).toBeTruthy();
+  expect((await direct.json()).data.content).toEqual(sections);
+}
+
+test.describe('Admin: reordering the sections of a page (#47)', () => {
+  test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'E2E_ADMIN_USERNAME/E2E_ADMIN_PASSWORD not set');
+  // Serial: a failed test does not start a new worker for the rest, which would log in again.
+  test.describe.configure({ mode: 'serial' });
+
+  test.beforeAll(async ({ browser }) => {
+    const page = await browser.newPage();
+    await page.goto('/admin/login');
+    await page.getByTestId('admin-username-input').fill(ADMIN_USERNAME);
+    await page.getByTestId('admin-password-input').fill(ADMIN_PASSWORD);
+    await page.getByTestId('admin-login-submit').click();
+    await page.waitForURL('**/admin/dashboard');
+    token = (await page.evaluate(() => localStorage.getItem('admin_token')))!;
+    const exported = await page.request.get('/api/admin/pages/export', { headers: auth() });
+    expect(exported.ok(), `snapshot of the pages: ${exported.status()}`).toBeTruthy();
+    baseline = await exported.text();
+    await page.close();
+  });
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem('admin_token', value), token);
+  });
+
+  // A hook, not the end of a test: it runs when the test failed or timed out, too.
+  test.afterEach(async ({ request }) => {
+    if (!baseline) return;
+    const restored = await request.post('/api/admin/pages/import?mode=REPLACE', { headers: asJson(), data: baseline });
+    expect(restored.ok(), `putting the pages back: ${restored.status()} ${await restored.text()}`).toBeTruthy();
+  });
+
+  test('mouse: a drag held at the bottom of the screen scrolls on to the last place', async ({ page, request }) => {
+    const id = await openEditor(page, request, LONG);
+    await handle(page, 1).hover();
+    const grip = (await handle(page, 1).boundingBox())!;
+    await page.mouse.down();
+    await page.mouse.move(grip.x + grip.width / 2, page.viewportSize()!.height - 5, { steps: 10 });
+    // Within the expect's five seconds: the page scrolls by itself, a screen or two a second.
+    await expect(dragSays(page)).toHaveText(at(5, 5));
+    await drop(page, `${at(5, 5)} abgelegt.`);
+    await saveAndPublish(page, request, id, [HERO, TEXT, FAQ, ABOUT, CTA]);
+  });
+
+  test('keyboard: arrows pressed as fast as a held key repeats count one place each', async ({ page, request }) => {
+    const id = await openEditor(page, request, LONG);
+    await handle(page, 5).focus();
+    await page.waitForTimeout(1000); // any scroll to the handle is over: the arrows alone are looked at
+    await press(page, 'Space', `${at(5, 5)} aufgenommen.`);
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press('ArrowUp');
+      await page.waitForTimeout(33); // a held key repeats about this often, and nothing here waits for the page
+    }
+    await expect(dragSays(page)).toHaveText(at(2, 5));
+    await press(page, 'Space', `${at(2, 5)} abgelegt.`);
+    await saveAndPublish(page, request, id, [CTA, ABOUT, HERO, TEXT, FAQ]);
+  });
+
+  test('keyboard: Space right after the Tab to a handle picks the section up where it is', async ({ page, request }) => {
+    await openEditor(page, request, LONG);
+    await page.getByRole('spinbutton', { name: 'Nav-Reihenfolge' }).focus();
+    // Off screen, so that the Tab to it scrolls.
+    await expect(handle(page, 1)).not.toBeInViewport();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Space');
+    await expect(handle(page, 1)).toBeFocused();
+    // Nothing to wait for: a scroll that was still running would by now have carried the section along.
+    await page.waitForTimeout(1000);
+    await expect(dragSays(page)).toHaveText(`${at(1, 5)} aufgenommen.`);
+    await page.keyboard.press('Escape');
+  });
+});

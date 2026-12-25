@@ -98,6 +98,8 @@
 :where(.admin-layout) .pe-item-controls button:disabled { opacity: .5; cursor: default; }
 :where(.admin-layout) .pe-item-add { margin-top: .75rem; }
 
+/* No smooth scrolling while the editor is open (styles/base.css sets it for the site): dnd-kit counts a scroll that runs on after a pickup as a drag, and its auto-scroll crawls. */
+html:has(.pe-page) { scroll-behavior: auto; }
 /* The controls of a section lie over its top left corner and take no room of their own. A dragged section is above its neighbours. */
 :where(.admin-layout) .pe-section { position: relative; }
 :where(.admin-layout) .pe-section--dragging { z-index: 6; }
