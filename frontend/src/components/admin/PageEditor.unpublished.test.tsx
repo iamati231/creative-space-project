@@ -112,6 +112,17 @@ test('discarding the draft of an unpublished page brings back its last content, 
   expect(await save()).toMatchObject({ content: OLD.content, translationsSnapshot: OLD.translationsSnapshot });
 });
 
+test('nothing can be saved while the history is still being read after a discard', async () => {
+  history([OLD]);
+  (api.pageRevisions as jest.Mock).mockReturnValue(new Promise(() => {}));
+  await load(page('DRAFT', OLD));
+
+  click('Entwurf verwerfen');
+
+  expect(await screen.findByText('Laden…')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Entwurf speichern' })).toBeNull();
+});
+
 test('a history that cannot be loaded leaves the form as it is and says so', async () => {
   history([OLD]);
   (api.pageRevisions as jest.Mock).mockRejectedValue(new Error('offline'));

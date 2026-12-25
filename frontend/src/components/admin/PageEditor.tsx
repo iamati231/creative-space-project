@@ -222,8 +222,10 @@ function PageEditor() {
     let src: Revision | null = p.draft ?? p.published;
     if (!src) {
       // Neither (unpublished, or the only draft discarded): the page's last content is its newest revision. Fetched here, so
-      // that it is the history after a discard.
+      // that it is the history after a discard. Nothing can be saved meanwhile: the form still holds the discarded text.
+      setLoading(true);
       const res: any = await api.pageRevisions(token, p.id).catch(() => null);
+      setLoading(false);
       if (!res) {
         setError('Seite konnte nicht geladen werden.');
         return;
