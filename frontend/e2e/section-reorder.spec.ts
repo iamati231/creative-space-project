@@ -27,6 +27,8 @@ const auth = () => ({ Authorization: `Bearer ${token}` });
 const asJson = () => ({ ...auth(), 'Content-Type': 'application/json' });
 
 const handle = (page: Page, place: number) => page.getByRole('button', { name: `Section ${place} verschieben`, exact: true });
+const button = (page: Page, place: number, direction: 'oben' | 'unten') =>
+  page.getByRole('button', { name: `Section ${place} nach ${direction} verschieben`, exact: true });
 // What dnd-kit reads out during a drag, by keyboard or with the mouse.
 const dragSays = (page: Page) => page.locator('[id^="DndLiveRegion"]');
 const at = (place: number, of: number) => `Section an Position ${place} von ${of}`;
@@ -108,6 +110,15 @@ test.describe('Admin: reordering the sections of a page (#47)', () => {
     expect(restored.ok(), `putting the pages back: ${restored.status()} ${await restored.text()}`).toBeTruthy();
   });
 
+  test('keyboard: the first section one place down, draft to publish', async ({ page, request }) => {
+    const id = await openEditor(page, request, [HERO, ABOUT]);
+    await handle(page, 1).focus();
+    await press(page, 'Space', `${at(1, 2)} aufgenommen.`);
+    await press(page, 'ArrowDown', at(2, 2));
+    await press(page, 'Space', `${at(2, 2)} abgelegt.`);
+    await saveAndPublish(page, request, id, [ABOUT, HERO]);
+  });
+
   test('keyboard: three places, past a section as tall as the screen', async ({ page, request }) => {
     const id = await openEditor(page, request, LONG);
     // What makes this a test of scrolling: the hero fills the screen, and the page is several screens long.
@@ -131,6 +142,44 @@ test.describe('Admin: reordering the sections of a page (#47)', () => {
     await expect(handle(page, 4)).toBeFocused();
     expect(Math.abs((await dragged.boundingBox())!.y - shown)).toBeLessThan(2);
     await saveAndPublish(page, request, id, [HERO, TEXT, FAQ, CTA, ABOUT]);
+  });
+
+  test('buttons: two places down, then another section up, the focus going with its section', async ({ page, request }) => {
+    const id = await openEditor(page, request, [ABOUT, CTA, TEXT]);
+    const says = page.locator('.pe-announcer');
+    await button(page, 1, 'unten').click();
+    await expect(says).toHaveText(at(2, 3));
+    await button(page, 2, 'unten').click();
+    await expect(says).toHaveText(at(3, 3));
+
+    const moved = page.locator('.pe-section').filter({ has: page.locator('section#about') });
+    await expect(moved.getByRole('button', { name: 'Section 3 nach unten verschieben' })).toBeFocused();
+    await expect(moved.locator('.pe-section-controls')).toBeInViewport();
+
+    await button(page, 2, 'oben').click();
+    await expect(says).toHaveText(at(1, 3));
+    await saveAndPublish(page, request, id, [TEXT, CTA, ABOUT]);
+  });
+
+  test('mouse: the handle dragged two places down', async ({ page, request }) => {
+    // All three sections on screen, so that nothing scrolls during the drag.
+    await page.setViewportSize({ width: 1280, height: 3000 });
+    const id = await openEditor(page, request, [CTA, TEXT, ABOUT]);
+    const centre = async (sectionId: string) => {
+      const box = (await page.locator('.pe-section').filter({ has: page.locator(`section#${sectionId}`) }).boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    // The place is chosen by the centre of the dragged section, not by the pointer.
+    const down = (await centre('about')) - (await centre('cta'));
+    const grip = (await handle(page, 1).boundingBox())!;
+    const x = grip.x + grip.width / 2;
+    const y = grip.y + grip.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + down, { steps: 20 });
+    await expect(dragSays(page)).toHaveText(at(3, 3));
+    await drop(page, `${at(3, 3)} abgelegt.`);
+    await saveAndPublish(page, request, id, [TEXT, ABOUT, CTA]);
   });
 
   test('mouse: a drag held at the bottom of the screen scrolls on to the last place', async ({ page, request }) => {
