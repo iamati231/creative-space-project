@@ -36,14 +36,15 @@ export function stackSectionRects(heights: number[] = []) {
   });
 }
 
+/** One key of a keyboard drag. dnd-kit listens for the next one only after a tick. */
+export async function pressKey(element: HTMLElement, code: string) {
+  fireEvent.keyDown(element, { code });
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
+}
+
 /** Space on `target` picks a section up, then come `codes`: the arrows move it, Space drops it, Escape cancels. */
 export async function pressToDrag(target: HTMLElement, ...codes: string[]) {
-  const press = async (element: HTMLElement, code: string) => {
-    fireEvent.keyDown(element, { code });
-    // dnd-kit listens for the next key only after a tick.
-    await act(() => new Promise<void>((resolve) => setTimeout(resolve)));
-  };
-  await press(target, 'Space');
+  await pressKey(target, 'Space');
   // To the body and not to `target`: a field keeps its keys to itself.
-  for (const code of codes) await press(document.body, code);
+  for (const code of codes) await pressKey(document.body, code);
 }

@@ -5,7 +5,7 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { PageRenderer } from './PageRenderer';
-import { pressToDrag, stackSectionRects } from './editingTestUtils';
+import { pressKey, pressToDrag, stackSectionRects } from './editingTestUtils';
 import type { PageModel } from './types';
 
 jest.mock('./SectionRenderer', () => {
@@ -42,6 +42,7 @@ const renderSortable = (onReorder = jest.fn(), page = PAGE) =>
   render(<PageRenderer mode="preview" editable page={page} onSectionsChange={jest.fn()} onReorder={onReorder} />);
 
 const handles = () => screen.getAllByRole('button', { name: /^Section \d+ verschieben$/ });
+const button = (place: number, direction: string) => screen.getByRole('button', { name: `Section ${place} nach ${direction} verschieben` });
 
 describe('PageRenderer, moving sections', () => {
   it('gives every drawn section a handle, numbered in the order drawn, with German instructions', () => {
@@ -75,7 +76,6 @@ describe('PageRenderer, moving sections', () => {
   it('gives every drawn section a button up and one down, to the places of its drawn neighbours', () => {
     const onReorder = jest.fn();
     renderSortable(onReorder);
-    const button = (place: number, direction: string) => screen.getByRole('button', { name: `Section ${place} nach ${direction} verschieben` });
 
     // The hidden section between the two is no neighbour.
     fireEvent.click(button(1, 'unten'));
@@ -145,5 +145,69 @@ describe('PageRenderer, moving sections', () => {
 
     expect(screen.queryByRole('button', { name: /verschieben/ })).not.toBeInTheDocument();
     expect(container.querySelector('.pe-section')).toBeNull();
+    expect(container.querySelector('[aria-live]')).toBeNull();
+  });
+});
+
+// Every move is read out, in German (spec §4). Two live regions: dnd-kit's for a drag, one of our own for the buttons.
+describe('PageRenderer, reading out a move', () => {
+  /** What the region of dnd-kit holds, then that of the buttons. */
+  const said = () => screen.getAllByRole('status').map((region) => region.textContent);
+
+  // A screen reader reads only what changes in a region it already knows.
+  it('has both regions in place, empty, before anything moves', () => {
+    renderSortable();
+
+    expect(said()).toEqual(['', '']);
+  });
+
+  it('says the new place with every arrow of a keyboard drag, from the pickup to the drop', async () => {
+    renderSortable();
+
+    await pressToDrag(handles()[0]);
+    expect(said()).toEqual(['Section an Position 1 von 3 aufgenommen.', '']);
+    // Back to its own place is a move as well. The hidden section is not counted.
+    for (const [code, place] of [['ArrowDown', 2], ['ArrowUp', 1], ['ArrowDown', 2]] as const) {
+      await pressKey(document.body, code);
+      expect(said()).toEqual([`Section an Position ${place} von 3`, '']);
+    }
+    await pressKey(document.body, 'Space');
+    expect(said()).toEqual(['Section abgelegt.', '']);
+  });
+
+  it('says where the section is back at when a drag is cancelled', async () => {
+    renderSortable();
+
+    await pressToDrag(handles()[0], 'ArrowDown', 'Escape');
+
+    expect(said()).toEqual(['Verschieben abgebrochen, Section an Position 1 von 3.', '']);
+  });
+
+  it.each([['unten', 1, 2], ['oben', 3, 2]] as const)('says the new place after a move by the button %s, once', (direction, from, to) => {
+    renderSortable();
+
+    fireEvent.click(button(from, direction));
+
+    expect(said()).toEqual(['', `Section an Position ${to} von 3`]);
+  });
+
+  it('says nothing for a button at an end', () => {
+    renderSortable();
+
+    fireEvent.click(button(1, 'oben'));
+
+    expect(said()).toEqual(['', '']);
+  });
+
+  // Words that are the same as the last ones have to change the region all the same, or they are not read.
+  it('says the same move twice in a row with a new node', () => {
+    renderSortable(); // the page does not change here, so the same button says the same twice
+    const words = () => screen.getByText('Section an Position 2 von 3');
+
+    fireEvent.click(button(1, 'unten'));
+    const first = words();
+    fireEvent.click(button(1, 'unten'));
+
+    expect(words()).not.toBe(first);
   });
 });

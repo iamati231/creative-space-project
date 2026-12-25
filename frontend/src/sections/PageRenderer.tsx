@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import type { CollisionDetection, DragEndEvent, KeyboardCoordinateGetter } from '@dnd-kit/core';
+import type { Announcements, CollisionDetection, DragEndEvent, KeyboardCoordinateGetter, UniqueIdentifier } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useSettings } from '../context/SettingsContext';
 import { definitionOf } from './registry';
@@ -132,6 +132,10 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
   const editing = mode === 'preview' && editable && onSectionsChange !== undefined;
   const sortable = editing && onReorder !== undefined;
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sectionKeyboardCoordinates }));
+  // The section a drag was over when it last read out a place. Its first `over` is the picked-up one, whose words must not replace the pickup's.
+  const readOver = useRef<UniqueIdentifier>(null);
+  // What a button move says. `count` keys the text: the same words again are a new node, and are read again.
+  const [buttonMove, setButtonMove] = useState({ text: '', count: 0 });
 
   const sections = page.sections.filter((section) => {
     if (!section.visible) return false;
@@ -150,6 +154,16 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
   // What is drawn: on the site a section whose feature flag is off is not (it keeps its place in the alternation above, but it is not there
   // to link to: the arrow of a hero names the section after it).
   const drawn = sections.filter((section) => isDrawn(section, mode, getFeatureEnabled));
+
+  /** The words for the place of the drawn section `id`, which a section moved to it takes. */
+  const placeOf = (id: UniqueIdentifier) => `Section an Position ${drawn.findIndex((section) => section.id === id) + 1} von ${drawn.length}`;
+
+  // dnd-kit gives no way to say something in its own region, so a button move has one of its own.
+  const moveByButton = (activeId: string, overId: string) => {
+    const text = placeOf(overId);
+    setButtonMove(({ count }) => ({ text, count: count + 1 }));
+    onReorder!(activeId, overId);
+  };
 
   const rendered = drawn.map((section, index) => {
     const props = {
@@ -176,7 +190,7 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
     const block = slot ? <div data-section-parity={slot}>{element}</div> : element;
     // The controls and their wrapper go around the block, so that the block stays as the site's stylesheets know it.
     return sortable ? (
-      <SortableSection key={section.id} id={section.id} place={index + 1} above={drawn[index - 1]?.id} below={drawn[index + 1]?.id} onReorder={onReorder!}>
+      <SortableSection key={section.id} id={section.id} place={index + 1} above={drawn[index - 1]?.id} below={drawn[index + 1]?.id} onReorder={moveByButton}>
         {block}
       </SortableSection>
     ) : (
@@ -188,19 +202,39 @@ export function PageRenderer({ page, mode, loading = false, editable = false, on
     if (over && over.id !== active.id) onReorder!(String(active.id), String(over.id));
   };
 
+  // dnd-kit's own announcements are English. The drop does not repeat the place: the move there has read it.
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => {
+      readOver.current = active.id;
+      return `${placeOf(active.id)} aufgenommen.`;
+    },
+    onDragOver: ({ over }) => {
+      if (!over || over.id === readOver.current) return;
+      readOver.current = over.id;
+      return placeOf(over.id);
+    },
+    onDragEnd: () => 'Section abgelegt.',
+    onDragCancel: ({ active }) => `Verschieben abgebrochen, ${placeOf(active.id)}.`,
+  };
+
   return mode === 'preview' ? (
     <div className="page-preview" onClickCapture={editing ? blockLink : undefined} onSubmitCapture={editing ? blockSubmit : undefined}>
       {sortable ? (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={sectionCollision}
-          onDragEnd={onDragEnd}
-          accessibility={{ screenReaderInstructions: SORT_INSTRUCTIONS }}
-        >
-          <SortableContext items={drawn.map((section) => section.id)} strategy={verticalListSortingStrategy}>
-            {rendered}
-          </SortableContext>
-        </DndContext>
+        <>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={sectionCollision}
+            onDragEnd={onDragEnd}
+            accessibility={{ announcements, screenReaderInstructions: SORT_INSTRUCTIONS }}
+          >
+            <SortableContext items={drawn.map((section) => section.id)} strategy={verticalListSortingStrategy}>
+              {rendered}
+            </SortableContext>
+          </DndContext>
+          <div className="pe-announcer" role="status" aria-live="polite" aria-atomic="true">
+            <span key={buttonMove.count}>{buttonMove.text}</span>
+          </div>
+        </>
       ) : (
         rendered
       )}
