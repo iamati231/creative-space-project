@@ -28,6 +28,11 @@ test('the text of the portfolio overlay is white, on a scrim dark enough for a w
   expect(declared('.pe-section .portfolio-card__overlay p')).toContain('color: #fff;');
 });
 
+// The site anchors the overlay to the card's bottom with no height bound: it would grow past the card, which clips it.
+test('the portfolio overlay of the preview is bounded by its card, so that it scrolls', () => {
+  expect(declared('.pe-section .portfolio-card .portfolio-card__overlay')).toContain('inset: 0;');
+});
+
 // The site draws the hovered and the open question of the split FAQ in colours of its own (PR 116).
 test('no rule of the editor colours the questions of the split FAQ', () => {
   expect(selectors.filter((selector) => /faq-split__q-btn(:hover|\.is-active)/.test(selector))).toEqual([]);
