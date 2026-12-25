@@ -101,8 +101,8 @@
 /* The controls of a section lie over its top left corner and take no room of their own. A dragged section is above its neighbours. */
 :where(.admin-layout) .pe-section { position: relative; }
 :where(.admin-layout) .pe-section--dragging { z-index: 6; }
-/* A moved bar is scrolled to: room for its focus ring, and at the top for the admin topbar (73px), should that ever stick. */
-:where(.admin-layout) .pe-section-controls { position: absolute; top: .5rem; left: .5rem; z-index: 5; display: flex; gap: .25rem; scroll-margin: 6rem .5rem .5rem; }
+/* A moved bar is scrolled to: the scroll margin keeps its focus ring inside the view. */
+:where(.admin-layout) .pe-section-controls { position: absolute; top: .5rem; left: .5rem; z-index: 5; display: flex; gap: .25rem; scroll-margin: .5rem; }
 :where(.admin-layout) .pe-section-controls .pe-drag-handle { cursor: grab; touch-action: none; }
 /* An end button keeps the focus after its move, so its arrow alone is dimmed: `opacity` would fade the focus ring as well. */
 :where(.admin-layout) .pe-section-controls button[aria-disabled='true'] { color: color-mix(in srgb, var(--text-main) 50%, transparent); cursor: default; }
