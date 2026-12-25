@@ -35,6 +35,11 @@ test('the label of the variant select has the text style of the bar', () => {
   expect(declared('.pe-section-controls label')).toContain('background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family);');
 });
 
+// A tile of the library is a picture: what a section animates on the site stands still in it (WCAG 2.2.2).
+test.each(['*', '*::before', '*::after'])('nothing in a tile of the library is animated (%s)', (part) => {
+  expect(declared(`.pe-thumbnail ${part}`)).toContain('animation: none !important; transition: none !important;');
+});
+
 test('the empty list shows its focus', () => {
   // After the last removal by mouse, :focus-visible would draw nothing.
   expect(declared('p.pe-empty:focus')).toMatch(/outline: 2px solid/);

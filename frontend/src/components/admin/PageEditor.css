@@ -149,3 +149,8 @@ html:has(.pe-page) { scroll-behavior: auto; }
 /* Until PR 116, the site draws a hovered or open question white on `--color-primary`, defined nowhere: the edited text would vanish. These are PR 116's values; drop the rule once it is in. */
 :where(.admin-layout) .page-preview .faq-split__q-btn:hover,
 :where(.admin-layout) .page-preview .faq-split__q-btn.is-active { background: var(--cta-background); color: var(--cta-text); border-color: var(--primary-color); }
+
+/* A tile of the section library is a picture of a section: nothing in it moves (SectionThumbnail.tsx). */
+:where(.admin-layout) .pe-thumbnail *,
+:where(.admin-layout) .pe-thumbnail *::before,
+:where(.admin-layout) .pe-thumbnail *::after { animation: none !important; transition: none !important; }
