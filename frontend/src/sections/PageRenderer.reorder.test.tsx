@@ -88,8 +88,8 @@ describe('PageRenderer, moving sections', () => {
       fireEvent.click(end);
     }
     expect(onReorder).toHaveBeenCalledTimes(2);
-    // What moves nothing scrolls nowhere.
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(2);
+    // Two scrolls for each move. What moves nothing scrolls nowhere.
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(4);
   });
 
   // A full-height hero among short banners. A keyboard move lines up an edge of the section with the same edge of its target, so the

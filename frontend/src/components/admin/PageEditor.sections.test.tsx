@@ -206,9 +206,11 @@ describe('moving a section', () => {
     expect(pressed).toHaveFocus();
     expect(pressed).toBeEnabled();
     expect(pressed).toHaveAttribute('aria-disabled', 'true');
-    expect(labels).toEqual([`Section ${now} verschieben`]);
-    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
-    expect(scrollIntoView.mock.instances[0]).toBe(pressed.parentElement);
+    // The section, then its controls: of a section taller than the screen, the first alone can leave them off it.
+    expect(labels).toEqual([`Section ${now} verschieben`, `Section ${now} verschieben`]);
+    expect(scrollIntoView.mock.calls).toEqual([[{ block: 'nearest' }], [{ block: 'nearest' }]]);
+    expect(scrollIntoView.mock.instances[0]).toBe(pressed.closest('.pe-section'));
+    expect(scrollIntoView.mock.instances[1]).toBe(pressed.parentElement);
   });
 
   test('onto the post a new BLOG_POST page shows adds that post', async () => {

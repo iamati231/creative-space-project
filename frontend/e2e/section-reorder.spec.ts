@@ -4,7 +4,7 @@
  * section-editor-inline.spec.ts. One login, through the UI, for the whole file: the backend allows 5 a minute, and CI retries a failed
  * test. Desktop only (playwright.config.ts): it writes pages.
  */
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 const ADMIN_USERNAME = process.env.E2E_ADMIN_USERNAME || '';
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || '';
@@ -19,6 +19,8 @@ const TEXT = section('text', 'rich-text', { sectionTitle: 'Ein Text', content: '
 const FAQ = section('faq', 'faq', { sectionTitle: 'Fragen', items: [{ question: 'Eins?', answer: 'Ja.' }, { question: 'Zwei?', answer: 'Nein.' }] }, 'accordion');
 // The hero is as tall as the screen: a page of several screens.
 const LONG = [CTA, HERO, TEXT, FAQ, ABOUT];
+// Rich text that runs on: taller than the screen.
+const TALL = section('tall', 'rich-text', { sectionTitle: 'Viel Text', content: 'Noch ein Satz. '.repeat(300) });
 
 let token = '';
 let baseline = '';
@@ -32,6 +34,12 @@ const button = (page: Page, place: number, direction: 'oben' | 'unten') =>
 // What dnd-kit reads out during a drag, by keyboard or with the mouse.
 const dragSays = (page: Page) => page.locator('[id^="DndLiveRegion"]');
 const at = (place: number, of: number) => `Section an Position ${place} von ${of}`;
+/** How much of a section is off the screen that could be on it: nothing, once all of it is in view or it fills the screen. */
+const unseen = (shown: Locator) =>
+  shown.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return Math.min(box.height, innerHeight) - (Math.min(box.bottom, innerHeight) - Math.max(box.top, 0));
+  });
 
 /**
  * One key of a keyboard drag and what is read out for it. Then a pause, as a person makes: dnd-kit is ready for the next key only some
@@ -144,21 +152,29 @@ test.describe('Admin: reordering the sections of a page (#47)', () => {
     await saveAndPublish(page, request, id, [HERO, TEXT, FAQ, CTA, ABOUT]);
   });
 
-  test('buttons: two places down, then another section up, the focus going with its section', async ({ page, request }) => {
-    const id = await openEditor(page, request, [ABOUT, CTA, TEXT]);
+  test('buttons: two places down, then another section up, the focus and the view going with each', async ({ page, request }) => {
+    const id = await openEditor(page, request, [ABOUT, CTA, TALL]);
     const says = page.locator('.pe-announcer');
+    const drawn = (anchor: string) => page.locator('.pe-section').filter({ has: page.locator(`section#${anchor}`) });
+    expect((await drawn('tall').boundingBox())!.height).toBeGreaterThan(page.viewportSize()!.height);
     await button(page, 1, 'unten').click();
     await expect(says).toHaveText(at(2, 3));
     await button(page, 2, 'unten').click();
     await expect(says).toHaveText(at(3, 3));
 
-    const moved = page.locator('.pe-section').filter({ has: page.locator('section#about') });
-    await expect(moved.getByRole('button', { name: 'Section 3 nach unten verschieben' })).toBeFocused();
-    await expect(moved.locator('.pe-section-controls')).toBeInViewport();
+    await expect(drawn('about').getByRole('button', { name: 'Section 3 nach unten verschieben' })).toBeFocused();
+    expect(await unseen(drawn('about'))).toBeLessThan(2);
 
-    await button(page, 2, 'oben').click();
+    // Pressed at the top of the screen, a section taller than it lands above it: the view follows to its top, where the button is.
+    const up = button(page, 2, 'oben');
+    await up.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await up.click();
     await expect(says).toHaveText(at(1, 3));
-    await saveAndPublish(page, request, id, [TEXT, CTA, ABOUT]);
+    const pressed = drawn('tall').getByRole('button', { name: 'Section 1 nach oben verschieben' });
+    await expect(pressed).toBeFocused();
+    await expect(pressed).toBeInViewport({ ratio: 1 });
+    expect(await unseen(drawn('tall'))).toBeLessThan(2);
+    await saveAndPublish(page, request, id, [TALL, CTA, ABOUT]);
   });
 
   test('mouse: the handle dragged two places down', async ({ page, request }) => {

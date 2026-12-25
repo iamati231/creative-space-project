@@ -77,9 +77,12 @@ function SortableSection({ id, place, above, below, onReorder, children }: {
       aria-disabled={to === undefined || undefined}
       onClick={({ currentTarget }) => {
         if (to === undefined) return;
-        // The move is drawn at once, so that the controls are scrolled to where their section has gone.
+        // The move is drawn at once, so that the view can follow the section to where it has gone.
         flushSync(() => onReorder(id, to));
-        currentTarget.parentElement!.scrollIntoView({ block: 'nearest' });
+        const bar = currentTarget.parentElement!;
+        // The section, as far as it fits, then its controls: of a section taller than the screen the first alone can leave them off it.
+        bar.parentElement!.scrollIntoView({ block: 'nearest' });
+        bar.scrollIntoView({ block: 'nearest' });
       }}
     >
       {arrow}
