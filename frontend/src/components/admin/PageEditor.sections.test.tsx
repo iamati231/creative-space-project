@@ -410,7 +410,7 @@ describe('adding a section from the library', () => {
 test('keeping the server version after a conflict draws its sections and drops the local edit', async () => {
   const server = { ...HERO, content: { title: 'Vom Server' } };
   (api.pageSaveDraft as jest.Mock)
-    .mockRejectedValueOnce({ status: 409, payload: { data: page([server]) } })
+    .mockRejectedValueOnce({ status: 409, payload: { data: { ...page([server]), version: 2 } } })
     .mockResolvedValue({ data: page([server]) });
   load([HERO]);
   setTextAndBlur(await screen.findByText('Hallo'), 'Meine Änderung');
