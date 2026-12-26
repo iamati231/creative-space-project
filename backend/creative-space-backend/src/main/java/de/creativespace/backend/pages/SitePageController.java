@@ -35,10 +35,10 @@ public class SitePageController {
     @GetMapping("/{slug}")
     public ResponseEntity<?> handle(@PathVariable String slug) {
         if (pages.existsByActiveSlug(slug)) {
-            return renderPage(slug);
+            return pageService.isWithdrawn(slug) ? ResponseEntity.notFound().build() : renderPage(slug);
         }
         var redirectTarget = pages.findByPreviousSlug(slug)
-                .filter(p -> p.getActiveSlug() != null)
+                .filter(p -> p.getActiveSlug() != null && !pageService.isWithdrawn(p.getActiveSlug()))
                 .orElse(null);
         if (redirectTarget != null) {
             return ResponseEntity.status(HttpStatus.MOVED_PERMANENTLY)

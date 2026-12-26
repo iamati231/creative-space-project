@@ -65,7 +65,7 @@ public final class LegacyContentMapper {
 
     private static final String HOME_TITLE = "Startseite";
     private static final String BLOG_SLUG = "blog";
-    private static final String POST_TYPE = "blog-post";
+    static final String POST_TYPE = "blog-post";
     private static final String POST_ANCHOR = "blog-post";
     private static final String CUSTOM_SECTIONS_KEY = "content.page.customSections";
     private static final String POSTS_KEY = "content.blog.posts";

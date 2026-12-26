@@ -10,6 +10,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -48,6 +49,30 @@ public final class UnpublishedPosts {
     private static final JsonNode TOMBSTONE = NODES.objectNode().put("published", false);
 
     private UnpublishedPosts() {}
+
+    /**
+     * Whether the list still shows a post of this title and none of that title is unpublished. A title is what tells a post
+     * from the others: a position shifts when an earlier post is deleted.
+     * <p>
+     * shortcut: posts of one title count as one: an unpublished one hides the published one too, and deleting one of them
+     * keeps its mirror page public until the next migration run; compare more of the post if titles ever repeat.
+     */
+    public static boolean publishes(String postsJson, JsonNode title) {
+        JsonNode posts = parse(postsJson);
+        if (posts == null || !posts.isArray()) {
+            return false;
+        }
+        boolean found = false;
+        for (JsonNode post : posts) {
+            if (post.isObject() && Objects.equals(post.get("title"), title)) {
+                if (isUnpublished(post)) {
+                    return false;
+                }
+                found = true;
+            }
+        }
+        return found;
+    }
 
     /** The positions the German original marks as unpublished. */
     public static Set<Integer> hiddenIn(String postsJson) {
