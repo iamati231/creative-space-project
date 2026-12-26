@@ -1,7 +1,7 @@
 /**
  * #47: sections added from the library of the page editor to a STANDARD page, saved as a draft and published, all through the real UI:
  * one of them typed into, and then every one the library offers, which the backend has to take and the site to draw. The sections are
- * drawn by the mirror route (`/?mirror=<slug>`), the only one that draws the sections of a page until the cutover (#33). Pages are
+ * drawn by the mirror route (`/?mirror=<slug>`), and by the page's own route `/<slug>` (#131), where a visitor finds them. Pages are
  * created through the API and every page put back after each test, as in section-reorder.spec.ts, with which it shares one login
  * (support/adminToken.ts). Desktop only (playwright.config.ts): it writes pages.
  */
@@ -146,21 +146,23 @@ test.describe('Admin: adding sections from the library (#47)', () => {
     const content = await saveAndPublish(page, request, id);
     expect(content).toHaveLength(31);
 
-    // As a visitor.
-    const site = await browser.newPage();
-    const errors: string[] = [];
-    site.on('console', (message) => {
-      if (message.type() === 'error') errors.push(message.text());
-    });
-    site.on('pageerror', (error) => errors.push(String(error)));
-    await site.goto(`/?mirror=${SLUG}`);
-    for (const { anchor } of content) await expect(site.locator(`[id="${anchor}"]`)).toHaveCount(1);
-    await site.waitForLoadState('networkidle');
-    // The new "Über uns" has no picture: no empty box takes its place.
-    await expect(site.locator('.about-image img:not([src]):visible')).toHaveCount(0);
-    const ids = await site.evaluate(() => Array.from(document.querySelectorAll('[id]'), (el) => el.id));
-    expect(ids.filter((one, i) => ids.indexOf(one) !== i)).toEqual([]);
-    expect(errors).toEqual([]);
-    await site.close();
+    // As a visitor: of the mirror, and of the page's own address (#131).
+    for (const url of [`/?mirror=${SLUG}`, `/${SLUG}`]) {
+      const site = await browser.newPage();
+      const errors: string[] = [];
+      site.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      site.on('pageerror', (error) => errors.push(String(error)));
+      await site.goto(url);
+      for (const { anchor } of content) await expect(site.locator(`[id="${anchor}"]`), url).toHaveCount(1);
+      await site.waitForLoadState('networkidle');
+      // The new "Über uns" has no picture: no empty box takes its place.
+      await expect(site.locator('.about-image img:not([src]):visible'), url).toHaveCount(0);
+      const ids = await site.evaluate(() => Array.from(document.querySelectorAll('[id]'), (el) => el.id));
+      expect(ids.filter((one, i) => ids.indexOf(one) !== i), url).toEqual([]);
+      expect(errors, url).toEqual([]);
+      await site.close();
+    }
   });
 });

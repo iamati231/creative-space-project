@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useContent } from '../context/ContentContext';
 import { useSettings } from '../context/SettingsContext';
 import Header from './Header';
@@ -12,6 +12,14 @@ function MainSite() {
   const content = useContent();
   const { getFeatureEnabled } = useSettings();
   const page = useMemo(() => settingsToPage(content), [content]);
+
+  // A link from a CMS page (`/#about`) names a section that the browser cannot find before it is drawn. Once, and not after a later load.
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (content.isLoading || arrived.current) return;
+    arrived.current = true;
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, [content.isLoading]);
 
   return (
     <>
