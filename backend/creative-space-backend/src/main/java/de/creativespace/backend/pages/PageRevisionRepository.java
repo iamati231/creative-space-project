@@ -21,6 +21,9 @@ interface PageRevisionRepository extends JpaRepository<PageRevision, Long> {
 
     List<PageRevision> findByPageIdOrderByIdDesc(Long pageId);
 
+    /** The page's oldest revision: for a mirror page the one the Settings-to-Pages migration created. */
+    Optional<PageRevision> findFirstByPageIdOrderByIdAsc(Long pageId);
+
     /** The newest revision of each of these pages; a page without any has no entry. */
     @Query("select r from PageRevision r where r.id in "
             + "(select max(n.id) from PageRevision n where n.pageId in :pageIds group by n.pageId)")

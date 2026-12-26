@@ -8,7 +8,7 @@ Dieses Runbook beschreibt, wie die Website-Inhalte von den Settings (`content.*`
 
 | Phase | Wer ist die Wahrheit? | Was passiert mit den Seiten-Tabellen? |
 |---|---|---|
-| **Vor dem Umstieg** | die Settings | Die Seiten sind eine abgeleitete Kopie; beim Start und auf Anforderung wird die Kopie neu aufgebaut. Die Website liest sie nicht. Eine Spiegelseite, die im neuen CMS bearbeitet wurde, wird **nie** ohne ausdrückliche Freigabe (`discardEdits=true`) überschrieben. |
+| **Vor dem Umstieg** | die Settings | Die Seiten sind eine abgeleitete Kopie; beim Start und auf Anforderung wird die Kopie neu aufgebaut. Die Website liest sie nicht. Eine Spiegelseite, die im neuen CMS bearbeitet wurde, wird **nie** ohne ausdrückliche Freigabe (`discardEdits=true`) überschrieben. Die Spiegelseite eines zurückgezogenen oder gelöschten Beitrags liefern `/api/pages/{slug}` und `/{slug}` schon vor dem nächsten Lauf nicht mehr aus (404); erkannt wird der Beitrag am Titel (Stand des letzten Laufs, Änderungen an der Seite im CMS ändern daran nichts), nach einer Umbenennung im Blog-Manager ist der alte Slug deshalb ebenfalls 404. |
 | **Umstieg** | – | Schreibsperre auf den Settings, letzter Abgleich, Prüfung, dann schaltet 24.3.1 das Frontend um und setzt `system.pages.cutover = true`. Der Schalter lässt sich nur setzen, solange `cutoverBlockers` leer ist (Tor, Abschnitt 2). **Bis das Ticket für den tatsächlichen Umstieg (24.3.1) die Sperre `TRANSLATION_PARITY_NOT_READY` aufhebt, ist die Liste nie leer: der Umstieg ist gesperrt.** |
 | **Nach dem Umstieg** | die Seiten | Die Seiten sind die **einzige** Kopie der Inhalte. Die Migration baut nichts mehr neu auf (409). Inhalte, die im neuen CMS entstehen, gibt es nirgends sonst. |
 

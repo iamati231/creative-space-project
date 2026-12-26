@@ -1,6 +1,10 @@
 package de.creativespace.backend.pages;
 
 import de.creativespace.backend.audit.AuditLogService;
+import de.creativespace.backend.settings.CutoverGate;
+import de.creativespace.backend.settings.LegacyWriteLock;
+import de.creativespace.backend.settings.SettingsService;
+import de.creativespace.backend.settings.UnpublishedPosts;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -123,11 +127,14 @@ public class PageService {
     private final PageRepository pages;
     private final PageRevisionRepository revisions;
     private final AuditLogService auditLogService;
+    private final SettingsService settings;
 
-    public PageService(PageRepository pages, PageRevisionRepository revisions, AuditLogService auditLogService) {
+    public PageService(PageRepository pages, PageRevisionRepository revisions, AuditLogService auditLogService,
+                       SettingsService settings) {
         this.pages = pages;
         this.revisions = revisions;
         this.auditLogService = auditLogService;
+        this.settings = settings;
     }
 
     // ── Admin operations ──────────────────────────────────────────────────────
@@ -313,13 +320,45 @@ public class PageService {
     public PublicPageView getPublicPage(String slug) {
         Page page = pages.findByActiveSlug(slug)
                 .orElseThrow(() -> new PageNotFoundException("Seite nicht gefunden"));
+        if (isWithdrawnPost(page)) {
+            throw new PageNotFoundException("Seite nicht gefunden");
+        }
         PageRevision published = revisionOf(page, page.getPublishedRevisionId());
         return new PublicPageView(page.getActiveSlug(), published.getTitle(), page.isActiveIsHome(),
                 published.getPageType(), published.isNavVisible(), published.getNavOrder(), published.getSeo(),
                 published.getContent(), published.getTranslationsSnapshot(), page.getPublishedAt());
     }
 
+    /** Whether the page under this slug is one {@link #getPublicPage} holds back, though it is still published. */
+    @Transactional(readOnly = true)
+    public boolean isWithdrawn(String slug) {
+        return pages.findByActiveSlug(slug).filter(this::isWithdrawnPost).isPresent();
+    }
+
     // ── Internals ─────────────────────────────────────────────────────────────
+
+    /**
+     * Whether this is the mirror page of a blog post the Settings no longer publish. Until the cutover the Settings decide
+     * what the public sees, and the mirror only follows them at its next rebuild (never, once a mirror page was edited), so
+     * they are asked on every read. Pages made in the editor have no {@code legacy_ref} and are never held back.
+     * <p>
+     * Which post a page mirrors is read from the revision the migration created, so editing the page does not change the answer.
+     */
+    private boolean isWithdrawnPost(Page page) {
+        if (page.getLegacyRef() == null || !page.getLegacyRef().startsWith(LegacyContentMapper.POST_PREFIX)
+                || LegacyWriteLock.isTrue(settings.getOrNull(CutoverGate.KEY))) {
+            return false;
+        }
+        PageRevision created = revisions.findFirstByPageIdOrderByIdAsc(page.getId())
+                .orElseThrow(() -> new IllegalStateException("Seite " + page.getId() + " hat keine Revision"));
+        for (JsonNode section : created.getContent()) {
+            if (LegacyContentMapper.POST_TYPE.equals(section.path("type").asString(""))) {
+                return !UnpublishedPosts.publishes(settings.getOrNull(UnpublishedPosts.POSTS_KEY),
+                        section.path("content").get("title"));
+            }
+        }
+        return true;   // a mirrored post without its post section cannot be matched to a post: not shown
+    }
 
     static PageState stateOf(Page page) {
         Long draft = page.getDraftRevisionId();
