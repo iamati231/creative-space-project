@@ -10,8 +10,8 @@ export type PageState =
   | { status: 'ready'; page: PageModel };
 
 /**
- * The published page `slug` as the pages API serves it: what the site draws from once the cutover (24.3.1) makes the pages its
- * source. Until then only the mirror route reads it.
+ * The published page `slug` as the pages API serves it: what `/:slug` draws, and what the site draws from once the cutover (24.3.1)
+ * makes the pages its source. Until then `/` reads the Settings.
  */
 export function usePage(slug: string): PageState {
   const [state, setState] = useState<PageState>({ status: 'loading' });

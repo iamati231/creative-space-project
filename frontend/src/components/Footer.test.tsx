@@ -54,6 +54,35 @@ describe('Footer renders for every variant', () => {
   });
 });
 
+// ── Links to sections, from a page that is not the home page ──────────────────
+// A CMS page (`/:slug`) need not have the section, so the link leads to the home page's (issue 131).
+describe('Footer links to sections', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  test.each(['multi-column', 'minimal', 'large-cta'])('(%s) stay on the home page, and lead there from any other', (v) => {
+    mockVariant = v;
+    const contactHref = () => screen.getByRole('link', { name: 'Kontakt' }).getAttribute('href');
+
+    const click = () => {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+      screen.getByRole('link', { name: 'Kontakt' }).dispatchEvent(event);
+      return event;
+    };
+
+    const home = render(<Footer />);
+    expect(contactHref()).toBe('#contact');
+    // Here the footer scrolls itself.
+    expect(click().defaultPrevented).toBe(true);
+    home.unmount();
+
+    window.history.replaceState(null, '', '/angebot');
+    render(<Footer />);
+    expect(contactHref()).toBe('/#contact');
+    // Nothing takes the click away from the browser, which follows the link.
+    expect(click().defaultPrevented).toBe(false);
+  });
+});
+
 // ── The site footer's styles stay on the site footer ──────────────────────────
 // A bare `footer {}` once painted the testimonial authors' <footer> as a navy block. This asks the DOM which elements each footer
 // rule of App.css is for, so a reach through any other spelling (`section footer`, `blockquote footer`) fails too.

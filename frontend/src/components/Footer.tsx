@@ -19,8 +19,12 @@ const Footer: React.FC = () => {
     return true;
   });
 
+  // A CMS page (`/:slug`) need not have the section a link names: from there it leads to the home page's.
+  const onHome = window.location.pathname === '/';
+  const hrefOf = (href: string) => (!onHome && isHashLink(href) ? `/${href}` : href);
+
   const scrollTo = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
-    if (!isHashLink(href)) return; // https:, mailto:, /seite ...: the browser follows the link itself
+    if (!onHome || !isHashLink(href)) return; // https:, mailto:, /seite ...: the browser follows the link itself
     e.preventDefault();
     document.querySelector(href)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   };
@@ -53,7 +57,7 @@ const Footer: React.FC = () => {
             <nav className="footer-col footer-col-nav" aria-label="Footer-Navigation">
               <h4 lang="de">Navigation</h4>
               {visibleNavLinks.map((link: any, i: number) => (
-                <a key={i} href={safeHref(link.href)} onClick={(e) => scrollTo(e, link.href)}>
+                <a key={i} href={safeHref(hrefOf(link.href))} onClick={(e) => scrollTo(e, link.href)}>
                   {link.label}
                 </a>
               ))}
@@ -86,7 +90,7 @@ const Footer: React.FC = () => {
             <div className="footer-cta-banner">
               <h3>{tagline}</h3>
               <a
-                href={safeHref(ctaLink.href)}
+                href={safeHref(hrefOf(ctaLink.href))}
                 className="btn btn-primary"
                 onClick={(e) => scrollTo(e, ctaLink.href)}
               >
@@ -118,7 +122,7 @@ const Footer: React.FC = () => {
 
           <nav className="footer-nav" aria-label="Footer-Navigation">
             {visibleNavLinks.map((link: any, i: number) => (
-              <a key={i} href={safeHref(link.href)} onClick={(e) => scrollTo(e, link.href)}>
+              <a key={i} href={safeHref(hrefOf(link.href))} onClick={(e) => scrollTo(e, link.href)}>
                 {link.label}
               </a>
             ))}

@@ -84,7 +84,7 @@ function buildContent(flat) {
 
 const EMPTY_CONTENT = buildContent({});
 
-const ContentContext = createContext(EMPTY_CONTENT);
+export const ContentContext = createContext(EMPTY_CONTENT);
 
 export function ContentProvider({ children }) {
   const [content, setContent] = useState(EMPTY_CONTENT);
@@ -232,4 +232,15 @@ export function ContentProvider({ children }) {
 
 export function useContent() {
   return useContext(ContentContext);
+}
+
+/**
+ * Around the sections of a page of the pages API. Its content is not translated, so it is German whatever the UI language is, and the
+ * Settings' translations say nothing about it; only the blog posts it lists still come from the Settings. `rootLang` is the language of
+ * what surrounds the sections, for a mark that is left out where a text is in the language around it.
+ */
+export function PageContentProvider({ children }) {
+  const content = useContent();
+  const langOf = (path) => (path.startsWith('content.blog.posts.') ? content.langOf?.(path) ?? 'de' : 'de');
+  return <ContentContext.Provider value={{ ...content, langOf, rootLang: 'de' }}>{children}</ContentContext.Provider>;
 }

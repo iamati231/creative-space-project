@@ -98,6 +98,8 @@ function FeaturedVariant({ slides, list, langOf, uiLang }: VariantProps) {
 function SliderVariant({ slides, list, langOf, uiLang }: VariantProps) {
   const { t } = useTranslation('ui');
   const editing = useEditing();
+  // The slider's own labels are in the UI language. They are marked where what surrounds the section is not (a CMS page).
+  const { rootLang = uiLang } = useContent() as any;
   // shortcut: matchMedia may be absent in test jsdom; falls back to false
   const prefersReduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -129,6 +131,7 @@ function SliderVariant({ slides, list, langOf, uiLang }: VariantProps) {
       role="region"
       aria-roledescription="carousel"
       aria-label={t('portfolio.carousel')}
+      lang={rootLang !== uiLang ? uiLang : undefined}
     >
       <div className="slider">
         {slides.map((slide, index) => {
@@ -173,6 +176,8 @@ function SliderVariant({ slides, list, langOf, uiLang }: VariantProps) {
               role="tab"
               aria-selected={index === currentSlide}
               aria-label={altFor(slide, index)}
+              // The name of the slide, so in its language, inside a slider that may be marked with another one.
+              lang={rootLang !== uiLang ? langOf(`content.portfolio.slides.${index}.title`) : undefined}
               className={`slider-dot ${index === currentSlide ? 'active' : ''}`}
               onClick={() => setCurrentSlide(index)}
             />

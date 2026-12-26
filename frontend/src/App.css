@@ -2793,3 +2793,29 @@ section.cta-banner {
 .rich-text { padding: var(--section-spacing) 0; }
 .rich-text__inner { max-width: 72ch; }
 .rich-text__body { line-height: 1.8; white-space: pre-wrap; }
+
+/* A CMS page (/:slug) whose sections bring no h1 is named by its title: for screen readers only, or in view if nothing else is. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.page-title {
+  padding: 4rem 1rem;
+  text-align: center;
+}
+
+.public-page--below-header {
+  padding-top: var(--header-height);
+}
+
+/* The article of a post page is a card with the measure of /blog/:slug, not a band across the window. */
+.public-page .blog-article-card {
+  width: min(980px, 100% - 2rem);
+  margin: 2rem auto 4rem;
+}
