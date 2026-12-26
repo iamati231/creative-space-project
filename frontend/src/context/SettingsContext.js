@@ -1,10 +1,12 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import api from '../services/api';
 
 const SettingsContext = createContext({
   settings: {},
   uiSettings: {},
   loading: true,
+  loadedSettings: null,
   getSetting: (_key, fallback = '') => fallback,
   getUiSetting: (_category, _key, fallback = '') => fallback,
   getFeatureEnabled: (_key, fallback = false) => fallback,
@@ -17,6 +19,9 @@ const defaultSettings = {
   'site.tagline': 'Kreativität trifft Innovation.',
   'site.url': 'http://localhost',
 };
+
+// The tags SeoHtml stamps into the shell for a CMS page. The built index.html has none of them.
+const PAGE_TAGS = 'meta[name="description"], meta[name="keywords"], meta[name="robots"], meta[property^="og:"], link[rel="canonical"]';
 
 const defaultUiSettings = {
   system: {},
@@ -37,6 +42,8 @@ export function SettingsProvider({ children }) {
   const [settings, setSettings] = useState(defaultSettings);
   const [uiSettings, setUiSettings] = useState(defaultUiSettings);
   const [loading, setLoading] = useState(true);
+  // What the server answered, without the defaults above: DocumentHead writes nothing it was not told.
+  const [loadedSettings, setLoadedSettings] = useState(null);
 
   useEffect(() => {
     loadSettings();
@@ -48,7 +55,7 @@ export function SettingsProvider({ children }) {
 
       if (settingsRes.success && settingsRes.data) {
         setSettings({ ...defaultSettings, ...settingsRes.data });
-        applySettings(settingsRes.data);
+        setLoadedSettings(settingsRes.data);
       }
 
       if (uiRes.success && uiRes.data) {
@@ -58,38 +65,6 @@ export function SettingsProvider({ children }) {
       console.warn('Settings konnten nicht geladen werden, verwende Defaults');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const applySettings = (settingsData) => {
-    if (settingsData['site.name']) {
-      document.title = settingsData['site.name'];
-    }
-
-    const tagline = settingsData['site.tagline'];
-    if (tagline) {
-      let metaDesc = document.querySelector('meta[name="description"]');
-      if (!metaDesc) {
-        metaDesc = document.createElement('meta');
-        metaDesc.name = 'description';
-        document.head.appendChild(metaDesc);
-      }
-      metaDesc.content = tagline;
-    }
-
-
-    if (settingsData['site.name']) {
-      upsertMetaProperty('og:site_name', settingsData['site.name']);
-    }
-
-    if (tagline) {
-      upsertMetaProperty('og:description', tagline);
-    }
-
-    if (settingsData['site.url']) {
-      const normalizedUrl = String(settingsData['site.url']).replace(/\/$/, '');
-      upsertMetaProperty('og:url', normalizedUrl);
-      upsertCanonical(normalizedUrl);
     }
   };
 
@@ -132,6 +107,7 @@ export function SettingsProvider({ children }) {
         settings,
         uiSettings,
         loading,
+        loadedSettings,
         getSetting,
         getUiSetting,
         getFeatureEnabled,
@@ -144,6 +120,71 @@ export function SettingsProvider({ children }) {
   );
 }
 
+function applySettings(settingsData) {
+  if (settingsData['site.name']) {
+    document.title = settingsData['site.name'];
+  }
+
+  const tagline = settingsData['site.tagline'];
+  if (tagline) {
+    let metaDesc = document.querySelector('meta[name="description"]');
+    if (!metaDesc) {
+      metaDesc = document.createElement('meta');
+      metaDesc.name = 'description';
+      document.head.appendChild(metaDesc);
+    }
+    metaDesc.content = tagline;
+  }
+
+  if (settingsData['site.name']) {
+    upsertMetaProperty('og:site_name', settingsData['site.name']);
+  }
+
+  if (tagline) {
+    upsertMetaProperty('og:description', tagline);
+  }
+
+  if (settingsData['site.url']) {
+    const normalizedUrl = String(settingsData['site.url']).replace(/\/$/, '');
+    upsertMetaProperty('og:url', normalizedUrl);
+    upsertCanonical(normalizedUrl);
+  }
+}
+
+function readServedHead() {
+  // SeoHtml always writes a canonical: with one, the server stamped this document for this path.
+  if (!document.querySelector('link[rel="canonical"]')) return null;
+  return { pathname: window.location.pathname, title: document.title, tags: [...document.head.querySelectorAll(PAGE_TAGS)] };
+}
+
+/**
+ * Writes the title and meta tags of the route: the CMS page the server stamped keeps the server's values, every other route
+ * gets the site's. It sits inside the router, so that in-app navigation swaps them.
+ * shortcut: only the loaded document's own tags are known. No in-app link leads to another CMS page today; once one does,
+ * that page's SEO has to be read from the pages API.
+ */
+export function DocumentHead() {
+  const { pathname } = useLocation();
+  const { loadedSettings } = useSettings();
+  const [served] = useState(readServedHead); // read on the first render, before anything here writes to the head
+
+  useEffect(() => {
+    // No tag of the CMS page (noindex, its OG image) may stay behind on another route: take them all out, then write.
+    if (served) document.head.querySelectorAll(PAGE_TAGS).forEach((tag) => tag.remove());
+
+    if (served?.pathname === pathname) {
+      document.title = served.title;
+      document.head.append(...served.tags);
+      // The one tag the server never stamps.
+      if (loadedSettings?.['site.name']) upsertMetaProperty('og:site_name', loadedSettings['site.name']);
+      return;
+    }
+    if (served) document.title = defaultSettings['site.name']; // the plain shell's title, until the settings say otherwise
+    if (loadedSettings) applySettings(loadedSettings);
+  }, [served, pathname, loadedSettings]);
+
+  return null;
+}
 
 function upsertMetaProperty(property, content) {
   let meta = document.querySelector(`meta[property="${property}"]`);
