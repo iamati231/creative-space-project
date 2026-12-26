@@ -492,7 +492,8 @@ function PageEditor() {
   };
 
   const restore = async (revisionId: number) => {
-    if (!page || !window.confirm('Diese Revision als Entwurf wiederherstellen?')) return;
+    const lost = unsaved() ? ' Die ungespeicherten Änderungen werden dabei verworfen.' : '';
+    if (!page || !window.confirm(`Diese Revision als Entwurf wiederherstellen?${lost}`)) return;
     setSaving(true); setError('');
     try {
       const res: any = await api.pageRestore(token, page.id, revisionId, page.version);

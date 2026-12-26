@@ -171,6 +171,24 @@ test('after saving there is nothing left to ask about', async () => {
   expect(confirm).not.toHaveBeenCalled();
 });
 
+// Restoring stays on the page but overwrites the form (#142): its question says so when something would be lost.
+test('restoring a revision says that unsaved changes are discarded, and only when there are some', async () => {
+  const QUESTION = 'Diese Revision als Entwurf wiederherstellen?';
+  (api.pageRevisions as jest.Mock).mockResolvedValue({ data: [{ ...page('Alt').draft, id: 3 }] });
+  await open();
+  fireEvent.click(screen.getByRole('button', { name: 'Anzeigen' }));
+  const restore = () => fireEvent.click(screen.getByRole('button', { name: 'Wiederherstellen' }));
+
+  restore();
+  expect(confirm).toHaveBeenLastCalledWith(QUESTION);
+
+  type('Kontakt und mehr');
+  restore();
+  expect(confirm).toHaveBeenLastCalledWith(`${QUESTION} Die ungespeicherten Änderungen werden dabei verworfen.`);
+  expect(api.pageRestore).not.toHaveBeenCalled();
+  expect(titleInput()).toHaveValue('Kontakt und mehr');
+});
+
 test('a new page has nothing to lose while empty, and saving it moves to its address without a question', async () => {
   await open('/admin/pages/new');
   expect(unload()).toBe(false);
