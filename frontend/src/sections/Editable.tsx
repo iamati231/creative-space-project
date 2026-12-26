@@ -14,6 +14,13 @@ export function Editable({ path, children, multiline, placeholder = 'Text' }: Ed
   const editMode = useContext(EditModeContext);
   if (!editMode) return <>{children}</>;
 
+  const stored = children ?? '';
+  // What the field holds, as it would be reported. innerText has the line breaks the browser inserts, plus one of its own at the end.
+  const typed = (field: HTMLElement) => {
+    const raw = (multiline ? field.innerText ?? field.textContent : field.textContent) ?? '';
+    return { raw, text: multiline ? raw.replace(/\n$/, '') : raw };
+  };
+
   return (
     <span
       contentEditable
@@ -40,17 +47,18 @@ export function Editable({ path, children, multiline, placeholder = 'Text' }: Ed
           event.currentTarget.blur();
         }
       }}
+      // The change is reported on blur. Until then the field says that it holds one, for whoever asks before the page is left.
+      onInput={(event) => {
+        event.currentTarget.toggleAttribute('data-uncommitted', typed(event.currentTarget).text !== stored);
+      }}
       onBlur={(event) => {
         const field = event.currentTarget;
-        const { innerText, textContent } = field;
-        const stored = children ?? '';
-        const raw = (multiline ? innerText ?? textContent : textContent) ?? '';
+        field.removeAttribute('data-uncommitted');
+        const { raw, text } = typed(field);
         if (raw === stored) return; // untouched: a blur never rewrites
         // Back to the stored text before the change is reported: React draws a new value over it, and has nothing to draw when the
         // value stays (a shown fallback that was deleted). The element stays, so focus and the tab order do too.
         field.textContent = stored;
-        // innerText has the line breaks the browser inserts, plus one of its own at the end.
-        const text = multiline ? raw.replace(/\n$/, '') : raw;
         if (text !== stored) editMode.onChange(path, text);
       }}
       onPaste={(event) => {

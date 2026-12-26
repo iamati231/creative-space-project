@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { unstable_usePrompt as usePrompt, useNavigate, useParams } from 'react-router-dom';
 import { arrayMove } from '@dnd-kit/sortable';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
@@ -128,6 +128,24 @@ function sentFields({ slug, title, home, type, navVisible, navOrder, sections, b
   };
 }
 
+/** The form as a revision fills it. */
+function formOf(src: Revision): Form {
+  const loaded = Array.isArray(src.content) ? (src.content as Section[]) : [];
+  return {
+    slug: src.slug,
+    title: src.title,
+    home: src.home,
+    type: src.type,
+    navVisible: src.navVisible,
+    navOrder: src.navOrder,
+    sections: loaded,
+    blogPost: extractBlogPost(loaded),
+    seo: { ...DEFAULT_SEO, ...(src.seo || {}) },
+  };
+}
+
+const LEAVE_WARNING = 'Es gibt ungespeicherte Änderungen. Seite trotzdem verlassen?';
+
 interface PageView {
   id: number;
   state: PageState;
@@ -216,8 +234,9 @@ function PageEditor() {
   const [seo, setSeo] = useState<SeoFields>(DEFAULT_SEO);
   const [sections, setSections] = useState<Section[]>([]);
   const [blogPost, setBlogPost] = useState<BlogPostFields>(DEFAULT_BLOG_POST);
-  // What a save would have sent of the form as last loaded or saved (`sentFields`, as JSON).
-  const saved = useRef('');
+  // What a save would have sent of the form as last loaded or saved (`sentFields`, as JSON). '' until a page is loaded; a new
+  // page starts from the empty form, so that there is nothing to lose before something is entered.
+  const saved = useRef(isNew ? JSON.stringify(sentFields(formOf(BLANK))) : '');
   // The revision the form was last filled from. A page just unpublished has its translations only here.
   const source = useRef<Revision | null>(null);
 
@@ -238,18 +257,7 @@ function PageEditor() {
       src = history[0] ?? BLANK;
     }
     source.current = src;
-    const loaded = Array.isArray(src.content) ? (src.content as Section[]) : [];
-    const form: Form = {
-      slug: src.slug,
-      title: src.title,
-      home: src.home,
-      type: src.type,
-      navVisible: src.navVisible,
-      navOrder: src.navOrder,
-      sections: loaded,
-      blogPost: extractBlogPost(loaded),
-      seo: { ...DEFAULT_SEO, ...(src.seo || {}) },
-    };
+    const form = formOf(src);
     setTitle(form.title);
     setSlug(form.slug);
     setHome(form.home);
@@ -299,6 +307,39 @@ function PageEditor() {
   const fields = sentFields({ slug, title, home, type: pageType, navVisible, navOrder, sections, blogPost, seo });
   // What the preview draws and what a save sends: one list, so that they cannot disagree.
   const { content } = fields;
+
+  // Leaving with unsaved changes is asked about first (#124). The answer is read when leaving, which can be before the next
+  // render, and the inline text that is still being typed is in the DOM only (Editable): hence refs and a query, no state.
+  const current = useRef('');
+  current.current = JSON.stringify(fields);
+  const leaving = useRef(false);
+  const unsaved = useCallback(() => !leaving.current && saved.current !== ''
+    && (current.current !== saved.current || document.querySelector('[data-uncommitted]') !== null), []);
+
+  usePrompt({
+    // Not for the same address (a link to an anchor), nor for the editor's own move to the page it has just created.
+    when: ({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname
+      && nextLocation.pathname !== `/admin/pages/${created.current}` && unsaved(),
+    message: LEAVE_WARNING,
+  });
+
+  // Reload, close and links out of the app: the browser asks, in its own words.
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!unsaved()) return;
+      event.preventDefault();
+      event.returnValue = ''; // Chrome before 119 asks only with this
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+
+  // Logout takes the login and the editor with it: asked before, not when the address changes.
+  const beforeLogout = () => {
+    if (unsaved() && !window.confirm(LEAVE_WARNING)) return false;
+    leaving.current = true;
+    return true;
+  };
 
   // The preview can show the post section before the state holds it: an edit or a move of that one adds it first, or it would be lost.
   const withPostFor = (prev: Section[], ...ids: string[]) =>
@@ -492,7 +533,7 @@ function PageEditor() {
     if (target) window.open(safeHref(`/${target}?preview=true`) ?? '', '_blank', 'noopener');
   };
 
-  if (loading) return <AdminLayout><div className="pe-loading">Laden…</div></AdminLayout>;
+  if (loading) return <AdminLayout beforeLogout={beforeLogout}><div className="pe-loading">Laden…</div></AdminLayout>;
 
   const state = page?.state;
   const canPublish = state === 'DRAFT' || state === 'PUBLISHED_WITH_DRAFT';
@@ -503,7 +544,7 @@ function PageEditor() {
   const shownSections = content.filter(s => s.type !== 'header' && s.type !== 'footer');
 
   return (
-    <AdminLayout>
+    <AdminLayout beforeLogout={beforeLogout}>
       <div className="pe-page">
         {conflict && (
           <ConflictDialog

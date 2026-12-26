@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, Routes, Route } from 'react-router-dom';
 import { ContentProvider } from './context/ContentContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { DocumentHead, SettingsProvider } from './context/SettingsContext';
@@ -31,6 +31,44 @@ import ErrorBoundary from './components/ErrorBoundary';
 import './App.css';
 import './index.css';
 
+function AppRoutes() {
+  return (
+    <>
+      <DocumentHead />
+      <ErrorBoundary>
+        <Routes>
+          {/* Public Routes */}
+          <Route path="/" element={<HomeRoute />} />
+          <Route path="/blog/:slug" element={<BlogDetailPage />} />
+          <Route path="/:slug" element={<PageRenderer />} />
+
+          {/* Admin Routes */}
+          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route element={<ProtectedRoute />}>
+            <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            <Route path="/admin/branding" element={<BrandingSettings />} />
+            <Route path="/admin/content" element={<ContentEditor />} />
+            <Route path="/admin/settings" element={<SettingsEditor />} />
+            <Route path="/admin/seo" element={<SeoSettings />} />
+            <Route path="/admin/contacts" element={<ContactInbox />} />
+            <Route path="/admin/media" element={<MediaLibrary />} />
+            <Route path="/admin/audit" element={<AuditLogViewer />} />
+            <Route path="/admin/blog" element={<BlogManager />} />
+            <Route path="/admin/users" element={<UserManager />} />
+            <Route path="/admin/live-preview" element={<LivePreview />} />
+            <Route path="/admin/page-builder" element={<PageBuilder />} />
+            <Route path="/admin/pages" element={<PagesManager />} />
+            <Route path="/admin/pages/:id" element={<PageEditor />} />
+          </Route>
+        </Routes>
+      </ErrorBoundary>
+    </>
+  );
+}
+
+// A data router, which the page editor's question before it is left needs (usePrompt). The routes stay the <Routes> above.
+const router = createBrowserRouter([{ path: '*', element: <AppRoutes /> }]);
+
 function App() {
   useEffect(() => {
     AOS.init(getAosConfig());
@@ -42,36 +80,7 @@ function App() {
         <SettingsProvider>
           <ThemeProvider>
             <ContentProvider>
-              <BrowserRouter>
-                <DocumentHead />
-                <ErrorBoundary>
-                  <Routes>
-                    {/* Public Routes */}
-                    <Route path="/" element={<HomeRoute />} />
-                    <Route path="/blog/:slug" element={<BlogDetailPage />} />
-                    <Route path="/:slug" element={<PageRenderer />} />
-
-                    {/* Admin Routes */}
-                    <Route path="/admin/login" element={<AdminLogin />} />
-                    <Route element={<ProtectedRoute />}>
-                      <Route path="/admin/dashboard" element={<AdminDashboard />} />
-                      <Route path="/admin/branding" element={<BrandingSettings />} />
-                      <Route path="/admin/content" element={<ContentEditor />} />
-                      <Route path="/admin/settings" element={<SettingsEditor />} />
-                      <Route path="/admin/seo" element={<SeoSettings />} />
-                      <Route path="/admin/contacts" element={<ContactInbox />} />
-                      <Route path="/admin/media" element={<MediaLibrary />} />
-                      <Route path="/admin/audit" element={<AuditLogViewer />} />
-                      <Route path="/admin/blog" element={<BlogManager />} />
-                      <Route path="/admin/users" element={<UserManager />} />
-                      <Route path="/admin/live-preview" element={<LivePreview />} />
-                      <Route path="/admin/page-builder" element={<PageBuilder />} />
-                      <Route path="/admin/pages" element={<PagesManager />} />
-                      <Route path="/admin/pages/:id" element={<PageEditor />} />
-                    </Route>
-                  </Routes>
-                </ErrorBoundary>
-              </BrowserRouter>
+              <RouterProvider router={router} />
             </ContentProvider>
           </ThemeProvider>
         </SettingsProvider>

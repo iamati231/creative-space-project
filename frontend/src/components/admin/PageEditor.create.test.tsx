@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, Link } from 'react-router-dom';
+import { createMemoryRouter, Route, RouterProvider, Routes, Link } from 'react-router-dom';
 import PageEditor from './PageEditor';
 import api from '../../services/api';
 
@@ -26,16 +26,22 @@ const page = (id: number, title: string) => ({
 });
 const revision = (title: string) => ({ id: 1, pageId: 7, slug: title.toLowerCase(), title, createdAt: '2026-01-01T00:00:00Z' });
 
-const open = (path: string) =>
-  render(
-    <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <Link to="/admin/pages/3">Seite 3</Link>
-      <Link to="/admin/pages/7">Seite 7</Link>
-      <Routes>
-        <Route path="/admin/pages/:id" element={<PageEditor />} />
-      </Routes>
-    </MemoryRouter>,
-  );
+// A data router, as in App: the editor asks before it is left, which needs one.
+const open = (path: string) => {
+  const router = createMemoryRouter([{
+    path: '*',
+    element: (
+      <>
+        <Link to="/admin/pages/3">Seite 3</Link>
+        <Link to="/admin/pages/7">Seite 7</Link>
+        <Routes>
+          <Route path="/admin/pages/:id" element={<PageEditor />} />
+        </Routes>
+      </>
+    ),
+  }], { initialEntries: [path] });
+  return render(<RouterProvider router={router} />);
+};
 
 const titleInput = () => screen.getByPlaceholderText('Seitentitel');
 const create = async (title: string) => {

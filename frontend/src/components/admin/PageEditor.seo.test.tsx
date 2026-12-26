@@ -14,6 +14,7 @@ jest.mock('../../context/AuthContext', () => ({ useAuth: () => ({ token: 'test-t
 jest.mock('react-router-dom', () => ({
   useParams: () => ({ id: '7' }),
   useNavigate: () => jest.fn(),
+  unstable_usePrompt: () => {},
 }));
 
 const PAGE = {

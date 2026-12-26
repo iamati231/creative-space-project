@@ -14,9 +14,11 @@ type NavItem = {
 
 type AdminLayoutProps = {
   children: React.ReactNode;
+  /** Asked before logout, `false` stays: logout takes the login, and with it whatever the page holds. */
+  beforeLogout?: () => boolean;
 };
 
-const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
+const AdminLayout: React.FC<AdminLayoutProps> = ({ children, beforeLogout }) => {
   const { logout } = useAuth() as any;
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -46,6 +48,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
   const activeItem = allItems.find((item) => location.pathname === item.to);
 
   const handleLogout = () => {
+    if (beforeLogout && !beforeLogout()) return;
     logout();
     navigate('/admin/login');
   };

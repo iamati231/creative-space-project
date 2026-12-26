@@ -16,6 +16,7 @@ jest.mock('../../context/AuthContext', () => ({ useAuth: () => ({ token: 'test-t
 jest.mock('react-router-dom', () => ({
   useParams: () => ({ id: mockId }),
   useNavigate: () => jest.fn(),
+  unstable_usePrompt: () => {},
 }));
 // The site's header and footer need providers that this test lacks: a stand-in tells whether the editor drew them.
 jest.mock('../Header', () => () => <header />);
