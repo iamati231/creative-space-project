@@ -3,6 +3,7 @@ package de.creativespace.backend.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
+import java.time.ZoneId;
 import java.util.List;
 
 @Component
@@ -53,6 +54,11 @@ public class AppProperties {
         private String to = "";
         /** SMTP-Absender-Adresse (technischer Sender) */
         private String sender = "noreply@creativespace.de";
+        /** Zone of the times written into mails: a mail has no browser that could convert them. */
+        private ZoneId timeZone = ZoneId.of("Europe/Berlin");
+
+        public ZoneId getTimeZone() { return timeZone; }
+        public void setTimeZone(ZoneId timeZone) { this.timeZone = timeZone; }
 
         public String getTo() { return to; }
         public void setTo(String to) { this.to = to; }

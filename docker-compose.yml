@@ -73,6 +73,7 @@ services:
       MAIL_STARTTLS_REQUIRED: ${MAIL_STARTTLS_REQUIRED:-false}
       MAIL_TO: ${MAIL_TO}
       MAIL_SENDER: ${MAIL_SENDER}
+      MAIL_TIME_ZONE: ${MAIL_TIME_ZONE:-Europe/Berlin}
       
       # File Upload
       UPLOAD_DIR: ${UPLOAD_DIR}

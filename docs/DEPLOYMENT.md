@@ -57,6 +57,8 @@ MAIL_USERNAME=your-email@gmail.com
 MAIL_PASSWORD=your-app-password
 MAIL_TO=contact@yourdomain.com
 MAIL_SENDER=noreply@yourdomain.com
+# Zeitzone der Uhrzeiten in den Mails (Standard: Europe/Berlin)
+MAIL_TIME_ZONE=Europe/Berlin
 ```
 
 ### **6. File Upload (Optional)**
