@@ -15,6 +15,7 @@ jest.mock('../../context/AuthContext', () => ({ useAuth: () => ({ token: 'test-t
 jest.mock('react-router-dom', () => ({
   useParams: () => ({ id: mockId }),
   useNavigate: () => jest.fn(),
+  unstable_usePrompt: () => {},
 }));
 
 const UNSAVED = 'Bitte zuerst den Entwurf speichern: Es gibt ungespeicherte Änderungen.';
