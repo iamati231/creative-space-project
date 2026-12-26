@@ -20,6 +20,7 @@ import org.thymeleaf.context.Context;
 import java.io.File;
 import java.io.UnsupportedEncodingException;
 import java.nio.file.Paths;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -95,8 +96,11 @@ public class MailService {
     }
 
     private String renderTemplate(Contact contact, String siteName, List<String> attachments) {
+        // createdAt is wall time of the server's zone (UTC in Docker).
         String timestamp = contact.getCreatedAt() != null
-                ? contact.getCreatedAt().format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
+                ? contact.getCreatedAt().atZone(ZoneId.systemDefault())
+                        .withZoneSameInstant(appProperties.getMail().getTimeZone())
+                        .format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
                 : "–";
 
         String attachmentInfo = !attachments.isEmpty()
