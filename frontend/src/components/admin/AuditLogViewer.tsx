@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import AdminLayout from './AdminLayout';
 import { useAuth } from '../../context/AuthContext';
+import api from '../../services/api';
 import './AuditLogViewer.css';
 
 type AuditLogEntry = {
@@ -64,11 +65,7 @@ const AuditLogViewer: React.FC = () => {
   const loadLogs = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/audit-logs', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) throw new Error();
-      const payload = await res.json();
+      const payload = await api.auditLogs(token) as any;
       setLogs(payload?.data || []);
     } catch {
       setMessage('❌ Audit Logs konnten nicht geladen werden');

@@ -102,3 +102,50 @@
   font-size: 0.9rem;
   border-left: 4px solid #dc2626;
 }
+
+/* The same card in a dialog over an admin screen, when the login has run out (SessionExpiredDialog). `margin: auto` centres it,
+   which the reset of styles/base.css undoes. */
+.admin-relogin {
+  margin: auto;
+  width: min(400px, calc(100% - 2rem));
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+}
+
+.admin-relogin::backdrop {
+  background: rgba(15, 23, 42, 0.6);
+}
+
+.admin-relogin .admin-login-page {
+  min-height: 0;
+  display: block;
+  padding: 0;
+  background: none;
+}
+
+.admin-relogin .login-card {
+  padding: 2rem;
+  box-shadow: none;
+}
+
+.admin-relogin .login-card h1 {
+  font-size: 1.5rem;
+}
+
+.admin-relogin .admin-relogin-logout {
+  display: block;
+  margin: 1rem auto 0;
+  padding: 0.5rem 1rem;
+  background: none;
+  border: none;
+  color: #334155;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.admin-relogin .admin-relogin-note {
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
+}

@@ -17,7 +17,6 @@ const EXEMPT: Array<{ file: string; needle: string; why: string }> = [
   { file: 'utils/safeUrl.ts', needle: 'url("', why: 'the validator builds the quoted url() itself, from a value it has checked' },
   { file: 'components/Header.tsx', needle: "'/flags/en.svg'", why: 'two constant paths' },
   { file: 'components/ResponsiveImage.tsx', needle: 'srcSet={srcSet}', why: 'an <img srcset> is only fetched as an image, and no call site passes one' },
-  { file: 'context/AuthContext.js', needle: "window.location.href = '/admin/login'", why: 'a constant path' },
   { file: 'components/admin/ContactInbox.tsx', needle: 'a.href = url', why: 'an object URL the page made itself (createObjectURL), for the download' },
   { file: 'context/ThemeContext.js', needle: 'link.href = url', why: 'rel=icon is fetched as an image; the value is resolveAssetUrl(...), which only yields http(s)' },
   { file: 'utils/themePalette.ts', needle: 'link.href = `https://fonts.googleapis.com/', why: 'a fixed host, the family name is encoded' },
