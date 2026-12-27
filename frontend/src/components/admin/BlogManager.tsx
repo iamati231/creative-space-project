@@ -27,6 +27,12 @@ const emptyPost = {
   published: true,
 };
 
+// Today in the browser's time zone. toISOString() gives the UTC day, which in Germany is still the day before just after midnight.
+const today = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+
 function BlogManager() {
   const { token } = useAuth();
   const [dePosts, setDePosts] = useState<BlogPost[]>([]);
@@ -37,8 +43,8 @@ function BlogManager() {
   const [message, setMessage] = useState('');
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [createDraft, setCreateDraft] = useState({
-    de: { ...emptyPost, date: new Date().toISOString().slice(0, 10) },
-    en: { ...emptyPost, date: new Date().toISOString().slice(0, 10) },
+    de: { ...emptyPost, date: today() },
+    en: { ...emptyPost, date: today() },
   });
 
   useEffect(() => {
@@ -125,7 +131,7 @@ function BlogManager() {
   };
 
   const openCreateModal = () => {
-    const date = new Date().toISOString().slice(0, 10);
+    const date = today();
     setCreateDraft({
       de: { ...emptyPost, date },
       en: { ...emptyPost, date },
