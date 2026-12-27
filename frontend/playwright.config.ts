@@ -38,6 +38,7 @@ export default defineConfig({
     // hero-actions, header-utility and header-matrix set the width of the page themselves, at eight, at fifteen and at sixteen sizes, and admin-css-isolation reads the
     // stylesheets of the admin and asks the DOM of the pages: none of them has anything to ask of a second device.
     // hero-photo-preload uses the DevTools protocol (CDP) to measure network priority: the same test on a second device adds nothing.
-    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /(pages-migration|pages-history|url-safety-admin|csp-admin|section-editor-inline|section-reorder|section-library-add|hero-variants-matrix|hero-actions|header-utility|header-matrix|admin-css-isolation|hero-photo-preload)\.spec\.ts/ },
+    // blog-manager-date asks which day it is in one time zone, which no device changes.
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, testIgnore: /(pages-migration|pages-history|url-safety-admin|csp-admin|section-editor-inline|section-reorder|section-library-add|hero-variants-matrix|hero-actions|header-utility|header-matrix|admin-css-isolation|hero-photo-preload|blog-manager-date)\.spec\.ts/ },
   ],
 });
