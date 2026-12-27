@@ -7,6 +7,30 @@ const mockResponse = ({ status, retryAfter = null, body = null, jsonError = fals
   json: () => (jsonError ? Promise.reject(new Error('no body')) : Promise.resolve(body)),
 });
 
+describe('api 401 during a re-login', () => {
+  afterEach(() => {
+    api.setRenewedToken(null);
+    api.setUnauthorizedHandler(null);
+  });
+
+  it('repeats a request that was under way when the login was renewed, without asking again', async () => {
+    let answer;
+    global.fetch = jest.fn()
+      .mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }))
+      .mockResolvedValue(mockResponse({ status: 200, body: { data: [] } }));
+    const ask = jest.fn();
+    api.setUnauthorizedHandler(ask);
+
+    const request = api.pagesList('old');
+    api.setRenewedToken('new');
+    answer(mockResponse({ status: 401, jsonError: true }));
+
+    await expect(request).resolves.toEqual({ data: [] });
+    expect(ask).not.toHaveBeenCalled();
+    expect(global.fetch.mock.calls[1][1].headers.Authorization).toBe('Bearer new');
+  });
+});
+
 describe('api 429 handling', () => {
   afterEach(() => {
     jest.restoreAllMocks();

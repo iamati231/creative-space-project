@@ -15,15 +15,26 @@ const authHeaders = (token, extras = {}) => ({
 });
 
 // Von AuthContext beim Mount gesetzt (siehe api.setUnauthorizedHandler unten).
-// Meldet ein abgelaufenes/ungültiges JWT (401), damit die Session global beendet werden kann.
+// Meldet ein abgelaufenes/ungültiges JWT (401); sein Ergebnis wird abgewartet: die Anmeldung im Dialog.
 let onUnauthorized = null;
 
-// Dünner fetch-Wrapper für authentifizierte Admin-Requests: jede Response wird auf 401 geprüft,
-// bevor der Aufrufer sie auswertet. Das jeweilige Error-Handling der einzelnen Funktionen bleibt unverändert.
+// Das Token aus dieser erneuten Anmeldung. Die Seiten behalten das, mit dem sie geöffnet wurden: ein neues würde sie
+// neu laden lassen, über das noch nicht Gespeicherte.
+let renewedToken = null;
+
+const withRenewedToken = (options) => (renewedToken
+  ? { ...options, headers: { ...options.headers, Authorization: `Bearer ${renewedToken}` } }
+  : options);
+
+// Dünner fetch-Wrapper für authentifizierte Admin-Requests: jede Response wird auf 401 geprüft, bevor der Aufrufer sie
+// auswertet. Nach der erneuten Anmeldung geht die abgewiesene Anfrage noch einmal raus; ohne sie bleibt es bei der 401.
 const apiFetch = async (url, options) => {
-  const response = await fetch(url, options);
+  const sentWith = renewedToken;
+  let response = await fetch(url, withRenewedToken(options));
   if (response.status === 401 && onUnauthorized) {
-    onUnauthorized();
+    // Wurde angemeldet, während die Anfrage unterwegs war, fragt sie nicht noch einmal.
+    if (renewedToken === sentWith) await onUnauthorized();
+    if (renewedToken && renewedToken !== sentWith) response = await fetch(url, withRenewedToken(options));
   }
   return response;
 };
@@ -137,9 +148,21 @@ const api = {
   },
 
   // Von AuthContext aufgerufen: registriert den Callback, der bei einem 401 (abgelaufenes/
-  // ungültiges JWT) die Session beendet und zum Login redirected.
+  // ungültiges JWT) nach einer neuen Anmeldung fragt.
   setUnauthorizedHandler: (handler) => {
     onUnauthorized = handler;
+  },
+
+  // Von AuthContext: das Token der erneuten Anmeldung, null nach Login und Logout.
+  setRenewedToken: (token) => {
+    renewedToken = token;
+  },
+
+  // Admin: Audit-Log
+  auditLogs: async (token) => {
+    const response = await apiFetch(`${API_BASE}/admin/audit-logs`, { headers: authHeaders(token) });
+    if (!response.ok) throw new Error('Audit Logs konnten nicht geladen werden');
+    return response.json();
   },
 
   // Admin: Settings abrufen

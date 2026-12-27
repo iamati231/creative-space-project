@@ -1,9 +1,10 @@
 import React from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import SessionExpiredDialog from './SessionExpiredDialog';
 
 const ProtectedRoute: React.FC = () => {
-  const { isAuthenticated, loading } = useAuth() as any;
+  const { isAuthenticated, loading, expired, renew, logout } = useAuth() as any;
 
   if (loading) {
     return (
@@ -20,7 +21,15 @@ const ProtectedRoute: React.FC = () => {
     );
   }
 
-  return isAuthenticated() ? <Outlet /> : <Navigate to="/admin/login" replace />;
+  if (!isAuthenticated()) return <Navigate to="/admin/login" replace />;
+
+  // The screen stays mounted under the dialog: what is typed there is not saved anywhere else.
+  return (
+    <>
+      <Outlet />
+      {expired && <SessionExpiredDialog onToken={renew} onLogout={logout} />}
+    </>
+  );
 };
 
 export default ProtectedRoute;
