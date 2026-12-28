@@ -2814,6 +2814,12 @@ section.cta-banner {
   padding-top: var(--header-height);
 }
 
+/* The home page (and its mirror) draws its sections right after the fixed header, with no wrapper to pad. Only a hero has no parity
+   wrapper and is made to lie under the header; a page that starts with anything else makes the same room as a /:slug page. */
+.header + [data-section-parity] {
+  padding-top: var(--header-height);
+}
+
 /* The article of a post page is a card with the measure of /blog/:slug, not a band across the window. */
 .public-page .blog-article-card {
   width: min(980px, 100% - 2rem);
