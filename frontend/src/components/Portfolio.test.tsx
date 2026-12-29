@@ -53,7 +53,7 @@ test('portfolio slides have role="img"', () => {
 });
 
 // #64: a CSS background-image is what triggers the download, so inactive slides must not
-// carry one (today only `.slide { display: none }` keeps the browser from fetching them).
+// carry one (they are only hidden with `visibility`, which would still fetch it).
 test('only the active slide has a background image', () => {
   const { container } = renderPortfolio();
   const slides = container.querySelectorAll<HTMLElement>('.slide');
