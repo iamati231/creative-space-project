@@ -96,7 +96,7 @@ describe('the public page at /:slug', () => {
     // The Settings have English texts for the same paths: they are not what the page shows.
     const content = {
       langOf: (path: string) => (/^content\.(hero|about|portfolio|blog\.posts\.0)\b/.test(path) ? 'en' : 'de'),
-      blog: { posts: [{ title: 'Our first post', excerpt: 'Hello.', date: '2026-01-01', author: 'A', image: '' }] },
+      blog: { posts: [{ title: 'Our first post', excerpt: 'Hello.', date: '2026-01-01', author: 'A', image: '/a.jpg' }] },
     };
     const { container } = renderAt(ready(HERO, ABOUT, PORTFOLIO, BLOG), { content, inEnglish: true });
 

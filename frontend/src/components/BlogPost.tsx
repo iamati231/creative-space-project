@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Editable } from '../sections/Editable';
 import { useEditing } from '../sections/EditModeContext';
 import type { SectionProps } from '../sections/types';
+import { safeMediaSrc } from '../utils/safeUrl';
 import ResponsiveImage from './ResponsiveImage';
 
 /** The body of a post page: the section type `blog-post`. It has no element id, it is not a target of the navigation. */
@@ -28,15 +29,18 @@ const BlogPost: React.FC<SectionProps<'blog-post'>> = ({ content: post }) => {
         <span><Editable path="author" placeholder="Autor">{post.author}</Editable></span>
       </div>
 
-      <div className="blog-hero-image-wrap">
-        <ResponsiveImage
-          src={post.image}
-          alt={post.title as string}
-          priority
-          aspectRatio="16 / 9"
-          className="blog-hero-image"
-        />
-      </div>
+      {/* A post may have no picture: an <img> without a source shows as broken. */}
+      {safeMediaSrc(post.image) && (
+        <div className="blog-hero-image-wrap">
+          <ResponsiveImage
+            src={post.image}
+            alt={post.title as string}
+            priority
+            aspectRatio="16 / 9"
+            className="blog-hero-image"
+          />
+        </div>
+      )}
 
       <div className="blog-article-content">
         <Editable path="content" placeholder="Beitragstext" multiline>{post.content || post.excerpt}</Editable>

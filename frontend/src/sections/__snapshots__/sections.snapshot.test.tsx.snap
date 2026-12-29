@@ -409,10 +409,6 @@ exports[`blog/default filled 1`] = `
           data-aos="fade-up"
           data-aos-delay="100"
         >
-          <img
-            alt="Zweiter Post"
-            loading="lazy"
-          />
           <div
             class="blog-content"
           >
@@ -657,10 +653,6 @@ exports[`blog/magazine filled 1`] = `
             data-aos="fade-up"
             data-aos-delay="100"
           >
-            <img
-              alt="Zweiter Post"
-              loading="lazy"
-            />
             <div
               class="blog-content"
             >
@@ -737,15 +729,6 @@ exports[`blog-post/default empty 1`] = `
       ·
     </span>
     <span />
-  </div>
-  <div
-    class="blog-hero-image-wrap"
-  >
-    <img
-      class="blog-hero-image"
-      fetchpriority="high"
-      loading="eager"
-    />
   </div>
   <div
     class="blog-article-content"

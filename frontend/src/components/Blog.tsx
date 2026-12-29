@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useBlogPosts } from '../sections/useBlogPosts';
 import { slugify } from '../utils/slug';
+import { safeMediaSrc } from '../utils/safeUrl';
 import ResponsiveImage from './ResponsiveImage';
 import SectionStatus from './SectionStatus';
 import { useContent } from '../context/ContentContext';
@@ -25,7 +26,7 @@ const Blog: React.FC<SectionProps<'blog'>> = ({ content, variant, anchor = 'blog
     const excerptLang = langOf(`content.blog.posts.${index}.excerpt`);
     return (
       <div key={slug} className={className} data-aos="fade-up" data-aos-delay={index * 100}>
-        <ResponsiveImage src={post.image} alt={post.title} lang={postTitleLang !== around ? postTitleLang : undefined} aspectRatio="16 / 9" />
+        {safeMediaSrc(post.image) && <ResponsiveImage src={post.image} alt={post.title} lang={postTitleLang !== around ? postTitleLang : undefined} aspectRatio="16 / 9" />}
         <div className="blog-content">
           <div className="blog-meta">
             <span className="blog-date">{post.date}</span>
