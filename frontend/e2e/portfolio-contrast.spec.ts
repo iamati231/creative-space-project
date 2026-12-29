@@ -4,6 +4,8 @@
  * The picture is the worst one for white text, a white one (as in hero-variants-matrix). The contrast is computed from what the browser
  * draws: the text is hidden, its box is photographed, and its colour (own alpha and opacity included) is compared with the lightest pixel
  * behind it. So a base style that overrides the colour and a scrim too thin for a bright picture both show up.
+ *
+ * The slider's captions must also be shown in full however long they are (#127).
  */
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { endMotion } from './support/heroPage';
@@ -24,11 +26,11 @@ const SLIDES = [
   { title: 'Webportal', subtitle: 'LMS mit Forum', tag: 'Portal', bg: PICTURE },
 ];
 
-async function open(page: Page, baseURL: string, variant: string, mode: Mode): Promise<void> {
+async function open(page: Page, baseURL: string, variant: string, mode: Mode, slides = SLIDES): Promise<void> {
   await makeDeterministic(page, baseURL);
   await pinTheme(page, 'classic', mode);
   await page.route((url) => url.pathname === PICTURE, (route) => route.fulfill({ contentType: 'image/svg+xml', body: SVG }));
-  const content = [{ id: 'portfolio', type: 'portfolio', variant, visible: true, anchor: 'portfolio', content: { sectionTitle: 'Portfolio', slides: SLIDES } }];
+  const content = [{ id: 'portfolio', type: 'portfolio', variant, visible: true, anchor: 'portfolio', content: { sectionTitle: 'Portfolio', slides } }];
   await page.route(
     (url) => url.pathname === `/api/pages/${SLUG}`,
     (route) =>
@@ -128,4 +130,44 @@ for (const variant of ['default', 'grid', 'masonry', 'featured']) {
       expect(failures, `${variant} ${mode}`).toEqual([]);
     });
   }
+}
+
+test('default: short captions leave the slider at its height', async ({ page, baseURL }) => {
+  await open(page, baseURL!, 'default', 'light');
+  for (const [width, height] of [[1280, 500], [768, 300], [390, 250]]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect((await page.locator('.slider').boundingBox())!.height, `at ${width}px`).toBe(height);
+  }
+});
+
+// Longer than a phone's slider is high, with a word wider than it.
+const LONG = {
+  title: 'Neugestaltung des Kundenportals mit Lernplattform, Shop und Terminbuchung für Vereine',
+  subtitle: 'Von der ersten Skizze über das Corporate Design bis zur Datenschutzgrundverordnungsprüfung',
+  tag: 'Digitalisierung',
+  bg: PICTURE,
+};
+
+for (const width of [320, 390]) {
+  test(`default: a long caption is shown in full at ${width}px, and the slider keeps one height`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await open(page, baseURL!, 'default', 'light', [SLIDES[0], LONG, SLIDES[2]]);
+    await page.locator('.slider-wrapper').hover(); // stops the autoplay
+    const heights: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      await page.locator('.slider-dot').nth(i).dispatchEvent('click');
+      const slide = page.locator('.slide').nth(i);
+      await expect(slide).toBeVisible();
+      const slider = (await page.locator('.slider').boundingBox())!;
+      heights.push(slider.height);
+      for (const part of ['.slide-tag', '.slide-title', '.slide-subtitle']) {
+        const text = slide.locator(part);
+        const box = (await text.boundingBox())!;
+        expect(box.y, `slide ${i} ${part} is cut off at the top`).toBeGreaterThanOrEqual(slider.y);
+        expect(box.y + box.height, `slide ${i} ${part} is cut off at the bottom`).toBeLessThanOrEqual(slider.y + slider.height);
+        expect(await text.evaluate((node) => node.scrollWidth - node.clientWidth), `slide ${i} ${part} is cut off at the side`).toBeLessThanOrEqual(0);
+      }
+    }
+    expect(heights, 'the controls must not move from slide to slide').toEqual([heights[0], heights[0], heights[0]]);
+  });
 }
