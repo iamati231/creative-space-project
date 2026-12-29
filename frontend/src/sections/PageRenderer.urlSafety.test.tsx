@@ -111,7 +111,8 @@ function expectInert(container: HTMLElement) {
   expect(container.querySelector('.slide.active')?.getAttribute('style') ?? '').not.toContain('background-image');
   expect(screen.queryByAltText('Karte')).toBeNull();
   expect(screen.getByText('Los')).toHaveAttribute('href', '#contact');
-  expect(screen.getByAltText('Beitrag')).not.toHaveAttribute('src');
+  expect(screen.getByText('Beitrag')).toBeInTheDocument();
+  expect(screen.queryByAltText('Beitrag')).toBeNull();
   expect(Array.from(container.querySelectorAll('.social-links a')).map((a) => a.getAttribute('href'))).toEqual([null, VALID_SOCIAL]);
 }
 

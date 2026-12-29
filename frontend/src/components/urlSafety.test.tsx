@@ -196,7 +196,8 @@ describe('Blog', () => {
     mockContent = { blog: { posts: posts(SCRIPT) } };   // the posts are pages of their own: the section reads them itself
     const { container, unmount } = render(<MemoryRouter><Blog variant="default" content={BLOG} /></MemoryRouter>);
     expectNoScriptUrls(container);
-    expect(screen.getByAltText('Beitrag')).not.toHaveAttribute('src');
+    expect(screen.getByText('Beitrag')).toBeInTheDocument();
+    expect(container.querySelector('img')).toBeNull();
     unmount();
 
     mockContent = { blog: { posts: posts('/api/public/assets/b.jpg') } };
@@ -221,8 +222,9 @@ describe('Blog', () => {
       </MemoryRouter>,
     );
     expectNoScriptUrls(container);
-    expect(container.querySelectorAll('img').length).toBeGreaterThan(0);
-    container.querySelectorAll('img').forEach((img) => expect(img).not.toHaveAttribute('src'));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Eins');
+    expect(container.querySelector('.blog-related-card')).toHaveTextContent('Zwei');
+    expect(container.querySelector('img')).toBeNull();
   });
 });
 

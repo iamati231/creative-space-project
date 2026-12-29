@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useContent } from '../context/ContentContext';
 import { slugify } from '../utils/slug';
+import { safeMediaSrc } from '../utils/safeUrl';
 import { SectionRenderer } from '../sections/SectionRenderer';
 import ResponsiveImage from './ResponsiveImage';
 
@@ -49,7 +50,7 @@ const BlogDetailPage: React.FC = () => {
               const relatedSlug = slugify(related.title || `post-${index}`);
               return (
                 <Link key={relatedSlug} to={`/blog/${relatedSlug}`} className="blog-related-card">
-                  <ResponsiveImage src={related.image} alt={related.title} width={92} height={70} />
+                  {safeMediaSrc(related.image) && <ResponsiveImage src={related.image} alt={related.title} width={92} height={70} />}
                   <div>
                     <p className="blog-related-meta">{related.date} · {related.author}</p>
                     <h3>{related.title}</h3>
