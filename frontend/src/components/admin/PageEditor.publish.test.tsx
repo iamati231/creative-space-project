@@ -133,6 +133,29 @@ test('once the draft is saved, it is published', async () => {
   await published();
 });
 
+// A screen reader says what is put into a status line that is there already, and an alert when it appears (#128).
+test('"saved" is put into a status line that is there before it', async () => {
+  await load();
+  const status = document.querySelector('.pe-notices [role="status"]')!;
+  expect(status).toBeEmptyDOMElement();
+
+  click('Entwurf speichern');
+
+  await waitFor(() => expect(status).toHaveTextContent('Entwurf gespeichert'));
+});
+
+test('refused a second time, the reason is a new alert, so it is said again', async () => {
+  await load();
+  change(screen.getByDisplayValue('Kontakt'), 'Anders');
+  publish();
+  const first = screen.getByRole('alert');
+
+  publish();
+
+  expect(screen.getByRole('alert')).not.toBe(first);
+  refused();
+});
+
 test('a change made while a save is under way is still unsaved after it', async () => {
   await load();
   let finish!: (value: unknown) => void;

@@ -8,9 +8,21 @@
 
 .pe-title { font-size: 1.6rem; font-weight: 700; margin: 0 0 1.5rem; }
 
-.pe-error { background: #fee; border: 1px solid #f88; border-radius: 6px; padding: .75rem 1rem; color: #c00; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; }
-.pe-error button { background: none; border: none; cursor: pointer; font-size: 1.1rem; color: #c00; }
+.pe-error { background: #fee; border: 1px solid #f88; border-radius: 6px; padding: .75rem 1rem; color: #c00; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; overflow-wrap: anywhere; }
+.pe-error button { background: none; border: none; cursor: pointer; font-size: 1.1rem; color: #c00; min-width: 24px; min-height: 24px; }
 .pe-message { background: #d1fae5; border: 1px solid #6ee7b7; border-radius: 6px; padding: .6rem 1rem; color: #065f46; margin-bottom: 1rem; }
+/* Up to 700px the action buttons are at the end of a long page: the messages float at the top of the screen, right of the
+   menu button, so they are seen from there too (#128). Over the admin's top bar, under its menu and the dialogs. */
+@media (max-width: 700px) {
+  /* No higher than the scroll padding below leaves clear: a long list of reasons scrolls inside, its button on top. */
+  .pe-notices { position: fixed; top: .5rem; left: 5rem; right: .5rem; z-index: 22; max-height: min(10.5rem, 40vh); overflow-y: auto; }
+  /* No margin: it would be an unseen part of the fixed box, and that part takes the taps meant for the page. */
+  .pe-notices .pe-error { align-items: flex-start; margin: 0; }
+  .pe-notices .pe-message { margin: 0; }
+  /* What takes the keyboard focus does not stay under a message (WCAG 2.4.11): it scrolls clear, the top bar comes forward. */
+  html:has(.pe-error), html:has(.pe-message) { scroll-padding-top: 11rem; }
+  .admin-topbar:has(:focus-visible) { z-index: 23; }
+}
 
 /* minmax(0, ...): the page preview must not widen its column (a plain 1fr is at least as wide as its content). */
 .pe-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 1.5rem; align-items: start; }
