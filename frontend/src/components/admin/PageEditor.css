@@ -1,8 +1,10 @@
 .pe-page { padding: 2rem; max-width: 1000px; }
+/* The admin's box around the page pads already: on a phone this padding would take the cards' width. */
+@media (max-width: 576px) { .pe-page { padding: .5rem 0; } }
 .pe-loading { padding: 3rem; text-align: center; color: var(--text-muted, #888); }
 
-.pe-topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
-.pe-topbar-right { display: flex; align-items: center; gap: .75rem; }
+.pe-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1.5rem; }
+.pe-topbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .pe-back { background: none; border: none; cursor: pointer; color: var(--admin-accent, #3b82f6); font-size: .9rem; padding: .25rem 0; display: inline-flex; align-items: center; gap: .4rem; }
 .pe-back:hover { text-decoration: underline; }
 
@@ -23,12 +25,21 @@
   html:has(.pe-error), html:has(.pe-message) { scroll-padding-top: 11rem; }
   .admin-topbar:has(:focus-visible) { z-index: 23; }
 }
+/* From 701px the actions are the column at the top right, and the buttons that restore a revision are far below: the messages
+   float at the bottom right, under the actions. */
+@media (min-width: 701px) {
+  .pe-notices { position: fixed; right: .5rem; bottom: .5rem; width: 20rem; z-index: 22; max-height: min(10.5rem, 40vh); overflow-y: auto; }
+  .pe-notices .pe-error { align-items: flex-start; margin: 0; }
+  .pe-notices .pe-message { margin: 0; }
+  html:has(.pe-error), html:has(.pe-message) { scroll-padding-bottom: 11rem; }
+}
 
 /* minmax(0, ...): the page preview must not widen its column (a plain 1fr is at least as wide as its content). */
 .pe-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 1.5rem; align-items: start; }
 @media (max-width: 700px) { .pe-layout { grid-template-columns: minmax(0, 1fr); } }
 
-.pe-card { background: var(--admin-card-bg, #fff); border: 1px solid var(--admin-border, #e5e7eb); border-radius: 8px; padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; }
+/* !important: up to 576px App.css pads every <section>, these cards among them, by 60px above and below and 0 at the sides. */
+.pe-card { background: var(--admin-card-bg, #fff); border: 1px solid var(--admin-border, #e5e7eb); border-radius: 8px; padding: 1.25rem 1.5rem !important; margin-bottom: 1.25rem; }
 /* The card's own headings only: the preview of the page sits in a card, and its section titles are h2 too. */
 .pe-card > h2, .pe-revisions-head h2 { font-size: 1rem; font-weight: 600; margin: 0 0 1rem; }
 
@@ -43,11 +54,11 @@
 .pe-checks { display: flex; gap: 1.5rem; margin-bottom: .9rem; flex-wrap: wrap; }
 .pe-check { display: inline-flex; align-items: center; gap: .4rem; font-size: .88rem; cursor: pointer; }
 
-.pe-revisions-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .75rem; }
+.pe-revisions-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
 .pe-revisions-head h2 { margin: 0; }
 .pe-revisions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
 .pe-revision { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem .75rem; background: var(--admin-bg, #f9fafb); border-radius: 6px; font-size: .88rem; flex-wrap: wrap; }
-.pe-revision-meta { display: flex; align-items: center; gap: .75rem; }
+.pe-revision-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .pe-muted { color: var(--text-muted, #888); font-size: .82rem; }
 
 .pe-actions { display: flex; flex-direction: column; gap: .6rem; }
@@ -121,6 +132,9 @@
 
 /* No smooth scrolling while the editor is open (styles/base.css sets it for the site): dnd-kit counts a scroll that runs on after a pickup as a drag, and its auto-scroll crawls. */
 html:has(.pe-page) { scroll-behavior: auto; }
+/* On a phone the preview is narrower than any screen the site is drawn for: a section that does not fit scrolls sideways by
+   itself, not the whole editor. */
+@media (max-width: 576px) { :where(.admin-layout) .pe-section > :where(:not(.pe-section-controls)) { overflow-x: auto; } }
 /* The controls of a section are a row of their own above it, so they cover nothing of it. A dragged section is above its neighbours.
    No scroll anchoring on the sections: it would hold the neighbours of a moved one still, and scroll the dropped section out of view. */
 :where(.admin-layout) .pe-section { position: relative; overflow-anchor: none; padding-top: 1rem; }
