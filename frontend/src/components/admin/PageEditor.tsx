@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { unstable_usePrompt as usePrompt, useNavigate, useParams } from 'react-router-dom';
 import { arrayMove } from '@dnd-kit/sortable';
 import AdminLayout from './AdminLayout';
@@ -444,6 +445,8 @@ function PageEditor() {
     if (!page) return;
     // Publishing takes the saved draft and saves nothing (spec §1.3): with changes it lacks, it would report success for old texts.
     if (JSON.stringify(fields) !== saved.current) {
+      // Gone and back, so a second refusal is a new alert, which a screen reader says again.
+      flushSync(() => setError(''));
       setError('Bitte zuerst den Entwurf speichern: Es gibt ungespeicherte Änderungen.');
       return;
     }
@@ -575,8 +578,11 @@ function PageEditor() {
 
         <h1 className="pe-title">{isNew ? 'Neue Seite' : (title || 'Seite bearbeiten')}</h1>
 
-        {error && <div className="pe-error" role="alert">{error} <button onClick={() => setError('')}>×</button></div>}
-        {message && <div className="pe-message">{message}</div>}
+        <div className="pe-notices">
+          {error && <div className="pe-error" role="alert">{error} <button aria-label="Meldung schließen" onClick={() => setError('')}>×</button></div>}
+          {/* The status line is always there: what is put into it is said. */}
+          <div role="status">{message && <div className="pe-message">{message}</div>}</div>
+        </div>
 
         <div className="pe-layout">
           <div className="pe-main">
