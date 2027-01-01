@@ -110,6 +110,20 @@ describe('portfolio slider while editing', () => {
     expect(shown(container)).toBe(0);
   });
 
+  // Moving on would hide the slide, and with it the control that has the focus. The group has the focus after a removal.
+  it('stays on its slide for arrow keys on its controls, and moves for those on its own', () => {
+    const { container } = renderEditing(<Portfolio variant="default" content={content} />, onChange);
+    const group = screen.getByRole('group', { name: 'Eintrag 1 von 3' });
+    for (const target of [group, ...within(group).getAllByRole('button')]) {
+      for (const key of ['ArrowRight', 'ArrowLeft']) {
+        fireEvent.keyDown(target, { key });
+        expect(shown(container)).toBe(0);
+      }
+    }
+    fireEvent.keyDown(container.querySelector('.slider-dot')!, { key: 'ArrowRight' });
+    expect(shown(container)).toBe(1);
+  });
+
   // The other slides are not drawn (display: none), so their buttons could not be focused.
   it('shows the slide that is moved, and keeps the focus on its button', () => {
     function Editor() {

@@ -89,6 +89,8 @@ export function useEditableList<T>(
         aria-label={`${noun ?? 'Eintrag'} ${index + 1} von ${items.length}`}
         tabIndex={-1}
         ref={(element) => { groups.current[index] = element; }}
+        // The sections have key handlers of their own around their items (slider).
+        onKeyDown={(event) => event.stopPropagation()}
       >
         {arrow('Nach oben verschieben', '↑', index, index - 1, onMove)}
         {arrow('Nach unten verschieben', '↓', index, index + 1, onMove)}
