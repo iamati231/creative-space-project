@@ -5,6 +5,7 @@ import { safeHref } from '../utils/safeUrl';
 import { useContent } from '../context/ContentContext';
 import { Editable } from '../sections/Editable';
 import { useEditableList } from '../sections/useEditableList';
+import { LinkTarget } from '../sections/LinkTarget';
 import type { SectionProps } from '../sections/types';
 
 const About: React.FC<SectionProps<'about'>> = ({ content, variant, anchor = 'about' }) => {
@@ -57,9 +58,12 @@ const About: React.FC<SectionProps<'about'>> = ({ content, variant, anchor = 'ab
     </>
   );
   const link = (
-    <a href={safeHref(button?.href) ?? '#'} className="btn btn-primary" lang={btnLang !== uiLang ? btnLang : undefined}>
-      <Editable path="button.label" placeholder="Button">{button?.label || 'Mehr erfahren'}</Editable>
-    </a>
+    <>
+      <a href={safeHref(button?.href) ?? '#'} className="btn btn-primary" lang={btnLang !== uiLang ? btnLang : undefined}>
+        <Editable path="button.label" placeholder="Button">{button?.label || 'Mehr erfahren'}</Editable>
+      </a>
+      <LinkTarget path="button.href" value={button?.href} name="Button" />
+    </>
   );
 
   if (variant === 'editorial') {

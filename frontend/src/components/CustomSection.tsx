@@ -3,6 +3,7 @@ import { safeHref, safeMediaSrc } from '../utils/safeUrl';
 import { Editable } from '../sections/Editable';
 import { useEditing } from '../sections/EditModeContext';
 import { useEditableList } from '../sections/useEditableList';
+import { LinkTarget } from '../sections/LinkTarget';
 import type { SectionProps } from '../sections/types';
 
 const CustomSection: React.FC<SectionProps<'custom'>> = ({ content, variant, anchor }) => {
@@ -42,6 +43,7 @@ const CustomSection: React.FC<SectionProps<'custom'>> = ({ content, variant, anc
                   <Editable path="button.label" placeholder="Button">{button?.label}</Editable>
                 </a>
               )}
+              {button && <LinkTarget path="button.href" value={button.href} name="Button" />}
             </>
           )}
         </div>

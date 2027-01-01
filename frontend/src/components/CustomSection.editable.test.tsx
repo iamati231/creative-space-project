@@ -79,6 +79,15 @@ describe('custom/text while editing', () => {
     expect(text().textContent).toBe(FALLBACK);
   });
 
+  it('has a target field for the button, outside the link', () => {
+    const { container } = renderEditing(<CustomSection variant="text" content={textContent} />);
+    const target = screen.getByRole('textbox', { name: 'Ziel: Button' });
+    expect(target).toHaveValue('#x');
+    expect(container.querySelector('a .pe-link-target')).toBeNull();
+    fireEvent.change(target, { target: { value: '/mehr' } });
+    expect(onChange).toHaveBeenCalledWith('button.href', '/mehr');
+  });
+
   it('keeps a button whose label was cleared, which the site does not draw', () => {
     const content = { button: { label: '', href: '#x' } };
     const { container } = render(<CustomSection variant="text" content={content} />);
@@ -104,6 +113,11 @@ describe('custom/cards while editing', () => {
     expect(fieldNames()).toEqual(['Abschnittstitel', 'Überschrift']);
     add();
     expect(onChange).toHaveBeenCalledWith('cards', [NEW_CARD]);
+  });
+
+  it('draws no button in the cards layout, and no target field', () => {
+    renderEditing(<CustomSection variant="cards" content={{ ...cardsContent, button: { href: '#x' } }} />);
+    expect(screen.queryByRole('textbox', { name: 'Ziel: Button' })).toBeNull();
   });
 
   it('offers both text fields of a card that is still empty', () => {

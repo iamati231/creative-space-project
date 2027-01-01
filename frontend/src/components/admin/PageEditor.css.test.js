@@ -64,6 +64,13 @@ test('the label of the variant select has the text style of the bar', () => {
   expect(declared('.pe-section-controls label')).toContain('background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1 var(--font-family);');
 });
 
+// The site colours its labels and inputs for its own theme: the field of a link's target is in the admin's, and as large as the controls.
+test('the target field of a link has the size, the colours and the focus ring of the controls', () => {
+  expect(declared('.pe-link-target label')).toContain('background: var(--admin-card-bg, #fff); color: var(--text-main);');
+  expect(declared('.pe-link-target input')).toMatch(/min-height: 24px/);
+  expect(declared('.pe-link-target input:focus-visible')).toMatch(/outline: 2px solid var\(--text-main\)/);
+});
+
 // The places to add a section, and the library's buttons, are as large and as visibly focused as the other controls of the editor.
 test.each(['.pe-insert button', '.pe-library-head button', '.pe-tile > button'])('%s has the size of the section controls', (button) => {
   expect(declared(button)).toMatch(/min-width: 24px; min-height: 24px/);

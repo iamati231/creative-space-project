@@ -39,9 +39,24 @@ describe('cta inline editing', () => {
     expect(container.querySelector('a.btn')).toBeNull();
   });
 
-  it('draws no button without a link target, as the site does', () => {
-    const { container } = renderEditing(<Cta variant="default" content={{ button: { label: 'Schreiben' } }} />, onChange);
-    expect(container.querySelector('a.btn')).toBeNull();
+  // The site does not draw a button without a target; in the editor it stays, or a cleared target could not be typed again.
+  it('draws a button without a link target in the editor only', () => {
+    const content = { button: { label: 'Schreiben', href: '' } };
+    const site = render(<Cta variant="default" content={content} />);
+    expect(site.container.querySelector('a.btn')).toBeNull();
+    site.unmount();
+    const { container } = renderEditing(<Cta variant="default" content={content} />, onChange);
+    expect(container.querySelector('a.btn')).not.toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Ziel: Button' })).toHaveValue('');
+  });
+
+  it('has a target field for its button, outside the link', () => {
+    const { container } = renderEditing(<Cta variant="default" content={content} />, onChange);
+    const target = screen.getByRole('textbox', { name: 'Ziel: Button' });
+    expect(target).toHaveValue('#x');
+    expect(container.querySelector('a .pe-link-target')).toBeNull();
+    fireEvent.change(target, { target: { value: '/kontakt' } });
+    expect(onChange).toHaveBeenCalledWith('button.href', '/kontakt');
   });
 
   it('shows the target for an empty label: an untouched blur writes nothing, a cleared label shows it again', () => {

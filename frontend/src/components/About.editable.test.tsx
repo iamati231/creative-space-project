@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import About from './About';
 import { EditModeContext } from '../sections/EditModeContext';
+import { fieldNames } from '../sections/editingTestUtils';
 import type { SectionProps } from '../sections/types';
 
 const content = {
@@ -69,8 +70,7 @@ describe.each(VARIANTS)('about/%s inline editing', (variant) => {
 
   it('offers the text fields it draws and both lists for empty content', () => {
     renderEditing(<About variant={variant} content={{}} />);
-    const names = screen.getAllByRole('textbox').map((field) => field.getAttribute('aria-label'));
-    expect(names).toEqual(FIELDS_OF_EMPTY_CONTENT[variant]);
+    expect(fieldNames()).toEqual(FIELDS_OF_EMPTY_CONTENT[variant]);
     addAll();
     expect(onChange).toHaveBeenCalledTimes(2);
     expect(onChange).toHaveBeenCalledWith('paragraphs', ['']);
@@ -101,6 +101,20 @@ describe.each(VARIANTS)('about/%s inline editing', (variant) => {
 });
 
 describe('about button while editing', () => {
+  it.each(['default', 'editorial'] as const)('%s: has a target field for the button, outside the link', (variant) => {
+    const { container } = renderEditing(<About variant={variant} content={content} />);
+    const target = screen.getByRole('textbox', { name: 'Ziel: Button' });
+    expect(target).toHaveValue('#x');
+    expect(container.querySelector('a .pe-link-target')).toBeNull();
+    fireEvent.change(target, { target: { value: '/team' } });
+    expect(onChange).toHaveBeenCalledWith('button.href', '/team');
+  });
+
+  it('statistics: draws no button, and no target field', () => {
+    renderEditing(<About variant="statistics" content={content} />);
+    expect(screen.queryByRole('textbox', { name: 'Ziel: Button' })).toBeNull();
+  });
+
   it.each(['default', 'editorial'] as const)('%s: an empty label shows the fallback, and a blur writes nothing', (variant) => {
     renderEditing(<About variant={variant} content={{ button: { href: '#x' } }} />);
     const field = screen.getByRole('textbox', { name: 'Button' });

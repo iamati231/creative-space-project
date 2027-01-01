@@ -175,6 +175,10 @@ test.describe('Admin: editing the sections of a page in place (#47)', () => {
     // By its title: the icon's glyph is part of the button's name.
     await expect.soft(page.getByTitle('Vorschau öffnen')).toBeInViewport({ ratio: 1 });
     expect(await page.locator('.admin-main').evaluate((main) => main.scrollWidth - main.clientWidth), 'sideways').toBe(0);
+    // Nor the field of a link's target (#125), which the preview would clip without scrolling the editor.
+    const target = page.getByRole('textbox', { name: 'Ziel: Erster Button' });
+    await target.scrollIntoViewIfNeeded();
+    await expect(target).toBeInViewport({ ratio: 1 });
   });
 
   test('type into the hero, save the draft, publish: the public page has the new texts', async ({ browser, page, request }) => {
@@ -189,8 +193,11 @@ test.describe('Admin: editing the sections of a page in place (#47)', () => {
     await heading.click(); // blur
     await expect(title).toHaveText('Neuer Titel');
 
+    // The target of the button has a field of its own below it (#125).
+    await card.getByRole('textbox', { name: 'Ziel: Erster Button' }).fill('/e2e-woanders');
+
     // A text inside a link: the click edits it. And it is saved with the caret still in it, as a user would.
-    const label = card.getByRole('textbox', { name: 'Erster Button' });
+    const label = card.getByRole('textbox', { name: 'Erster Button', exact: true });
     const editorUrl = page.url();
     await label.click();
     await page.keyboard.press('ControlOrMeta+A');
@@ -208,10 +215,10 @@ test.describe('Admin: editing the sections of a page in place (#47)', () => {
 
     const direct = await request.get(`/api/pages/${SLUG}`);
     expect(direct.ok(), `GET /api/pages/${SLUG}: ${direct.status()}`).toBeTruthy();
-    // The whole section: the two texts are new, and everything else is as it was.
+    // The whole section: the two texts and the target are new, and everything else is as it was.
     expect((await direct.json()).data.content).toEqual([{
       ...HERO,
-      content: { ...HERO.content, title: 'Neuer Titel', buttons: { primary: { ...HERO.content.buttons.primary, label: 'Neuer Button' } } },
+      content: { ...HERO.content, title: 'Neuer Titel', buttons: { primary: { label: 'Neuer Button', href: '/e2e-woanders' } } },
     }]);
   });
 });
