@@ -16,11 +16,27 @@ const HERO = {
   id: 'hero', type: 'hero', variant: 'default', visible: true, anchor: 'hero',
   content: { title: 'Alter Titel', subtitle: 'Bleibt stehen', buttons: { primary: { label: 'Alter Button', href: '/e2e-nirgendwo' } } },
 };
+// Its grid is at least 300px a column: wider than the preview on the narrowest phone.
+const SERVICES = {
+  id: 'services', type: 'services', variant: 'default', visible: true, anchor: 'services',
+  content: { sectionTitle: 'Leistungen', items: [{ icon: 'fas fa-star', title: 'Erste Leistung', text: 'Beschreibung' }] },
+};
 
 let auth: Record<string, string>;
 let baseline = '';
 
 const asJson = () => ({ ...auth, 'Content-Type': 'application/json' });
+
+// Wholly on the screen with nothing over it, looked at in one go: "saved" does not stay. Both ends too: on a desktop the
+// admin's sidebar is fixed on the left.
+const onScreen = (page: Page, selector: string) => () => page.evaluate((s) => {
+  const node = document.querySelector(s);
+  if (!node) return false;
+  const box = node.getBoundingClientRect();
+  return box.top >= 0 && box.bottom <= window.innerHeight
+    && [box.left + 4, box.x + box.width / 2, box.right - 4]
+      .every((x) => node.contains(document.elementFromPoint(x, box.y + box.height / 2)));
+}, selector);
 
 test.describe('Admin: editing the sections of a page in place (#47)', () => {
   test.skip(!ADMIN_USERNAME || !ADMIN_PASSWORD, 'E2E_ADMIN_USERNAME/E2E_ADMIN_PASSWORD not set');
@@ -55,18 +71,10 @@ test.describe('Admin: editing the sections of a page in place (#47)', () => {
   test('on a phone the messages of saving and publishing are on the screen and cover no button', async ({ browser, page, request }) => {
     await page.setViewportSize({ width: 390, height: 640 });
     await openNewPage(browser, page, request, [HERO]);
-    // Wholly on the screen with nothing over it, looked at in one go: "saved" does not stay.
-    const onScreen = (selector: string) => () => page.evaluate((s) => {
-      const node = document.querySelector(s);
-      if (!node) return false;
-      const box = node.getBoundingClientRect();
-      return box.top >= 0 && box.bottom <= window.innerHeight
-        && node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
-    }, selector);
 
     await page.getByPlaceholder('Seitentitel').fill('Nicht gespeichert');
     await page.getByRole('button', { name: 'Veröffentlichen' }).click();
-    await expect.poll(onScreen('.pe-error'), { message: 'why nothing was published is on the screen' }).toBe(true);
+    await expect.poll(onScreen(page, '.pe-error'), { message: 'why nothing was published is on the screen' }).toBe(true);
     // The messages' box is no bigger than what is seen of it: an unseen strip would swallow taps.
     expect((await page.locator('.pe-notices').boundingBox())!.height, 'no unseen strip under the reason')
       .toBeCloseTo((await page.locator('.pe-error').boundingBox())!.height, 0);
@@ -93,7 +101,7 @@ test.describe('Admin: editing the sections of a page in place (#47)', () => {
     await page.getByRole('button', { name: 'Menü umschalten' }).click({ trial: true });
 
     await page.getByRole('button', { name: 'Entwurf speichern' }).click();
-    await expect.poll(onScreen('.pe-message'), { message: '"saved" is on the screen' }).toBe(true);
+    await expect.poll(onScreen(page, '.pe-message'), { message: '"saved" is on the screen' }).toBe(true);
 
     // A long reason from the server, on the narrowest phone: paths wrap, the rest scrolls inside, the close button stays in view.
     await page.setViewportSize({ width: 320, height: 568 });
@@ -103,6 +111,70 @@ test.describe('Admin: editing the sections of a page in place (#47)', () => {
     await expect(page.getByRole('alert')).toContainText('verletzt');
     await expect(page.getByRole('button', { name: 'Meldung schließen' })).toBeInViewport({ ratio: 1 });
     expect((await page.locator('.pe-notices').boundingBox())!.height, 'the messages leave most of the screen free').toBeLessThanOrEqual(168);
+  });
+
+  // The buttons to restore are at the end of the editor, the message was at its top: above the screen on a desktop too.
+  test('on a desktop the message of a restored revision is on the screen', async ({ browser, page, request }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await openNewPage(browser, page, request, [HERO]);
+    page.on('dialog', (dialog) => dialog.accept()); // a confirm() is cancelled otherwise
+    await page.locator('.pe-revisions-head button').click();
+    await page.locator('.pe-revisions').getByRole('button', { name: 'Wiederherstellen' }).click();
+    await expect(page.locator('.pe-message')).toContainText('Revision wiederhergestellt');
+    expect(await page.evaluate(() => window.scrollY), 'the top of the page is off the screen').toBeGreaterThan(720);
+    await expect.poll(onScreen(page, '.pe-message'), { message: '"restored" is on the screen' }).toBe(true);
+  });
+
+  // From 701px the actions are a column of their own, at the top right of the editor: no message lies on save or publish.
+  test('on a desktop a message covers none of the actions', async ({ browser, page, request }) => {
+    await openNewPage(browser, page, request, [HERO]);
+    const save = '.pe-actions .pe-btn--primary';
+    const publish = '.pe-actions .pe-btn--success';
+    const free = async () => [await onScreen(page, save)(), await onScreen(page, publish)()];
+    // 701: the narrowest two columns. 1025: the narrowest with the admin's sidebar fixed.
+    for (const width of [701, 1025, 1280]) {
+      await page.setViewportSize({ width, height: 720 });
+      await page.getByPlaceholder('Seitentitel').fill(`Nicht gespeichert ${width}`);
+      await page.locator(save).evaluate((b) => window.scrollTo(0, window.scrollY + b.getBoundingClientRect().top - 8));
+      // Clicked by script, as a click of the mouse would scroll first.
+      await page.locator(publish).evaluate((b: HTMLElement) => b.click());
+      await expect.poll(onScreen(page, '.pe-error'), { message: `${width}px: why nothing was published` }).toBe(true);
+      expect(await free(), `${width}px: save and publish under the reason`).toEqual([true, true]);
+      await page.locator(save).evaluate((b: HTMLElement) => b.click());
+      await expect.poll(onScreen(page, '.pe-message'), { message: `${width}px: "saved"` }).toBe(true);
+      expect(await free(), `${width}px: save and publish under "saved"`).toEqual([true, true]);
+    }
+  });
+
+  // App.css pads every <section> up to 576px by 60px above and below and nothing at the sides, the editor's cards among them.
+  test('on a phone the headings of the cards are off their edges', async ({ browser, page, request }) => {
+    await page.setViewportSize({ width: 390, height: 640 });
+    await openNewPage(browser, page, request, [HERO]);
+    await expect(page.getByRole('heading', { name: 'Revisionshistorie' })).toBeVisible();
+    const cards = await page.locator('.pe-card').evaluateAll((nodes) => nodes.map((card) => {
+      const heading = card.querySelector('h2')!;
+      const box = card.getBoundingClientRect();
+      const text = heading.getBoundingClientRect();
+      return { heading: heading.textContent, left: text.left - box.left, top: text.top - box.top };
+    }));
+    expect(cards.length).toBeGreaterThanOrEqual(5);
+    expect(cards.filter((card) => card.left < 16 || card.top > 32), 'on the side edge or far below the top one').toEqual([]);
+  });
+
+  // The narrowest phone, with the longest state badge, the revision list open and a section too wide for the preview. The
+  // admin scrolls sideways inside .admin-main, so the document's own width does not show it.
+  test('at 320px nothing of the editor is cut off at the side', async ({ browser, page, request }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openNewPage(browser, page, request, [HERO, SERVICES]);
+    await page.getByRole('button', { name: 'Veröffentlichen' }).click();
+    await expect(page.locator('.pe-message')).toContainText('veröffentlicht');
+    await page.getByRole('button', { name: 'Entwurf speichern' }).click();
+    await expect(page.locator('.pe-state-badge')).toHaveText('Veröffentl. + Entwurf');
+    await page.locator('.pe-revisions-head button').click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    // By its title: the icon's glyph is part of the button's name.
+    await expect.soft(page.getByTitle('Vorschau öffnen')).toBeInViewport({ ratio: 1 });
+    expect(await page.locator('.admin-main').evaluate((main) => main.scrollWidth - main.clientWidth), 'sideways').toBe(0);
   });
 
   test('type into the hero, save the draft, publish: the public page has the new texts', async ({ browser, page, request }) => {
