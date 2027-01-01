@@ -85,6 +85,13 @@ describe('HeroActions', () => {
     expect(onChange).toHaveBeenCalledWith('buttons.secondary.href', '/arbeiten');
   });
 
+  it('says that a button without a target leads nowhere', () => {
+    renderEditing(<HeroActions primary={{ label: 'A', href: '' }} secondary={{ label: 'B' }} />, jest.fn());
+    for (const name of ['Erster Button', 'Zweiter Button']) {
+      expect(screen.getByRole('textbox', { name: `Ziel: ${name}` })).toHaveAccessibleDescription('Ohne Ziel führt der Button nirgendwohin.');
+    }
+  });
+
   it('has no target field for a button the content does not have', () => {
     renderEditing(<HeroActions primary={both.primary} />, jest.fn());
     expect(screen.getByRole('textbox', { name: 'Ziel: Erster Button' })).toBeInTheDocument();

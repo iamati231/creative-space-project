@@ -88,6 +88,15 @@ describe('custom/text while editing', () => {
     expect(onChange).toHaveBeenCalledWith('button.href', '/mehr');
   });
 
+  it('says where a button without a target leads on the site', () => {
+    const empty = { button: { label: 'Mehr', href: '' } };
+    const site = render(<CustomSection variant="text" content={empty} />);
+    expect(site.container.querySelector('a.btn')).toHaveAttribute('href', '#contact');
+    site.unmount();
+    renderEditing(<CustomSection variant="text" content={empty} />);
+    expect(screen.getByRole('textbox', { name: 'Ziel: Button' })).toHaveAccessibleDescription('Ohne Ziel führt der Button zu #contact.');
+  });
+
   it('keeps a button whose label was cleared, which the site does not draw', () => {
     const content = { button: { label: '', href: '#x' } };
     const { container } = render(<CustomSection variant="text" content={content} />);

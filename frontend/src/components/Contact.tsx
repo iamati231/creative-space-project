@@ -174,7 +174,7 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
   // The editor's target fields of the social links, after the row of icons. Outside the editor each is nothing.
   const socialTargets = socials.map((s: any, i: number) => {
     const { label, kind } = socialLabel(s);
-    return <LinkTarget key={i} path={`socials.${i}.href`} value={s.href} name={kind === 'generic' ? `Eintrag ${i + 1}` : label} />;
+    return <LinkTarget key={i} path={`socials.${i}.href`} value={s.href} name={kind === 'generic' ? `Eintrag ${i + 1}` : label} whenEmpty="Ohne Ziel ist das Symbol kein Link." />;
   });
 
   if (variant === 'minimal') {

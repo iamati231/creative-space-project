@@ -69,6 +69,9 @@ test('the target field of a link has the size, the colours and the focus ring of
   expect(declared('.pe-link-target label')).toContain('background: var(--admin-card-bg, #fff); color: var(--text-main);');
   expect(declared('.pe-link-target input')).toMatch(/min-height: 24px/);
   expect(declared('.pe-link-target input:focus-visible')).toMatch(/outline: 2px solid var\(--text-main\)/);
+  // Its notes have a ground of their own, whatever the section behind them: neutral, and red for a mistake.
+  expect(declared('.pe-link-target div span')).toContain('background: var(--admin-card-bg, #fff); color: var(--text-main);');
+  expect(declared(".pe-link-target [role='alert'] span")).toContain('color: #b91c1c;');
 });
 
 // The places to add a section, and the library's buttons, are as large and as visibly focused as the other controls of the editor.

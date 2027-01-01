@@ -25,7 +25,7 @@ export interface SectionDefinition<T extends SectionType> {
   component: ComponentType<SectionProps<T>>;
   /**
    * Placeholder content for a new section, a fresh object on every call: a text for every field the component shows, no picture, and
-   * no address but `#contact`. An address has no field in the editor, so a button gets its one here.
+   * no address but `#contact`, so that a new button leads somewhere before a target is typed into its field.
    */
   defaultContent: (variant: VariantOf<T>) => ContentOf<T>;
   /** The Settings flag that switches the section off on the live site (decision 10); `preview` ignores it. */

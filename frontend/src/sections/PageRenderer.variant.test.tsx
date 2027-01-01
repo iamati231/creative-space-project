@@ -107,7 +107,8 @@ describe('PageRenderer, choosing a variant', () => {
     expect(CONTENT[type]).toBeDefined();
     const error = jest.spyOn(console, 'error');
     const { container } = render(<Editor type={type} />);
-    const drawn = () => container.querySelector('section#abschnitt')?.outerHTML;
+    // React's generated ids (useId) are new on every mount: they are no part of the layout.
+    const drawn = () => container.querySelector('section#abschnitt')?.outerHTML.replace(/:r\w+:/g, ':id:');
     const [first, ...others] = variantsOf(type);
     const markup = new Set([drawn()]);
 

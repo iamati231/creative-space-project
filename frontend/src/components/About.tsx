@@ -62,7 +62,7 @@ const About: React.FC<SectionProps<'about'>> = ({ content, variant, anchor = 'ab
       <a href={safeHref(button?.href) ?? '#'} className="btn btn-primary" lang={btnLang !== uiLang ? btnLang : undefined}>
         <Editable path="button.label" placeholder="Button">{button?.label || 'Mehr erfahren'}</Editable>
       </a>
-      <LinkTarget path="button.href" value={button?.href} name="Button" />
+      <LinkTarget path="button.href" value={button?.href} name="Button" whenEmpty="Ohne Ziel führt der Button an den Seitenanfang." />
     </>
   );
 

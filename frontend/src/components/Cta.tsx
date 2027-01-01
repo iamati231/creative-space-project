@@ -20,7 +20,7 @@ const Cta: React.FC<SectionProps<'cta'>> = ({ content, anchor = 'cta' }) => {
             <Editable path="button.label" placeholder="Button">{button.label || button.href}</Editable>
           </a>
         )}
-        {button && <LinkTarget path="button.href" value={button.href} name="Button" />}
+        {button && <LinkTarget path="button.href" value={button.href} name="Button" whenEmpty="Ohne Ziel wird der Button auf der Seite nicht angezeigt." />}
       </div>
     </section>
   );

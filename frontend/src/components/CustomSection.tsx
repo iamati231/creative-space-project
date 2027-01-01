@@ -43,7 +43,7 @@ const CustomSection: React.FC<SectionProps<'custom'>> = ({ content, variant, anc
                   <Editable path="button.label" placeholder="Button">{button?.label}</Editable>
                 </a>
               )}
-              {button && <LinkTarget path="button.href" value={button.href} name="Button" />}
+              {button && <LinkTarget path="button.href" value={button.href} name="Button" whenEmpty="Ohne Ziel führt der Button zu #contact." />}
             </>
           )}
         </div>

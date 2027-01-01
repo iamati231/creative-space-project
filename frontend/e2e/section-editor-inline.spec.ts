@@ -193,8 +193,13 @@ test.describe('Admin: editing the sections of a page in place (#47)', () => {
     await heading.click(); // blur
     await expect(title).toHaveText('Neuer Titel');
 
-    // The target of the button has a field of its own below it (#125).
-    await card.getByRole('textbox', { name: 'Ziel: Erster Button' }).fill('/e2e-woanders');
+    // The target of the button has a field of its own below it (#125). Typed key by key: every key redraws the preview.
+    const target = card.getByRole('textbox', { name: 'Ziel: Erster Button' });
+    await target.click();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('/e2e-woanders');
+    await expect(target).toBeFocused();
+    await expect(target).toHaveValue('/e2e-woanders');
 
     // A text inside a link: the click edits it. And it is saved with the caret still in it, as a user would.
     const label = card.getByRole('textbox', { name: 'Erster Button', exact: true });

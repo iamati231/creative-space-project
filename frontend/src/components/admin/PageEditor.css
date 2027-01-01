@@ -172,7 +172,8 @@ html:has(.pe-page) { scroll-behavior: auto; }
 :where(.admin-layout) .pe-link-target input { width: 16rem; max-width: 100%; min-width: 0; min-height: 24px; padding: 0 .4rem; border: 1px solid #64748b; border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); color-scheme: light; font: 400 .8rem/1.4 var(--font-family); }
 :where(.admin-layout) .pe-link-target input[aria-invalid='true'] { border-color: #b91c1c; }
 :where(.admin-layout) .pe-link-target input:focus-visible { outline: 2px solid var(--text-main); outline-offset: 1px; }
-:where(.admin-layout) .pe-link-target [role='alert'] span { display: inline-block; margin-top: .25rem; padding: .25rem .5rem; border-radius: 4px; background: var(--admin-card-bg, #fff); color: #b91c1c; }
+:where(.admin-layout) .pe-link-target div span { display: inline-block; margin-top: .25rem; padding: .25rem .5rem; border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); }
+:where(.admin-layout) .pe-link-target [role='alert'] span { color: #b91c1c; }
 
 /* The rules for site components apply in a section of the preview only: a tile of the section library is drawn as on the site. */
 

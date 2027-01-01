@@ -110,6 +110,15 @@ describe('about button while editing', () => {
     expect(onChange).toHaveBeenCalledWith('button.href', '/team');
   });
 
+  it.each(['default', 'editorial'] as const)('%s: says where a button without a target leads on the site', (variant) => {
+    const empty = { ...content, button: { label: 'Mehr', href: '' } };
+    const site = render(<About variant={variant} content={empty} />);
+    expect(site.container.querySelector('a.btn')).toHaveAttribute('href', '#');
+    site.unmount();
+    renderEditing(<About variant={variant} content={empty} />);
+    expect(screen.getByRole('textbox', { name: 'Ziel: Button' })).toHaveAccessibleDescription('Ohne Ziel führt der Button an den Seitenanfang.');
+  });
+
   it('statistics: draws no button, and no target field', () => {
     renderEditing(<About variant="statistics" content={content} />);
     expect(screen.queryByRole('textbox', { name: 'Ziel: Button' })).toBeNull();

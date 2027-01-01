@@ -48,6 +48,7 @@ describe('cta inline editing', () => {
     const { container } = renderEditing(<Cta variant="default" content={content} />, onChange);
     expect(container.querySelector('a.btn')).not.toBeNull();
     expect(screen.getByRole('textbox', { name: 'Ziel: Button' })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Ziel: Button' })).toHaveAccessibleDescription('Ohne Ziel wird der Button auf der Seite nicht angezeigt.');
   });
 
   it('has a target field for its button, outside the link', () => {

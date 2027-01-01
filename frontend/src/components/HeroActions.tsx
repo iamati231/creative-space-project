@@ -9,6 +9,8 @@ interface HeroButton {
   href?: string;
 }
 
+const NOWHERE = 'Ohne Ziel führt der Button nirgendwohin.';
+
 interface HeroActionsProps {
   primary?: HeroButton;
   secondary?: HeroButton;
@@ -48,8 +50,8 @@ const HeroActions: React.FC<HeroActionsProps> = ({ primary, secondary }) => {
           </a>
         )}
       </div>
-      {showPrimary && <LinkTarget path="buttons.primary.href" value={primary?.href} name="Erster Button" />}
-      {showSecondary && <LinkTarget path="buttons.secondary.href" value={secondary?.href} name="Zweiter Button" />}
+      {showPrimary && <LinkTarget path="buttons.primary.href" value={primary?.href} name="Erster Button" whenEmpty={NOWHERE} />}
+      {showSecondary && <LinkTarget path="buttons.secondary.href" value={secondary?.href} name="Zweiter Button" whenEmpty={NOWHERE} />}
     </>
   );
 };
