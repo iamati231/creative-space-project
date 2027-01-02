@@ -68,6 +68,8 @@ test('the label of the variant select has the text style of the bar', () => {
 test('the target field of a link has the size, the colours and the focus ring of the controls', () => {
   expect(declared('.pe-link-target label')).toContain('background: var(--admin-card-bg, #fff); color: var(--text-main);');
   expect(declared('.pe-link-target input')).toMatch(/min-height: 24px/);
+  // It adds nothing to the width of a column that is as wide as its content asks for: the input's own width would widen it.
+  expect(declared('.pe-link-target')).toContain('contain: inline-size; width: 100%;');
   expect(declared('.pe-link-target input:focus-visible')).toMatch(/outline: 2px solid var\(--text-main\)/);
   // Its notes have a ground of their own, whatever the section behind them: neutral, and red for a mistake.
   expect(declared('.pe-link-target div span')).toContain('background: var(--admin-card-bg, #fff); color: var(--text-main);');

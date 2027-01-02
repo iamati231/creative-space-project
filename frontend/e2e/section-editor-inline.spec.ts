@@ -22,6 +22,11 @@ const SERVICES = {
   content: { sectionTitle: 'Leistungen', items: [{ icon: 'fas fa-star', title: 'Erste Leistung', text: 'Beschreibung' }] },
 };
 
+// Both lay their button out in a column that is as wide as its content asks for.
+const BUTTON = { label: 'Weiter', href: '#contact' };
+const ABOUT = { id: 'about', type: 'about', variant: 'default', visible: true, anchor: 'about', content: { sectionTitle: 'Titel', button: BUTTON } };
+const CTA = { id: 'cta', type: 'cta', variant: 'default', visible: true, anchor: 'cta', content: { heading: 'Titel', button: BUTTON } };
+
 let auth: Record<string, string>;
 let baseline = '';
 
@@ -179,6 +184,20 @@ test.describe('Admin: editing the sections of a page in place (#47)', () => {
     const target = page.getByRole('textbox', { name: 'Ziel: Erster Button' });
     await target.scrollIntoViewIfNeeded();
     await expect(target).toBeInViewport({ ratio: 1 });
+  });
+
+  // A field with a width of its own would widen such a column (#125), and the preview clips what sticks out.
+  test('on a phone the target fields do not stick out of their sections', async ({ browser, page, request }) => {
+    await page.setViewportSize({ width: 390, height: 640 });
+    await openNewPage(browser, page, request, [ABOUT, CTA]);
+    const fields = page.getByRole('textbox', { name: 'Ziel: Button' });
+    await expect(fields).toHaveCount(2);
+    const out = (field: number) => fields.nth(field).evaluate((input) => Math.max(0,
+      Math.round(input.closest('label')!.getBoundingClientRect().right - input.closest('.pe-section')!.getBoundingClientRect().right)));
+    expect([await out(0), await out(1)], '390px').toEqual([0, 0]);
+    // Über uns is wider than the preview at 320px without the field, too.
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect.poll(() => out(1), { message: '320px' }).toBe(0);
   });
 
   test('type into the hero, save the draft, publish: the public page has the new texts', async ({ browser, page, request }) => {

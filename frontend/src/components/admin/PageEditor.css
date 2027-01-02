@@ -166,8 +166,8 @@ html:has(.pe-page) { scroll-behavior: auto; }
 :where(.admin-layout) .pe-form-texts dd { margin-bottom: .5rem; }
 
 /* The target of a link, in a field below it: in the admin's colours, like the controls, on a dark section too. It follows the
-   text alignment of its section. */
-:where(.admin-layout) .pe-link-target { margin-top: .5rem; font-size: .8rem; }
+   text alignment of its section and never widens it. */
+:where(.admin-layout) .pe-link-target { contain: inline-size; width: 100%; margin-top: .5rem; font-size: .8rem; }
 :where(.admin-layout) .pe-link-target label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .35rem; max-width: 100%; padding: .25rem .25rem .25rem .5rem; border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); font: 600 .8rem/1.4 var(--font-family); }
 :where(.admin-layout) .pe-link-target input { width: 16rem; max-width: 100%; min-width: 0; min-height: 24px; padding: 0 .4rem; border: 1px solid #64748b; border-radius: 4px; background: var(--admin-card-bg, #fff); color: var(--text-main); color-scheme: light; font: 400 .8rem/1.4 var(--font-family); }
 :where(.admin-layout) .pe-link-target input[aria-invalid='true'] { border-color: #b91c1c; }
