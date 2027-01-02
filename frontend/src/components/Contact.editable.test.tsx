@@ -138,9 +138,36 @@ describe.each<Variant>(['default', 'minimal'])('contact/%s social links while ed
     expect(onChange).toHaveBeenLastCalledWith('socials', [first, third]);
     fireEvent.click(within(controls).getByRole('button', { name: 'Nach unten verschieben' }));
     expect(onChange).toHaveBeenLastCalledWith('socials', [first, third, second]);
-    // A new link could never get its icon and address: there is no editor for them.
+    // A new link could never get its icon: there is no editor for it.
     expect(screen.queryByRole('button', { name: 'Hinzufügen' })).toBeNull();
   });
+});
+
+describe.each<Variant>(['default', 'minimal'])('contact/%s social link targets while editing', (variant) => {
+  it('has a field per link, after the row of icons, that writes its target', () => {
+    const { container } = renderEditing(<Contact variant={variant} content={content} />, onChange);
+    const targets = ['LinkedIn', 'Twitter', 'GitHub'].map((name) => screen.getByRole('textbox', { name: `Ziel: ${name}` }));
+    targets.forEach((target, i) => expect(target).toHaveValue(content.socials[i].href));
+    expect(container.querySelector('.social-links .pe-link-target')).toBeNull();
+    fireEvent.change(targets[1], { target: { value: 'https://example.com/a' } });
+    expect(onChange).toHaveBeenCalledWith('socials.1.href', 'https://example.com/a');
+  });
+
+  it('says that an icon without a target is no link', () => {
+    renderEditing(<Contact variant={variant} content={{ socials: [{ icon: 'fab fa-github', href: '' }] }} />, onChange);
+    expect(screen.getByRole('textbox', { name: 'Ziel: GitHub' })).toHaveAccessibleDescription('Ohne Ziel ist das Symbol kein Link.');
+    expect(screen.queryByRole('link', { name: 'GitHub' })).toBeNull();
+  });
+
+  it('names the field of an icon without a name of its own by its position', () => {
+    renderEditing(<Contact variant={variant} content={{ socials: [{ href: '#a' }, { href: '#b' }] }} />, onChange);
+    expect(screen.getByRole('textbox', { name: 'Ziel: Eintrag 2' })).toHaveValue('#b');
+  });
+});
+
+it('contact/full-width draws no social links, and no target fields', () => {
+  renderEditing(<Contact variant="full-width" content={content} />, onChange);
+  expect(screen.queryByRole('textbox', { name: /^Ziel:/ })).toBeNull();
 });
 
 describe('contact upload while editing', () => {

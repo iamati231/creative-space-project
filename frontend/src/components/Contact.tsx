@@ -6,6 +6,7 @@ import { safeHref } from '../utils/safeUrl';
 import { Editable } from '../sections/Editable';
 import { useEditing } from '../sections/EditModeContext';
 import { useEditableList } from '../sections/useEditableList';
+import { LinkTarget } from '../sections/LinkTarget';
 import type { SectionProps } from '../sections/types';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -170,6 +171,12 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
     </dl>
   );
 
+  // The editor's target fields of the social links, after the row of icons. Outside the editor each is nothing.
+  const socialTargets = socials.map((s: any, i: number) => {
+    const { label, kind } = socialLabel(s);
+    return <LinkTarget key={i} path={`socials.${i}.href`} value={s.href} name={kind === 'generic' ? `Eintrag ${i + 1}` : label} whenEmpty="Ohne Ziel ist das Symbol kein Link." />;
+  });
+
   if (variant === 'minimal') {
     return (
       <section id={anchor} className="contact contact--minimal">
@@ -197,6 +204,7 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
                 );
               })}
             </div>
+            {socialTargets}
           </div>
         </div>
       </section>
@@ -270,6 +278,7 @@ const Contact: React.FC<SectionProps<'contact'>> = ({ content, variant, anchor =
                 );
               })}
             </div>
+            {socialTargets}
           </div>
 
           <div data-aos="fade-left" data-aos-delay="200">

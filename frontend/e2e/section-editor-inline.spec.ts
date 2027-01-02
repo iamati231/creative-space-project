@@ -22,6 +22,11 @@ const SERVICES = {
   content: { sectionTitle: 'Leistungen', items: [{ icon: 'fas fa-star', title: 'Erste Leistung', text: 'Beschreibung' }] },
 };
 
+// Both lay their button out in a column that is as wide as its content asks for.
+const BUTTON = { label: 'Weiter', href: '#contact' };
+const ABOUT = { id: 'about', type: 'about', variant: 'default', visible: true, anchor: 'about', content: { sectionTitle: 'Titel', button: BUTTON } };
+const CTA = { id: 'cta', type: 'cta', variant: 'default', visible: true, anchor: 'cta', content: { heading: 'Titel', button: BUTTON } };
+
 let auth: Record<string, string>;
 let baseline = '';
 
@@ -175,6 +180,24 @@ test.describe('Admin: editing the sections of a page in place (#47)', () => {
     // By its title: the icon's glyph is part of the button's name.
     await expect.soft(page.getByTitle('Vorschau öffnen')).toBeInViewport({ ratio: 1 });
     expect(await page.locator('.admin-main').evaluate((main) => main.scrollWidth - main.clientWidth), 'sideways').toBe(0);
+    // Nor the field of a link's target (#125), which the preview would clip without scrolling the editor.
+    const target = page.getByRole('textbox', { name: 'Ziel: Erster Button' });
+    await target.scrollIntoViewIfNeeded();
+    await expect(target).toBeInViewport({ ratio: 1 });
+  });
+
+  // A field with a width of its own would widen such a column (#125), and the preview clips what sticks out.
+  test('on a phone the target fields do not stick out of their sections', async ({ browser, page, request }) => {
+    await page.setViewportSize({ width: 390, height: 640 });
+    await openNewPage(browser, page, request, [ABOUT, CTA]);
+    const fields = page.getByRole('textbox', { name: 'Ziel: Button' });
+    await expect(fields).toHaveCount(2);
+    const out = (field: number) => fields.nth(field).evaluate((input) => Math.max(0,
+      Math.round(input.closest('label')!.getBoundingClientRect().right - input.closest('.pe-section')!.getBoundingClientRect().right)));
+    expect([await out(0), await out(1)], '390px').toEqual([0, 0]);
+    // Über uns is wider than the preview at 320px without the field, too.
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect.poll(() => out(1), { message: '320px' }).toBe(0);
   });
 
   test('type into the hero, save the draft, publish: the public page has the new texts', async ({ browser, page, request }) => {
@@ -189,8 +212,16 @@ test.describe('Admin: editing the sections of a page in place (#47)', () => {
     await heading.click(); // blur
     await expect(title).toHaveText('Neuer Titel');
 
+    // The target of the button has a field of its own below it (#125). Typed key by key: every key redraws the preview.
+    const target = card.getByRole('textbox', { name: 'Ziel: Erster Button' });
+    await target.click();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('/e2e-woanders');
+    await expect(target).toBeFocused();
+    await expect(target).toHaveValue('/e2e-woanders');
+
     // A text inside a link: the click edits it. And it is saved with the caret still in it, as a user would.
-    const label = card.getByRole('textbox', { name: 'Erster Button' });
+    const label = card.getByRole('textbox', { name: 'Erster Button', exact: true });
     const editorUrl = page.url();
     await label.click();
     await page.keyboard.press('ControlOrMeta+A');
@@ -208,10 +239,10 @@ test.describe('Admin: editing the sections of a page in place (#47)', () => {
 
     const direct = await request.get(`/api/pages/${SLUG}`);
     expect(direct.ok(), `GET /api/pages/${SLUG}: ${direct.status()}`).toBeTruthy();
-    // The whole section: the two texts are new, and everything else is as it was.
+    // The whole section: the two texts and the target are new, and everything else is as it was.
     expect((await direct.json()).data.content).toEqual([{
       ...HERO,
-      content: { ...HERO.content, title: 'Neuer Titel', buttons: { primary: { ...HERO.content.buttons.primary, label: 'Neuer Button' } } },
+      content: { ...HERO.content, title: 'Neuer Titel', buttons: { primary: { label: 'Neuer Button', href: '/e2e-woanders' } } },
     }]);
   });
 });
